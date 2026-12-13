@@ -1,0 +1,44 @@
+# Non-required, side-by-side trial of vibe-check v0.2.0-rc.1 next to ci.yml.
+# It mirrors `mise run check` and `mise run test`; see vibe-check.toml. The
+# replacement of the existing CI is tracked by the "Replace existing CI with
+# vibe-check" issue. Safe to delete if the trial is abandoned.
+name: vibe-check trial
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  vibe-check:
+    name: vibe-check (trial)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Only the submodules the Rust workspace needs: jxl-rs is a path
+      # dependency, and nasm assembles rav1e's SIMD.
+      - name: Check out Rust build submodules
+        run: git submodule update --init --depth 1 vendor/jxl-rs vendor/nasm
+
+      - name: Build vendored nasm
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake
+          python3 vendor/build_vendor.py nasm
+          echo "$GITHUB_WORKSPACE/vendor/install/common/bin" >> "$GITHUB_PATH"
+
+      # Install the toolchain before checks run in parallel, so they do not
+      # race rustup's first-time component install.
+      - name: Install Rust toolchain
+        run: |
+          rustup component add rustfmt clippy
+          cargo --version
+
+      - uses: getkono/vibe-check@decf322ee2615905e007f62b74ebf421f0c61968 # v0.2.0-rc.1
