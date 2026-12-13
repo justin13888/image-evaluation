@@ -1,0 +1,52 @@
+# vibe-check configuration. Every key is documented by `vibe-check schema`.
+#
+# Side-by-side trial: this mirrors what .github/workflows/ci.yml checks today
+# (`mise run check` and `mise run test`), nothing more.
+version = 1
+
+[rust]
+# `cargo fmt --check` and `cargo clippy -- -D warnings`.
+fmt = true
+clippy = true
+# `cargo test`, default features only.
+test = "cargo"
+features = "default"
+# Not run by the existing CI.
+docs = false
+deny = false
+# Off: the existing CI does not audit advisories, and on this repository the
+# baseline cannot apply (the merge-base checkout has no submodules, so
+# `cargo deny` cannot resolve the vendor/jxl-rs path dependency there and every
+# pre-existing advisory would block).
+advisories = false
+msrv = false
+semver = false
+powerset = false
+unused-deps = false
+
+[python]
+manager = "uv"
+# `ruff format --check .` and `ruff check .`.
+check = "ruff"
+# ty is a dev dependency but the existing CI does not run it.
+typecheck = "none"
+# The Python tests are plain scripts (`uv run python scripts/test_*.py`) and
+# pytest is not a dependency, so the pytest runner cannot cover them.
+test = "none"
+
+[repo]
+# Not enforced by the existing CI or hooks.
+commits = "none"
+actions = []
+shell = []
+toml = "none"
+typos = false
+# Baselined by default: only a new advisory blocks.
+deps = "dependable"
+
+[baseline]
+# vibe-check runs ruff 0.17.7 from its tool map, while the existing CI runs the
+# ruff 0.14.6 locked in uv.lock. The newer ruff's defaults flag code the
+# existing CI accepts, so only findings new relative to the merge base block.
+"python.format" = true
+"python.lint" = true
