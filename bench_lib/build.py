@@ -18,6 +18,7 @@ from bench_lib.models import (
     Implementation,
     safe_print,
 )
+from bench_lib.toolchain import compiler_env
 
 # Project root (directory containing bench_lib/)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -227,6 +228,7 @@ def build_cpp_project(impl):
 
             env = os.environ.copy()
             env["PKG_CONFIG_PATH"] = pkg_config_path
+            env.update(compiler_env())
 
             # 1. Configure with CMake
             run_build_command(

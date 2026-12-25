@@ -7,6 +7,7 @@ import inspect
 import json
 import os
 import platform
+import shlex
 import shutil
 import stat
 import subprocess
@@ -16,6 +17,9 @@ import sys
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 VENDOR_DIR = SCRIPT_DIR
+
+sys.path.insert(0, PROJECT_ROOT)
+from bench_lib.toolchain import compiler_env  # noqa: E402
 
 # Install prefixes
 INSTALL_COMMON = os.path.join(VENDOR_DIR, "install", "common")
@@ -630,6 +634,13 @@ def source_state(src_dir):
             "`git submodule update --init --recursive`"
         )
     nested = _output([*git, "submodule", "status", "--recursive"])
+    missing = [line.split()[1] for line in nested.splitlines() if line[0] == "-"]
+    # A few unused ones (googletest, test data) may be left out on purpose.
+    if missing and len(missing) == len(nested.splitlines()):
+        raise RuntimeError(
+            f"{src_dir}: its nested submodules are not checked out. Run "
+            "`git submodule update --init --recursive`"
+        )
     drifted = [line.split()[1] for line in nested.splitlines() if line[0] in "+U"]
     if drifted:
         raise RuntimeError(
@@ -646,9 +657,8 @@ def source_state(src_dir):
 def machine_state():
     """Compilers and CPU: every library is built with -march=native."""
     state = [platform.machine()]
-    for tool in (os.environ.get("CC", "cc"), os.environ.get("CXX", "c++"), "rustc"):
-        path = shutil.which(tool)
-        state.append(_output([path, "--version"]) if path else f"no {tool}")
+    for tool in (*compiler_env().values(), "rustc"):
+        state.append(_output([*shlex.split(tool), "--version"]))
     try:
         with open("/proc/cpuinfo") as f:
             lines = f.read().splitlines()
@@ -710,6 +720,7 @@ def main(targets=None):
     # nasm is built first; prepend its install dir to PATH so every later step
     # (and any tool they spawn) resolves the vendored assembler.
     _prepend_vendor_bin_to_path()
+    os.environ.update(compiler_env())
 
     all_steps = [
         # nasm must precede every library that assembles x86-64 SIMD kernels.

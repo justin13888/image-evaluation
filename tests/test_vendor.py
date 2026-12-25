@@ -99,6 +99,15 @@ def test_drifted_nested_submodule_is_refused(vendor, tmp_path):
         _build(vendor, "zlib")
 
 
+def test_missing_nested_submodules_are_explained(vendor, tmp_path):
+    outer = tmp_path / "zlib"
+    _git(outer, "submodule", "add", str(tmp_path / "mimalloc"), "nested")
+    _git(outer, "commit", "-m", "add nested")
+    _git(outer, "submodule", "deinit", "-f", "nested")
+    with pytest.raises(RuntimeError, match="not checked out"):
+        _build(vendor, "zlib")
+
+
 def test_works_inside_a_git_hook(vendor, tmp_path, monkeypatch):
     """Git points hooks at the outer repository through the environment."""
     monkeypatch.setenv("GIT_DIR", str(tmp_path / "libpng" / ".git"))
