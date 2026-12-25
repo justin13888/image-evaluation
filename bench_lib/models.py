@@ -2494,10 +2494,10 @@ class BenchmarkMetrics(TypedDict):
     # 100 = identical, -1.0 on error. psnr in dB; None when non-finite
     # (pixel-identical -> +inf) or unavailable. ssim: 0..1, 1.0 = identical
     # (higher is better). butteraugli: >=0, 0.0 = identical (lower is better).
-    # ssim/butteraugli are None when unavailable.
+    # All but ssimulacra2 are None on error.
     ssimulacra2: float
+    iw_ssim: Optional[float]
     psnr: Optional[float]
-    ssim: Optional[float]
     butteraugli: Optional[float]
     # What the IQA scores above are measured against: "source" for encoders (vs the
     # original image) or "golden" for decoders (vs the format's reference decoder on

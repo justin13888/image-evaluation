@@ -630,45 +630,33 @@ def _golden_reference_ppm(
     return canonical
 
 
+IQA_METRICS = ("ssimulacra2", "iw-ssim", "butteraugli", "psnr")
+
+
 def _run_iqa(
-    reference_path: str,
-    distorted_path: str,
-    env: Optional[Dict[str, str]] = None,
-) -> tuple[float, Optional[float], Optional[float], Optional[float]]:
-    """Run iqa-cli on two images, returning (ssimulacra2, psnr, ssim, butteraugli).
-    SSIMULACRA2 is -1.0 if missing; the rest are None when non-finite/unavailable.
-    SSIM and Butteraugli are higher/lower-is-better respectively (1.0 / 0.0 =
-    identical). `env` (when set) is passed through to cap iqa-cli's rayon threads
-    under the parallel pool."""
+    reference_path: str, distorted_path: str, env: Optional[Dict[str, str]] = None
+) -> Dict[str, Optional[float]]:
+    """Score two images with iqa-cli. Keys use underscores (``iw_ssim``).
+
+    PSNR is None for identical images, where it is infinite. Any other missing
+    score is an error: a placeholder number could be mistaken for a result."""
     res = subprocess.run(
-        [
-            IQA_CLI_BIN,
-            "--reference",
-            reference_path,
-            "--distorted",
-            distorted_path,
-            "--metric",
-            "ssimulacra2,psnr,ssim,butteraugli",
-            "--format",
-            "json",
-        ],
+        [IQA_CLI_BIN, "--reference", reference_path, "--distorted", distorted_path]
+        + ["--metric", ",".join(IQA_METRICS), "--format", "json"],
         capture_output=True,
         text=True,
         check=True,
         env=env,
         timeout=_codec_timeout(),
     )
-    data = json.loads(res.stdout.strip())
-    ss = data.get("ssimulacra2")
-    psnr = data.get("psnr")
-    ssim = data.get("ssim")
-    butteraugli = data.get("butteraugli")
-    return (
-        float(ss) if ss is not None else -1.0,
-        float(psnr) if psnr is not None else None,
-        float(ssim) if ssim is not None else None,
-        float(butteraugli) if butteraugli is not None else None,
-    )
+    data = json.loads(res.stdout)
+    scores: Dict[str, Optional[float]] = {}
+    for name in IQA_METRICS:
+        value = data.get(name)
+        if value is None and name != "psnr":
+            raise RuntimeError(f"iqa-cli returned no {name} score")
+        scores[name.replace("-", "_")] = None if value is None else float(value)
+    return scores
 
 
 def _decode_input_is_lossless(task: BenchmarkTask) -> bool:
@@ -811,7 +799,7 @@ def _measure_one(
         # discard=False so the binary writes a real file even though timing runs
         # are always compute-only (--discard). Output is captured (not inherited)
         # so concurrent encoders don't interleave on the console.
-        start_time = time.time()
+        start_time = time.perf_counter()
         subprocess.run(
             shlex.split(task.cmd(output_path, iterations=1, warmup=0, discard=False)),
             check=True,
@@ -820,7 +808,7 @@ def _measure_one(
             env=env,
             timeout=_codec_timeout(),
         )
-        elapsed_time = time.time() - start_time
+        elapsed_time = time.perf_counter() - start_time
 
         # Verify implementation generated output
         if not os.path.exists(output_path):
@@ -836,13 +824,11 @@ def _measure_one(
         size_path = (
             output_path if task.impl.type == BenchmarkType.ENCODE else task.input_path
         )
-        try:
-            filesize = os.path.getsize(size_path)
-        except Exception:
-            filesize = 0
+        filesize = os.path.getsize(size_path)
+        if filesize == 0:
+            raise RuntimeError(f"{size_path} is empty")
 
-        # 2. Compute IQA via iqa-cli (SSIMULACRA2 + PSNR + SSIM + Butteraugli, from
-        # the iqa crate, which consumes raw pixels). The reference each row is
+        # 2. Compute IQA via iqa-cli (from the iqa crate, which consumes raw pixels). The reference each row is
         # scored against:
         #   - Encoders: decode the encoded output with the format's reference
         #     decoder and score against the original source ("source" basis).
@@ -860,9 +846,9 @@ def _measure_one(
             temp_files.append(distorted_ppm)
             # Time this single reference-decode: a real, drift-free decode cost for
             # this exact encoded output (relative/single-pass, like time_s).
-            decode_start = time.time()
+            decode_start = time.perf_counter()
             _decode_to_ppm(task, output_path, distorted_ppm, env=env)
-            decode_time_s = time.time() - decode_start
+            decode_time_s = time.perf_counter() - decode_start
             reference_ppm = task.source_path
             metric_basis = "source"
         else:
@@ -879,7 +865,7 @@ def _measure_one(
                     task, golden_cache, env, identifier
                 )
                 metric_basis = "golden"
-        score, psnr, ssim, butteraugli = _run_iqa(reference_ppm, distorted_ppm, env=env)
+        scores = _run_iqa(reference_ppm, distorted_ppm, env=env)
 
         # Definitive bit-exactness (independent of PSNR): a byte compare of the
         # produced raster against the reference it was scored against. Meaningful
@@ -895,23 +881,13 @@ def _measure_one(
             )
 
         # 3. Get image dimensions from source file
-        width, height, megapixels, bpp = 0, 0, 0.0, 0.0
-        dim_warning = ""
-        try:
-            with PILImage.open(task.source_path) as img:
-                width, height = img.size
-                megapixels = (width * height) / 1_000_000
-                if width > 0 and height > 0 and filesize > 0:
-                    bpp = (filesize * 8) / (width * height)
-        except Exception as img_err:
-            dim_warning = (
-                f"\n  {Fore.YELLOW}Warning: Could not get dimensions: "
-                f"{img_err}{Style.RESET_ALL}"
-            )
+        with PILImage.open(task.source_path) as img:
+            width, height = img.size
+        megapixels = (width * height) / 1_000_000
+        bpp = (filesize * 8) / (width * height)
 
-        psnr_str = f"{psnr:.2f}" if psnr is not None else "∞/NA"
-        ssim_str = f"{ssim:.4f}" if ssim is not None else "NA"
-        ba_str = f"{butteraugli:.3f}" if butteraugli is not None else "NA"
+        psnr = scores["psnr"]
+        psnr_str = f"{psnr:.2f}" if psnr is not None else "identical"
         # Surface a genuinely non-bit-exact lossless path right in the sweep log so
         # it's caught while running (drives the per-codec deep-fix), against the
         # basis it was scored on (source for lossless, golden for lossy decode).
@@ -924,9 +900,10 @@ def _measure_one(
         status = (
             f"{Fore.GREEN}✓{Style.RESET_ALL} {task.name()} — "
             f"Size: {humanize.naturalsize(filesize, binary=True)}, "
-            f"SSIMULACRA2: {score:.2f}, PSNR: {psnr_str}, SSIM: {ssim_str}, "
-            f"Butteraugli: {ba_str}, bpp: {bpp:.3f} "
-            f"(took {elapsed_time:.1f} s){be_str}{dim_warning}"
+            f"SSIMULACRA2: {scores['ssimulacra2']:.2f}, "
+            f"IW-SSIM: {scores['iw_ssim']:.4f}, PSNR: {psnr_str}, "
+            f"Butteraugli: {scores['butteraugli']:.3f}, bpp: {bpp:.3f} "
+            f"(took {elapsed_time:.1f} s){be_str}"
         )
 
         # Publish this row's gallery assets (best-effort: a copy/convert failure
@@ -958,10 +935,10 @@ def _measure_one(
             input_path=task.input_path,
             source_path=task.source_path,
             filesize=filesize,
-            ssimulacra2=score,
+            ssimulacra2=scores["ssimulacra2"],
+            iw_ssim=scores["iw_ssim"],
             psnr=psnr,
-            ssim=ssim,
-            butteraugli=butteraugli,
+            butteraugli=scores["butteraugli"],
             error=None,
             type=task.impl.type.value,
             format=task.impl.format.value,
@@ -1018,8 +995,8 @@ def _measure_one(
             source_path=task.source_path,
             filesize=0,
             ssimulacra2=-1.0,
+            iw_ssim=None,
             psnr=None,
-            ssim=None,
             butteraugli=None,
             error=str(e),
             type=task.impl.type.value,

@@ -39,7 +39,7 @@ def _metric(
     bpp,
     ss,
     psnr,
-    ssim=None,
+    iw_ssim=None,
     butteraugli=None,
     img="file.png",
     time_s=0.0,
@@ -60,7 +60,7 @@ def _metric(
         "filesize": int(bpp * 1000),
         "ssimulacra2": ss,
         "psnr": psnr,
-        "ssim": ssim,
+        "iw_ssim": iw_ssim,
         "butteraugli": butteraugli,
         "error": None,
         "type": "encode",
@@ -95,7 +95,7 @@ def _decode(impl, fmt, label, bpp, psnr, time_s, img="file.png"):
         "filesize": int(bpp * 1000),
         "ssimulacra2": None,
         "psnr": psnr,
-        "ssim": None,
+        "iw_ssim": None,
         "butteraugli": None,
         "error": None,
         "type": "decode",
@@ -333,7 +333,7 @@ def test_report_html(tmp_path):
     assert any(r["ssimulacra2"] < 0 for r in embedded), (
         "negative-score tail must survive"
     )
-    assert all("ssim" in r and "butteraugli" in r for r in embedded), (
+    assert all("iw_ssim" in r and "butteraugli" in r for r in embedded), (
         "ssim + butteraugli must round-trip into the report"
     )
     assert "Butteraugli" in html, "Butteraugli metric must be wired into the report"

@@ -157,13 +157,13 @@
   var METRIC_INFO = {
     ssimulacra2: { key: "ssimulacra2", name: "SSIMULACRA2", y: "SSIMULACRA2 (higher is better)", lo: 0, hi: 100, hardLo: null, hardHi: 100 },
     psnr: { key: "psnr", name: "PSNR", y: "PSNR dB (higher is better)", lo: 20, hi: 50, hardLo: 0, hardHi: null },
-    ssim: { key: "ssim", name: "SSIM", y: "SSIM (higher is better)", lo: 0, hi: 1, hardLo: 0, hardHi: 1 },
+    iw_ssim: { key: "iw_ssim", name: "IW-SSIM", y: "IW-SSIM (higher is better)", lo: 0, hi: 1, hardLo: 0, hardHi: 1 },
     butteraugli: { key: "butteraugli", name: "Butteraugli", y: "Butteraugli (lower is better)", lo: 0, hi: 3, hardLo: 0, hardHi: null },
   };
-  var METRIC_ORDER = ["ssimulacra2", "psnr", "ssim", "butteraugli"];
+  var METRIC_ORDER = ["ssimulacra2", "iw_ssim", "psnr", "butteraugli"];
 
   // Numeric axes aggregated per operating point so any of them can be an axis.
-  var AXIS_KEYS = ["bpp", "ssimulacra2", "psnr", "ssim", "butteraugli", "time_s", "decode_time_s"];
+  var AXIS_KEYS = ["bpp", "ssimulacra2", "iw_ssim", "psnr", "butteraugli", "time_s", "decode_time_s"];
 
   // X-axis descriptors used by the view presets. `log` is the default scale.
   var X_AXES = {
@@ -1577,7 +1577,7 @@
     var parts = ['<span class="k">' + esc(shortName(r.source_path || r.name)) + "</span>",
       "bpp " + num(r.bpp, 3), "S2 " + num(r.ssimulacra2, 1)];
     if (r.psnr != null) parts.push("PSNR " + num(r.psnr, 1));
-    if (r.ssim != null) parts.push("SSIM " + num(r.ssim, 3));
+    if (r.iw_ssim != null) parts.push("IW-SSIM " + num(r.iw_ssim, 4));
     if (r.butteraugli != null) parts.push("BA " + num(r.butteraugli, 2));
     parts.push(fmtBytes(r.filesize));
     if (r.bit_exact === true) parts.push("bit-exact");
