@@ -12,7 +12,6 @@ mimalloc = { version = "0.1", features = [
     "local_dynamic_tls",
 ], optional = true }
 image = "0.25" # For loading/saving/verification
-num_cpus = "1.0"
 
 [features]
 default = ["mimalloc"]
