@@ -51,7 +51,8 @@ impl BenchmarkImplementation for GamutJpegEncodeBench {
         let encoder = match args.param_str("quantization", "jpegli").as_str() {
             "jpegli" => encoder.with_jpegli(
                 JpegliConfig::new(jpegli_quality_to_distance(quality))?
-                    .with_adaptive_quantization(true),
+                    // gamut rejects adaptive quantization in XYB mode.
+                    .with_adaptive_quantization(color_mode == JpegColorMode::Ycbcr),
             ),
             "trellis" => encoder
                 .with_quality(quality)

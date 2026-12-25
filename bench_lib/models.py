@@ -1181,7 +1181,8 @@ def _gamut_jpeg_schema() -> "TunableSchema":
                    scale with adaptive trellis, against the jpegli distance tables
                    and adaptive quantization of the base series.
       color=xyb -> XYB perceptual colorspace, scored via jpegli-decode like
-                   jpegli's own XYB series."""
+                   jpegli's own XYB series. gamut has no adaptive quantization in
+                   this mode, which jpegli-encode does use."""
     schema = _jpeg_full_schema(
         variants=[
             _JPEG_444_VARIANT,
@@ -1197,7 +1198,7 @@ def _gamut_jpeg_schema() -> "TunableSchema":
             Variant(
                 tag="xyb",
                 overrides={"color": "xyb"},
-                description="XYB perceptual colorspace",
+                description="XYB perceptual colorspace, without adaptive quantization",
                 scoring_decoder="jpegli-decode",
             ),
         ]
