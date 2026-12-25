@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Sanity test for plot generation and report bundling.
 
@@ -11,33 +10,11 @@ Constructs small synthetic inputs and exercises:
 
 import os
 import re
-import sys
 import json
 
-# If we're not running in a virtualenv, attempt to re-exec using `.venv/bin/python`
-if not os.environ.get("VIRTUAL_ENV"):
-    venv_root = os.path.abspath(os.path.join(os.path.dirname(__file__), "..", ".venv"))
-    candidate = os.path.join(venv_root, "bin", "python")
-    if os.path.exists(candidate):
-        print(f"Re-executing using venv python: {candidate}")
-        os.environ["VIRTUAL_ENV"] = venv_root
-        os.environ["PATH"] = (
-            os.path.join(venv_root, "bin") + ":" + os.environ.get("PATH", "")
-        )
-        os.execv(candidate, [candidate] + sys.argv)
-    else:
-        print(
-            "Warning: Not running in a virtualenv. If you want tests to use a venv, create one at .venv and re-run the script."
-        )
-
-# Add repo root to sys.path so bench_lib can be imported
-repo_root = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
-if repo_root not in sys.path:
-    sys.path.insert(0, repo_root)
-
-from bench_lib.report import generate_report_html  # noqa: E402
-from bench_lib.summary import generate_summary  # noqa: E402
-from bench_lib.models import image_slug, slug  # noqa: E402
+from bench_lib.report import generate_report_html
+from bench_lib.summary import generate_summary
+from bench_lib.models import image_slug, slug
 
 _EXT = {"jpeg": "jpg", "png": "png", "webp": "webp", "avif": "avif", "jxl": "jxl"}
 
@@ -135,7 +112,7 @@ def _decode(impl, fmt, label, bpp, psnr, time_s, img="file.png"):
     }
 
 
-def test_timing_summary():
+def test_timing_summary(tmp_path):
     """Perf timing summary from hyperfine-like JSON."""
 
     def result(command, mean, stddev):
@@ -156,7 +133,7 @@ def test_timing_summary():
             result("implB (jpeg, decode, perf, t0, file.jpg)", 0.045, 0.006),
         ]
     }
-    tmpdir = os.path.join(repo_root, "results", "tmp_perf")
+    tmpdir = str(tmp_path)
     os.makedirs(tmpdir, exist_ok=True)
     raw = os.path.join(tmpdir, "raw.json")
     with open(raw, "w") as f:
@@ -165,10 +142,9 @@ def test_timing_summary():
     files = os.listdir(tmpdir)
     assert any(f.endswith(".svg") for f in files), "expected a timing plot (SVG)"
     assert "summary.md" in files
-    print("✓ timing summary:", sorted(files))
 
 
-def test_quality_summary():
+def test_quality_summary(tmp_path):
     """Quality summary is tables-only now (interactive curves live in
     report.html): BD-rate + Pareto front + a link to report.html, and no chart
     PNGs are emitted for the quality suite."""
@@ -185,7 +161,7 @@ def test_quality_summary():
                 "mozjpeg-encode", "jpeg", f"quality-{int(ss)}", bpp * 0.85, ss, psnr
             )
         )
-    tmpdir = os.path.join(repo_root, "results", "tmp_quality")
+    tmpdir = str(tmp_path)
     os.makedirs(tmpdir, exist_ok=True)
     generate_summary(tmpdir, None, metrics)
     files = os.listdir(tmpdir)
@@ -197,13 +173,12 @@ def test_quality_summary():
     assert "BD-rate" in txt, "expected BD-rate table"
     assert "Pareto front" in txt, "expected Pareto best-of-format table"
     assert "report.html" in txt, "summary should point to the interactive report"
-    print("✓ quality summary (tables-only):", sorted(files))
 
 
-def test_report_html():
+def test_report_html(tmp_path):
     """Self-contained report.html: perf charts are base64 SVGs; the quality
     suite is interactive with the raw metrics embedded inline (recomputable)."""
-    bundle = os.path.join(repo_root, "results", "tmp_bundle")
+    bundle = str(tmp_path)
     perf = os.path.join(bundle, "performance")
     qual = os.path.join(bundle, "quality")
     os.makedirs(perf, exist_ok=True)
@@ -505,7 +480,6 @@ def test_report_html():
     assert "click to view images" in html or "opens that point's images" in html, (
         "points must advertise that they open an image gallery"
     )
-    print("✓ report.html (interactive quality):", os.path.basename(out))
 
 
 def test_variant_series_roundtrip():
@@ -544,7 +518,6 @@ def test_variant_series_roundtrip():
     assert parsed["impl"] == "libjxl-encode@progressive-on", parsed
     assert parsed["format"] == "jxl" and parsed["type"] == "encode", parsed
     assert parsed["label"] == "distance-1.0" and parsed["threads"] == 1, parsed
-    print("✓ variant series round-trip:", parsed["impl"])
 
 
 def test_libaom_tune_series():
@@ -573,7 +546,6 @@ def test_libaom_tune_series():
     svt = schema_for("svt-av1-encode")
     assert "tune" not in {p.name for p in svt.params}, "tune is libaom-only"
     assert "tune" not in svt.perf_preset, "tune is libaom-only"
-    print("✓ libaom tune series: iq base + ssim/ssimulacra2/psnr variants")
 
 
 def test_tunables_doc_in_sync():
@@ -581,13 +553,12 @@ def test_tunables_doc_in_sync():
     single in-code source of truth, so drift fails CI (run ./bench docs to fix)."""
     from bench_lib.tunables_doc import render_tunables_markdown
 
-    path = os.path.join(repo_root, "docs", "tunables.md")
+    path = os.path.join(os.path.dirname(__file__), "..", "docs", "tunables.md")
     assert os.path.exists(path), "docs/tunables.md missing — run ./bench docs"
     committed = open(path).read()
     assert committed == render_tunables_markdown(), (
         "docs/tunables.md is out of sync with TUNABLE_SCHEMAS; run ./bench docs"
     )
-    print("✓ tunables overview in sync with TUNABLE_SCHEMAS")
 
 
 def test_asset_paths():
@@ -636,19 +607,3 @@ def test_asset_paths():
     assert da.asset_relpath() == db.asset_relpath(), (
         "decoders must share one input asset"
     )
-    print("✓ asset paths: deterministic grouping + decode-input dedup")
-
-
-def main():
-    test_timing_summary()
-    test_quality_summary()
-    test_report_html()
-    test_variant_series_roundtrip()
-    test_libaom_tune_series()
-    test_asset_paths()
-    test_tunables_doc_in_sync()
-    print("\nAll plot/report generation checks passed.")
-
-
-if __name__ == "__main__":
-    main()

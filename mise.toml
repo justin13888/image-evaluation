@@ -154,11 +154,8 @@ depends = ["build-nasm"]
 run = "cargo test"
 
 [tasks.test-python]
-description = "Run the Python plot-generation and dependency-freshness tests"
-run = [
-    "uv run python scripts/test_plot_generation.py",
-    "uv run python scripts/test_check_updates.py",
-]
+description = "Run the Python tests"
+run = "uv run pytest -q"
 
 [tasks.test]
 description = "Run all tests"

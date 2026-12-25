@@ -17,6 +17,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "pytest>=9.0",
     "ruff>=0.14.6",
     "ty>=0.0.6",
 ]
@@ -24,3 +25,7 @@ dev = [
 [tool.ruff]
 extend-include = ["bench"]
 extend-exclude = ["vendor"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+pythonpath = [".", "scripts"]
