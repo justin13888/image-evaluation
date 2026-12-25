@@ -82,11 +82,13 @@ from bench_lib.scaling import (
 from bench_lib.summary import generate_summary
 from bench_lib.system_info import (
     _detect_mimalloc_version,
+    fastest_core,
     get_compiler_versions,
     get_git_info,
     get_library_versions,
     get_physical_cores,
     get_system_info,
+    get_timing_conditions,
     physical_core_cpu_ids,
 )
 
@@ -1313,6 +1315,7 @@ def _base_manifest() -> dict:
         **get_system_info(),
         "git": get_git_info(),
         "compiler": get_compiler_versions(),
+        "timing_conditions": get_timing_conditions(),
         "libraries": get_library_versions(),
         "allocator": f"mimalloc {_detect_mimalloc_version()}",
     }
@@ -1354,7 +1357,7 @@ def _affinity_plan(pin_cores: bool) -> Optional[Dict[str, object]]:
     ``pool`` is the physical cores minus core 0 (reserved for the OS/IO), one
     logical CPU id per physical core; the parallel pool pins one worker per pool
     core, and the rigorous single-threaded timing is fixed to ``timing_core`` (the
-    pool's top core, farthest from CPU0's interrupt load). None when pinning is
+    last of the pool's fastest cores, away from CPU0's interrupt load). None when pinning is
     off, the platform lacks ``sched_setaffinity``/``taskset``, or there are too
     few cores to reserve one (a single warning is printed once per process)."""
     global _AFFINITY_WARNED
@@ -1377,7 +1380,7 @@ def _affinity_plan(pin_cores: bool) -> Optional[Dict[str, object]]:
     if len(ids) < 2:
         return None  # need one core to reserve plus at least one to work on
     pool = ids[1:]  # reserve core 0 for the OS/IO
-    return {"pool": pool, "timing_core": pool[-1], "reserved": ids[0]}
+    return {"pool": pool, "timing_core": fastest_core(pool), "reserved": ids[0]}
 
 
 # Each metric-pass worker thread pins itself (and thus every child harness it
@@ -1391,7 +1394,7 @@ def _pin_worker(assign: "queue.Queue[int]") -> None:
         return
     try:
         os.sched_setaffinity(0, {cpu})
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         pass
 
 
@@ -1436,7 +1439,7 @@ def _anchor_label(impl_name: str, tasks: BenchList) -> str:
         raw = t.params.get(axis)
         try:
             numeric.append((t.label, float(raw)))  # type: ignore[arg-type]
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
     if not numeric:
         return labels[0]
