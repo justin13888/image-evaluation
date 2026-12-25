@@ -1,0 +1,7 @@
+id = "cid22"
+description = "CID22 validation references: 41 photos, 512 px"
+content = "photo"
+kind = "fetcher"
+license = "CC BY-SA 4.0"
+homepage = "https://cloudinary.com/labs/cid22"
+publish_images = true

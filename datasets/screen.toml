@@ -1,0 +1,7 @@
+id = "screen"
+description = "GB82-SC: 10 screenshots with text and graphics"
+content = "screen"
+kind = "fetcher"
+license = "CC0-1.0"
+homepage = "https://github.com/imazen/codec-corpus"
+publish_images = true

@@ -9,6 +9,8 @@ from PIL import Image, ImageCms
 Primaries = tuple[tuple[float, float], tuple[float, float], tuple[float, float]]
 
 SRGB: Primaries = ((0.64, 0.33), (0.30, 0.60), (0.15, 0.06))
+DISPLAY_P3: Primaries = ((0.680, 0.320), (0.265, 0.690), (0.150, 0.060))
+REC2020: Primaries = ((0.708, 0.292), (0.170, 0.797), (0.131, 0.046))
 D65 = (0.3127, 0.3290)
 _D50_XYZ = np.array([0.9642, 1.0, 0.8249])
 _BRADFORD = np.array(
@@ -30,6 +32,11 @@ def rgb_to_xyz_d50(primaries: Primaries) -> np.ndarray:
     to_xyz = columns * np.linalg.solve(columns, white)
     scale = np.diag((_BRADFORD @ _D50_XYZ) / (_BRADFORD @ white))
     return np.linalg.inv(_BRADFORD) @ scale @ _BRADFORD @ to_xyz
+
+
+def linear_rgb_matrix(source: Primaries, target: Primaries) -> np.ndarray:
+    """Linear RGB to linear RGB. All of these spaces share the D65 white."""
+    return np.linalg.solve(rgb_to_xyz_d50(target), rgb_to_xyz_d50(source))
 
 
 def _s15(values) -> bytes:

@@ -9,7 +9,6 @@ from enum import Enum
 from itertools import chain
 from typing import (
     Annotated,
-    Callable,
     Dict,
     Literal,
     NotRequired,
@@ -74,123 +73,6 @@ class BenchmarkMode(str, Enum):
     ENCODE = "encode"
     DECODE = "decode"
     BOTH = "both"
-
-
-class DatasetId(str, Enum):
-    TEST = "test"
-    KODAK = "kodak"
-    DIV2K = "div2k"
-    PATHOLOGICAL = "pathological"
-    CLIC2025 = "clic2025"
-    CID22 = "cid22"
-    SCREEN = "screen"
-    TECNICK = "tecnick"
-
-
-class Dataset:
-    def __init__(
-        self,
-        description: str,
-        files: Union[list[str], Callable[[], list[str]]],
-        homepage: Optional[str] = None,
-    ):
-        self.description = description
-        self._files = files
-        # Canonical public page for the dataset (provenance / "where it came
-        # from"); surfaced in the report. None for locally generated datasets.
-        self.homepage = homepage
-
-    @property
-    def files(self) -> list[str]:
-        if callable(self._files):
-            return self._files()
-        return self._files
-
-
-def _get_div2k_files() -> list[str]:
-    p = Path("data/div2k/selected.txt")
-    if p.exists():
-        lines = p.read_text().splitlines()
-        return [f"data/div2k/DIV2K_train_HR/{name}" for name in lines if name.strip()]
-    return []
-
-
-def _corpus_sources(directory: str, ext: str = "png") -> list[str]:
-    """Sorted original images in a corpus directory, excluding generated files.
-
-    The benchmark caches reference-encoded decode inputs (``<stem>.<label>.<ext>``)
-    and PPM/format intermediates next to the originals for reuse across runs.
-    Corpus originals have a single-component stem (a content hash or numeric id),
-    so any file whose stem already contains a '.' is a generated intermediate and
-    must be excluded from the source list. Otherwise it is re-discovered as a
-    source and re-encoded, chaining suffixes combinatorially
-    (e.g. ``X.compression-0.compression-1.png``) until the disk fills.
-    """
-    from glob import glob
-
-    sources = []
-    for path in glob(os.path.join(directory, f"*.{ext}")):
-        stem = os.path.splitext(os.path.basename(path))[0]
-        if "." in stem:
-            continue  # generated intermediate (e.g. X.compression-0.png), not an original
-        sources.append(path)
-    return sorted(sources)
-
-
-def _get_tecnick_files() -> list[str]:
-    # selected.txt holds repo-relative-to-data/tecnick paths (one per line).
-    p = Path("data/tecnick/selected.txt")
-    if p.exists():
-        lines = p.read_text().splitlines()
-        return [f"data/tecnick/{name}" for name in lines if name.strip()]
-    return []
-
-
-DATASETS: Dict[str, Dataset] = {
-    "test": Dataset(
-        description="Single test file (legacy)",
-        files=["data/test.ppm"],
-    ),
-    "kodak": Dataset(
-        description="KODAK PhotoCD dataset (24 images, ~0.4MP)",
-        files=lambda: [f"data/kodak/kodim{i:02d}.png" for i in range(1, 25)],
-        homepage="https://r0k.us/graphics/kodak/",
-    ),
-    "div2k": Dataset(
-        description="DIV2K selected subset (20 diverse high-res images)",
-        files=_get_div2k_files,
-        homepage="https://data.vision.ee.ethz.ch/cvl/DIV2K/",
-    ),
-    "pathological": Dataset(
-        description="Pathological test cases (4 synthetic images)",
-        files=[
-            "data/pathological/solid_4k.png",
-            "data/pathological/noise_4k.png",
-            "data/pathological/screenshot_4k.png",
-            "data/pathological/alpha_gradient_4k.png",
-        ],
-    ),
-    "clic2025": Dataset(
-        description="CLIC 2025 final-test (30 modern high-res photos, ~2048px)",
-        files=lambda: _corpus_sources("vendor/codec-corpus/clic2025/final-test"),
-        homepage="https://clic2025.compression.cc/",
-    ),
-    "cid22": Dataset(
-        description="CID22 validation references (41 images, 512px; SSIMULACRA2 set)",
-        files=lambda: _corpus_sources("vendor/codec-corpus/CID22/CID22-512/validation"),
-        homepage="https://cloudinary.com/labs/cid22",
-    ),
-    "screen": Dataset(
-        description="GB82-SC real screen content (10 UI/text/graphics images)",
-        files=lambda: _corpus_sources("vendor/codec-corpus/gb82-sc"),
-        homepage="https://github.com/imazen/codec-corpus",
-    ),
-    "tecnick": Dataset(
-        description="Tecnick TESTIMAGES SAMPLING (24 diverse 1200x1200 images)",
-        files=_get_tecnick_files,
-        homepage="https://testimages.org/",
-    ),
-}
 
 
 class BenchmarkType(str, Enum):
@@ -2059,11 +1941,10 @@ class BaseArgs(BaseModel):
         Field(description="List of formats to test."),
     ] = list(ImageFormat)
     dataset: Annotated[
-        DatasetId,
-        tyro.conf.EnumChoicesFromValues,
+        str,
         tyro.conf.arg(aliases=["-d"]),
-        Field(description="Dataset to benchmark"),
-    ] = DatasetId.TEST
+        Field(description="Dataset to benchmark (see `./bench dataset list`)"),
+    ] = "test"
     sample: Annotated[
         Optional[int],
         Field(
@@ -2316,24 +2197,38 @@ class CompileArgs(BaseModel):
     ] = None
 
 
-class SetupArgs(BaseModel):
-    """Download and verify benchmark datasets."""
+class DatasetListArgs(BaseModel):
+    """List every dataset: what it is, its license, and whether images may be published."""
 
-    dataset: Annotated[
-        Optional[DatasetId],
-        tyro.conf.EnumChoicesFromValues,
-        tyro.conf.arg(aliases=["-d"]),
-        Field(description="Dataset to set up (default: all)"),
-    ] = None
+
+class DatasetSetupArgs(BaseModel):
+    """Download, verify and prepare datasets. A run does this by itself too."""
+
+    names: Annotated[
+        tyro.conf.Positional[list[str]],
+        Field(description="Datasets to prepare"),
+    ]
     force: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,
-        Field(description="Force re-download/regenerate even if already present"),
+        Field(description="Fetch or generate again even if already present"),
     ] = False
-    verify_only: Annotated[
+
+
+class DatasetAddArgs(BaseModel):
+    """Make a dataset from a folder of your own photos (RAW, or PNG/TIFF/JPEG).
+
+    It stays on this machine. Results name images by a hash, GPS and other
+    personal metadata are never read, and the pictures themselves are kept out of
+    published reports unless you pass --publish-images."""
+
+    folder: tyro.conf.Positional[Path]
+    name: Annotated[str, Field(description="Lowercase name for the dataset")]
+    license: Annotated[str, Field(description="Shown with the results")] = "Private"
+    publish_images: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,
-        Field(description="Only verify integrity, do not download or regenerate"),
+        Field(description="Allow these pictures in published reports"),
     ] = False
 
 
@@ -2384,7 +2279,14 @@ CliEntry = Union[
     Annotated[ReportArgs, tyro.conf.subcommand(name="report")],
     Annotated[CleanArgs, tyro.conf.subcommand(name="clean")],
     Annotated[CompileArgs, tyro.conf.subcommand(name="compile")],
-    Annotated[SetupArgs, tyro.conf.subcommand(name="setup")],
+    Annotated[
+        Union[
+            Annotated[DatasetListArgs, tyro.conf.subcommand(name="list")],
+            Annotated[DatasetSetupArgs, tyro.conf.subcommand(name="setup")],
+            Annotated[DatasetAddArgs, tyro.conf.subcommand(name="add")],
+        ],
+        tyro.conf.subcommand(name="dataset"),
+    ],
     Annotated[DocsArgs, tyro.conf.subcommand(name="docs")],
 ]
 

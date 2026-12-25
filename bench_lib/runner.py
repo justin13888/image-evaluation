@@ -30,9 +30,9 @@ from bench_lib.build import build_project, build_projects
 from bench_lib.imageprep import codec_timeout as _codec_timeout
 from bench_lib.imageprep import set_codec_timeout
 from bench_lib.imageprep import single_thread_env as _single_thread_env
+from bench_lib.datasets import registry
 from bench_lib.imageprep import cached_encode, cached_ppm, to_viewable_png
 from bench_lib.models import (
-    DATASETS,
     FORMAT_EXT_MAP,
     IMPLEMENTATIONS,
     NULL_IMPLEMENTATIONS,
@@ -46,7 +46,6 @@ from bench_lib.models import (
     BenchmarkType,
     CleanArgs,
     CompileArgs,
-    DatasetId,
     DocsArgs,
     ImageFormat,
     ImageFormats,
@@ -57,7 +56,9 @@ from bench_lib.models import (
     PPMImageFormat,
     ReportArgs,
     RunArgs,
-    SetupArgs,
+    DatasetAddArgs,
+    DatasetListArgs,
+    DatasetSetupArgs,
     TunableSchema,
     find_implementation_by_name,
     quality_label,
@@ -100,11 +101,9 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # source.
 IQA_CLI_BIN = os.path.join(PROJECT_ROOT, "target", "bin", "iqa-cli")
 
-DATASET_FILES_CHECKED: Set[str] = set()
-
 # Cache input file list for re-use
 INPUT_FILES_CACHE: Dict[
-    tuple[DatasetId, ImageFormats, Optional[int]],
+    tuple[str, ImageFormats, Optional[int]],
     Sequence[tuple[str, str]],
 ] = {}
 
@@ -136,26 +135,8 @@ def _generate_intermediates_parallel(
     return results
 
 
-def get_dataset_files(dataset_name: DatasetId) -> list[str]:
-    """
-    Get list of files for a given dataset.
-
-    Automatically ensures the dataset is ready (downloads/generates if needed).
-    """
-    if dataset_name not in DATASETS:
-        raise ValueError(f"Unknown dataset: {dataset_name}")
-
-    if dataset_name not in DATASET_FILES_CHECKED:
-        from bench_lib.data_setup import ensure_dataset
-
-        ensure_dataset(dataset_name)
-        DATASET_FILES_CHECKED.add(dataset_name)
-
-    return DATASETS[dataset_name].files
-
-
 def get_input_files(
-    dataset_name: DatasetId,
+    dataset_name: str,
     format: ImageFormats,
     limit: Optional[int] = None,
 ) -> Sequence[tuple[str, str]]:
@@ -164,7 +145,9 @@ def get_input_files(
 
     Returns a sequence of (input_path, source_path) tuples, where:
     - input_path: Path to the input file for the benchmark.
-    - source_path: Path to the original source file (for quality comparison).
+    - source_path: Path to the canonical PPM, which quality is measured against.
+      Not the original file: its colour profile and orientation have been applied
+      to the PPM, and the metrics tool would ignore them.
 
     Pre-generates input files for benchmark type if necessary. Decode inputs are
     produced by encoding each source with the format's reference encoder at that
@@ -175,7 +158,7 @@ def get_input_files(
         return INPUT_FILES_CACHE[(dataset_name, format, limit)]
 
     # Get all files for the dataset
-    dataset_files = get_dataset_files(dataset_name)
+    dataset_files = registry.files(dataset_name)
 
     # Sample files if limit is requested
     if limit is not None and limit < len(dataset_files):
@@ -211,10 +194,10 @@ def get_input_files(
             return (f, f)
         ppm = _source_to_ppm(f)
         if ref_impl is None:
-            return (ppm, f)
+            return (ppm, ppm)
         name = f"{os.path.splitext(os.path.basename(f))[0]}.{target_ext}"
         params = schema_for(ref_impl.name).perf_params()
-        return (cached_encode(ref_impl.bin, ppm, params, name), f)
+        return (cached_encode(ref_impl.bin, ppm, params, name), ppm)
 
     input_files = _generate_intermediates_parallel(_prepare, dataset_files)
 
@@ -241,13 +224,13 @@ def _source_to_ppm(f: str) -> str:
 # Decode inputs are reference-encoded once per (dataset, format, reference encoder,
 # operating point).
 DECODE_INPUTS_CACHE: Dict[
-    tuple[DatasetId, ImageFormats, str, str, Optional[int]],
+    tuple[str, ImageFormats, str, str, Optional[int]],
     Sequence[tuple[str, str]],
 ] = {}
 
 
 def get_decode_inputs(
-    dataset_name: DatasetId,
+    dataset_name: str,
     format: ImageFormat,
     ref_name: str,
     label: str,
@@ -272,7 +255,7 @@ def get_decode_inputs(
     if key in DECODE_INPUTS_CACHE:
         return DECODE_INPUTS_CACHE[key]
 
-    dataset_files = get_dataset_files(dataset_name)
+    dataset_files = registry.files(dataset_name)
     if limit is not None and limit < len(dataset_files):
         # Same seed as get_input_files so decode sources track encode sources.
         rnd = random.Random(f"{dataset_name}_{limit}")
@@ -358,7 +341,7 @@ def _encoders_for(format: ImageFormat, params_mode: str) -> list[Implementation]
     ]
 
 
-def build_sweep(format: ImageFormat, dataset: DatasetId, args: RunArgs) -> BenchList:
+def build_sweep(format: ImageFormat, dataset: str, args: RunArgs) -> BenchList:
     """Construct the unified operating-point sweep for one format.
 
     Every task is built once with ``threads=1`` and ``discard_output=False`` so the
@@ -452,7 +435,7 @@ def build_sweep(format: ImageFormat, dataset: DatasetId, args: RunArgs) -> Bench
 
 def _build_decoder_sweep(
     format: ImageFormat,
-    dataset: DatasetId,
+    dataset: str,
     args: RunArgs,
     steps: Optional[int],
     emit: Callable[..., None],
@@ -1326,14 +1309,15 @@ def _dataset_manifest(args: RunArgs) -> dict:
     description, the canonical homepage (None for generated datasets), and the
     sample cap. Lets the report describe *what* was benchmarked and link to it
     without re-importing the dataset registry."""
-    # DATASETS is keyed by the dataset's string value; the str-Enum member hashes
-    # and compares equal to it, so look it up directly (str() would yield the
-    # "DatasetId.X" repr and miss).
-    ds = DATASETS.get(args.dataset)
+    dataset = registry.get(args.dataset)
     return {
         "dataset": args.dataset,
-        "dataset_description": ds.description if ds else None,
-        "dataset_homepage": ds.homepage if ds else None,
+        "dataset_description": dataset.description,
+        "dataset_homepage": dataset.manifest.homepage,
+        "dataset_license": dataset.manifest.license,
+        "dataset_content": dataset.manifest.content,
+        "publish_images": dataset.manifest.publish_images,
+        "image_facets": dataset.facets(),
         "sample": args.sample,
     }
 
@@ -1832,9 +1816,7 @@ def _run_scaling_suite(args: RunArgs, bundle_dir: str) -> bool:
     print("SCALING SUITE (time vs pixel count)")
     print("=" * 70)
 
-    sources = select_scaling_sources(
-        get_dataset_files(args.dataset), args.scaling_images
-    )
+    sources = select_scaling_sources(registry.files(args.dataset), args.scaling_images)
     if not sources:
         print("\nNo source images available for the scaling suite; skipping.")
         return False
@@ -1897,9 +1879,7 @@ def _run_effort_suite(args: RunArgs, bundle_dir: str) -> bool:
     print("EFFORT / SPEED SUITE (time vs quality vs size)")
     print("=" * 70)
 
-    sources = select_scaling_sources(
-        get_dataset_files(args.dataset), args.effort_images
-    )
+    sources = select_scaling_sources(registry.files(args.dataset), args.effort_images)
     image_ppms = prepare_effort_images(sources)
     if not image_ppms:
         print("\nNo images available for the effort suite; skipping.")
@@ -2175,24 +2155,29 @@ def run_compile(args: CompileArgs):
     pass
 
 
-def run_setup(args: SetupArgs) -> None:
-    """Run dataset setup or verification."""
-    from bench_lib.data_setup import ensure_all_datasets, ensure_dataset, verify_dataset
+def run_dataset_list(_args: DatasetListArgs) -> None:
+    for name, dataset in registry.datasets().items():
+        manifest = dataset.manifest
+        images = (
+            "images may be published" if manifest.publish_images else "numbers only"
+        )
+        print(f"{name}\n    {dataset.description}\n    {manifest.license}; {images}")
 
-    if args.verify_only:
-        if args.dataset is not None:
-            ok = verify_dataset(args.dataset)
-            if not ok:
-                sys.exit(1)
-        else:
-            all_ok = all(verify_dataset(d) for d in DatasetId)
-            if not all_ok:
-                sys.exit(1)
-    else:
-        if args.dataset is not None:
-            ensure_dataset(args.dataset, force=args.force)
-        else:
-            ensure_all_datasets(force=args.force)
+
+def run_dataset_setup(args: DatasetSetupArgs) -> None:
+    for name in args.names:
+        print(f"✓ {name}: {registry.setup(name, args.force)} images ready")
+
+
+def run_dataset_add(args: DatasetAddArgs) -> None:
+    from bench_lib.datasets.add import add_dataset
+
+    path, skipped = add_dataset(
+        args.folder, args.name, args.publish_images, args.license
+    )
+    for reason in skipped:
+        print(f"  Skipped {reason}")
+    print(f"✓ Wrote {path}. Use it with: ./bench run -d {args.name}")
 
 
 def run_docs(args: DocsArgs) -> None:

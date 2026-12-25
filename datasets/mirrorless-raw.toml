@@ -1,0 +1,252 @@
+id = "mirrorless-raw"
+description = "24 RAW photos from 24 mirrorless cameras, 20 to 61 megapixels"
+content = "photo"
+kind = "raw"
+license = "CC0-1.0"
+homepage = "https://raw.pixls.us/"
+publish_images = true
+
+# Chosen for spread, before any codec had been run on them: sensor size,
+# resolution, maker, Bayer and X-Trans, ISO 100 to 3200, lossless and lossy RAW,
+# fine texture and smooth blur. There are no portraits and no night scenes,
+# because the archive had no suitable ones.
+
+[[image]]
+id = "canon-eos-r"
+camera = "Canon EOS R"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 100
+scene = "chives, shallow focus"
+url = "https://raw.pixls.us/getfile.php/4611/nice/Canon%20-%20EOS%20R%20-%203:2.CR3"
+sha256 = "cfd118af4477ef37538eb953421572a7a5c80694e59764049223107cc0c9ae83"
+
+[[image]]
+id = "canon-eos-r5"
+camera = "Canon EOS R5"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 100
+scene = "fruit and vegetables"
+url = "https://raw.pixls.us/getfile.php/4693/nice/Canon%20-%20EOS%20R5%20-%203:2.CR3"
+sha256 = "d52fca2f9233211d7912632f0f27b7284807ed3262627bfce7e4f12cf343820e"
+
+[[image]]
+id = "canon-eos-r3"
+camera = "Canon EOS R3"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 800
+scene = "snowy street from above"
+url = "https://raw.pixls.us/getfile.php/5051/nice/Canon%20-%20EOS%20R3%20-%203:2.CR3"
+sha256 = "295d46a4d5383895e63126f67000d4352a5bb425ee4d8b16eb6b6c284bdf7994"
+
+[[image]]
+id = "nikon-z-f"
+camera = "Nikon Z f"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 160
+scene = "autumn trees across a lawn"
+url = "https://raw.pixls.us/getfile.php/6885/nice/Nikon%20-%20Z%20f%20-%2014bit%2014bit%20compressed%20(3:2).NEF"
+sha256 = "83c82be0be8865d796096dfbcc8ef2abf5af1bd37db44dfad6715070b0c99d15"
+
+[[image]]
+id = "canon-eos-r8"
+camera = "Canon EOS R8"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 200
+scene = "dog in shade"
+url = "https://raw.pixls.us/getfile.php/6585/nice/Canon%20-%20EOS%20R8%20-%203:2.CR3"
+sha256 = "7d5c6dbb11ff7e6ee58715d90a20f5d801e8b103f4711ff6ea329ceafcef254c"
+
+[[image]]
+id = "nikon-z-6"
+camera = "Nikon Z 6"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 100
+scene = "toys and globe indoors"
+url = "https://raw.pixls.us/getfile.php/3585/nice/Nikon%20-%20Z%206%20-%2012bit%2012bit%20lossless%20compressed%20%283:2%29.NEF"
+sha256 = "59615b65f8a7edc92a845b2a9c8ef313d6e7d7a5d842f94e6adf786da045a6db"
+
+[[image]]
+id = "nikon-z-5"
+camera = "Nikon Z 5"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 400
+scene = "motorcycle on fallen leaves"
+url = "https://raw.pixls.us/getfile.php/4136/nice/Nikon%20-%20Z%205%20-%2014bit%2014bit%20compressed%20%28Lossless%29%20%283:2%29.NEF"
+sha256 = "9870248c45532080c2459f3b52cdcc4a07bc8846ad50cbb81c7c1c6dc5e36d91"
+
+[[image]]
+id = "nikon-z-7ii"
+camera = "Nikon Z 7II"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 100
+scene = "barn under heavy cloud"
+url = "https://raw.pixls.us/getfile.php/4213/nice/Nikon%20-%20Z%207_2%20-%2014bit%2014bit%20compressed%20%28Lossless%29%20%283:2%29.NEF"
+sha256 = "dc83d3e49db54ca9c3a1e41dc847afd213c822d482c40158e42d01ee8968f33b"
+
+[[image]]
+id = "panasonic-s1"
+camera = "Panasonic S1"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 800
+scene = "wristwatch close-up"
+url = "https://raw.pixls.us/getfile.php/3038/nice/Panasonic%20-%20DC-S1%20-%203:2.RW2"
+sha256 = "45309a096d6010281e2fa310e6ec2fe1bcc02947fa37b1a2414cfc7377ce4ac6"
+
+[[image]]
+id = "panasonic-s1rii"
+camera = "Panasonic S1RII"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 3200
+scene = "bird among bare branches"
+url = "https://raw.pixls.us/getfile.php/7723/nice/Panasonic%20-%20DC-S1RM2%20-%203:2.RW2"
+sha256 = "0175ac937261744fe13b5d234eb4ede83695562d100d2c7b4bb2e7fc3bd69e67"
+
+[[image]]
+id = "sony-a1"
+camera = "Sony A1"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 500
+scene = "willows over water"
+url = "https://raw.pixls.us/getfile.php/4465/nice/Sony%20-%20ILCE-1%20-%2014bit%2014bit%20compressed%20%283:2%29.ARW"
+sha256 = "ddb72880da333b46a4c13286f78473dacc11377ea874bc3656e64e30a8122a88"
+
+[[image]]
+id = "sony-a7c"
+camera = "Sony A7C"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 2000
+scene = "leaf close-up, low light"
+url = "https://raw.pixls.us/getfile.php/4144/nice/Sony%20-%20ILCE-7C%20-%2014bit%2014bit%20compressed%20%283:2%29.ARW"
+sha256 = "6bfac3286f0e931e949b23e1bb236b737bb9e4117b8b42fa09e36f40f0fa8408"
+
+[[image]]
+id = "sony-a7cr"
+camera = "Sony A7CR"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 125
+scene = "hillside town"
+url = "https://raw.pixls.us/getfile.php/7035/nice/Sony%20-%20ILCE-7CR%20-%2014bit%2014bit%20Compressed%20%283:2%29.ARW"
+sha256 = "f5096e8fbccf0842c8a57763cabd2836608f019eb7fd54f7b22260c2f5bc4da5"
+
+[[image]]
+id = "sigma-fp-l"
+camera = "Sigma fp L"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 3200
+scene = "dried flower on black"
+url = "https://raw.pixls.us/getfile.php/6949/nice/Sigma%20-%20fp%20L%20-%2014bit%20%283:2%29.DNG"
+sha256 = "8e7229f28be30bfa45289940eac04194af2b3474f6db286e4fa4070c145a0a70"
+
+[[image]]
+id = "leica-sl2"
+camera = "Leica SL2"
+sensor = "full-frame"
+cfa = "bayer"
+iso = 100
+scene = "brick wall and shrubs"
+url = "https://raw.pixls.us/getfile.php/7872/nice/Leica%20-%20SL2%20-%2014bit%20uncompressed%20%283:2%29.DNG"
+sha256 = "d00f05468793e4509b53230e90dcdc078e823b254eee95f1c68b29e217df99bf"
+
+[[image]]
+id = "canon-eos-r7"
+camera = "Canon EOS R7"
+sensor = "aps-c"
+cfa = "bayer"
+iso = 100
+scene = "mallow flower close-up"
+url = "https://raw.pixls.us/getfile.php/5636/nice/Canon%20-%20EOS%20R7%20-%203:2.CR3"
+sha256 = "b87079049afda620c88717e4b895bc80646428b41795f43f10ac0cc06ad0d496"
+
+[[image]]
+id = "fujifilm-x-t5"
+camera = "Fujifilm X-T5"
+sensor = "aps-c"
+cfa = "x-trans"
+iso = 125
+scene = "rooftops with solar panels"
+url = "https://raw.pixls.us/getfile.php/6122/nice/Fujifilm%20-%20X-T5%20-%2014bit%2014bit%20compressed%20%283:2%29.RAF"
+sha256 = "b2a067e7fda16338f15c2532caa12b238b2415dc1c75a96a6d24d3445cfd0ae3"
+
+[[image]]
+id = "fujifilm-x-t3"
+camera = "Fujifilm X-T3"
+sensor = "aps-c"
+cfa = "x-trans"
+iso = 160
+scene = "packaging and soft toys indoors"
+url = "https://raw.pixls.us/getfile.php/2783/nice/Fujifilm%20-%20X-T3%20-%2014bit%2014bit%20compressed%20%283:2%29.RAF"
+sha256 = "95b33021160b239ceb1a09d46a1b29cb60cb7dd47581feb126b337c219091754"
+
+[[image]]
+id = "fujifilm-x-t4"
+camera = "Fujifilm X-T4"
+sensor = "aps-c"
+cfa = "x-trans"
+iso = 160
+scene = "wood anemones with colour chart"
+url = "https://raw.pixls.us/getfile.php/3914/nice/Fujifilm%20-%20X-T4%20-%2014bit%2014bit%20lossless%20compressed%20%283:2%29.RAF"
+sha256 = "07ea642656074834ffe5c661870a612ffa2e80fc1218a05166ee966bbe5f6fae"
+
+[[image]]
+id = "sony-a6400"
+camera = "Sony A6400"
+sensor = "aps-c"
+cfa = "bayer"
+iso = 160
+scene = "ships at sea"
+url = "https://raw.pixls.us/getfile.php/3151/nice/Sony%20-%20ILCE-6400%20-%2014bit%2014bit%20compressed%20%283:2%29.ARW"
+sha256 = "339e7d83e030b31509ff201d4130a9bcede9945a12b07ec6a48a8b02cd499802"
+
+[[image]]
+id = "panasonic-g9"
+camera = "Panasonic G9"
+sensor = "mft"
+cfa = "bayer"
+iso = 3200
+scene = "jacket indoors, high ISO"
+url = "https://raw.pixls.us/getfile.php/2348/nice/Panasonic%20-%20DC-G9%20-%204:3.RW2"
+sha256 = "16282357ce0143ff7d36737f82074662db7aa0790ecd309196f406baf0f586a7"
+
+[[image]]
+id = "om-system-om-1"
+camera = "OM System OM-1"
+sensor = "mft"
+cfa = "bayer"
+iso = 200
+scene = "snowy woodland"
+url = "https://raw.pixls.us/getfile.php/5287/nice/OM%20System%20-%20OM-1%20-%2016bit%20%284:3%29.ORI"
+sha256 = "dcbc06ba28c641197b65d931c203c5dd697fd34ae79b649a9a6d9cfc84e4bca2"
+
+[[image]]
+id = "olympus-pen-f"
+camera = "Olympus PEN-F"
+sensor = "mft"
+cfa = "bayer"
+iso = 200
+scene = "glazed baking mould"
+url = "https://raw.pixls.us/getfile.php/2978/nice/Olympus%20-%20PEN-F%20-%2016bit%20%284:3%29.orf"
+sha256 = "156bf12075c4f69a3e475518f67db9d4010972d8123bdd27ae8c9177b443c374"
+
+[[image]]
+id = "panasonic-gh6"
+camera = "Panasonic GH6"
+sensor = "mft"
+cfa = "bayer"
+iso = 100
+scene = "stone statue and hedge"
+url = "https://raw.pixls.us/getfile.php/5876/nice/Panasonic%20-%20DC-GH6%20-%204:3.RW2"
+sha256 = "07996bca904a178d02c5f56ee03a8dce775a0e1150c1beeaec51d72ff5e700d0"

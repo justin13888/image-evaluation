@@ -1,4 +1,4 @@
-"""Data setup and verification for benchmark datasets."""
+"""Datasets whose images come from an archive, a submodule or a generator."""
 
 import hashlib
 import json
@@ -11,8 +11,6 @@ from pathlib import Path
 
 import numpy as np
 from PIL import Image, ImageDraw
-
-from bench_lib.models import DatasetId
 
 MANIFEST_PATH = Path("data/.manifest.json")
 MANIFEST_VERSION = 1
@@ -37,9 +35,9 @@ TECNICK_SELECT_N = 24
 # These datasets reference subdirectories of that submodule's checkout.
 CODEC_CORPUS_DIR = Path("vendor/codec-corpus")
 CODEC_CORPUS_SUBDIRS = {
-    DatasetId.CLIC2025: "clic2025/final-test",
-    DatasetId.CID22: "CID22/CID22-512/validation",
-    DatasetId.SCREEN: "gb82-sc",
+    "clic2025": "clic2025/final-test",
+    "cid22": "CID22/CID22-512/validation",
+    "screen": "gb82-sc",
 }
 
 
@@ -510,11 +508,11 @@ def _setup_tecnick(force: bool = False) -> dict[str, str]:
 # ============================================================================
 
 
-def ensure_dataset(dataset_id: DatasetId, force: bool = False) -> None:
+def ensure_dataset(dataset_id: str, force: bool = False) -> None:
     """Ensure dataset is downloaded/generated and verified. Auto-recovers missing files."""
     manifest = _load_manifest()
     datasets_manifest = manifest.setdefault("datasets", {})
-    dataset_key = dataset_id.value
+    dataset_key = dataset_id
 
     # Fast path: already complete and all files verified
     if not force:
@@ -535,7 +533,7 @@ def ensure_dataset(dataset_id: DatasetId, force: bool = False) -> None:
                 if len(corrupt) > 5:
                     print(f"  ... and {len(corrupt) - 5} more")
                 print(
-                    f"\nTo re-download/regenerate: ./bench setup -d {dataset_key} --force"
+                    f"\nTo re-download/regenerate: ./bench dataset setup {dataset_key} --force"
                 )
                 sys.exit(1)
 
@@ -546,20 +544,20 @@ def ensure_dataset(dataset_id: DatasetId, force: bool = False) -> None:
             # Fall through to re-run setup (will skip already-present files)
 
     # Run full setup for the dataset
-    if dataset_id == DatasetId.KODAK:
+    if dataset_id == "kodak":
         files = _setup_kodak(force)
         datasets_manifest[dataset_key] = {"files": files, "setup_complete": True}
-    elif dataset_id == DatasetId.DIV2K:
+    elif dataset_id == "div2k":
         files = _setup_div2k(force)
         datasets_manifest[dataset_key] = {"files": files, "setup_complete": True}
-    elif dataset_id == DatasetId.PATHOLOGICAL:
+    elif dataset_id == "pathological":
         files = _setup_pathological(force)
         datasets_manifest[dataset_key] = {
             "files": files,
             "generator_version": PATHOLOGICAL_GENERATOR_VERSION,
             "setup_complete": True,
         }
-    elif dataset_id == DatasetId.TEST:
+    elif dataset_id == "test":
         files = _setup_test(force)
         datasets_manifest[dataset_key] = {
             "files": files,
@@ -568,15 +566,15 @@ def ensure_dataset(dataset_id: DatasetId, force: bool = False) -> None:
         }
     elif dataset_id in CODEC_CORPUS_SUBDIRS:
         labels = {
-            DatasetId.CLIC2025: "CLIC 2025",
-            DatasetId.CID22: "CID22",
-            DatasetId.SCREEN: "Screen content (GB82-SC)",
+            "clic2025": "CLIC 2025",
+            "cid22": "CID22",
+            "screen": "Screen content (GB82-SC)",
         }
         files = _setup_codec_corpus_subset(
             CODEC_CORPUS_SUBDIRS[dataset_id], labels[dataset_id]
         )
         datasets_manifest[dataset_key] = {"files": files, "setup_complete": True}
-    elif dataset_id == DatasetId.TECNICK:
+    elif dataset_id == "tecnick":
         files = _setup_tecnick(force)
         datasets_manifest[dataset_key] = {"files": files, "setup_complete": True}
     else:
@@ -585,20 +583,20 @@ def ensure_dataset(dataset_id: DatasetId, force: bool = False) -> None:
     _save_manifest(manifest)
 
 
-def ensure_all_datasets(force: bool = False) -> None:
-    """Ensure all datasets are downloaded/generated and verified."""
-    for dataset_id in DatasetId:
-        ensure_dataset(dataset_id, force)
+def files(dataset_id: str) -> list[str]:
+    """The dataset's images, fetched or generated on first use."""
+    ensure_dataset(dataset_id)
+    return list(_load_manifest()["datasets"][dataset_id]["files"])
 
 
-def verify_dataset(dataset_id: DatasetId) -> bool:
+def verify_dataset(dataset_id: str) -> bool:
     """
     Verify dataset integrity without downloading or regenerating.
 
     Returns True if all files are present and checksums match.
     """
     manifest = _load_manifest()
-    dataset_key = dataset_id.value
+    dataset_key = dataset_id
     entry = manifest.get("datasets", {}).get(dataset_key, {})
 
     if not entry.get("setup_complete"):

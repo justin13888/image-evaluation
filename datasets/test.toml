@@ -1,0 +1,6 @@
+id = "test"
+description = "One small generated image, for checking the harness"
+content = "synthetic"
+kind = "fetcher"
+license = "CC0-1.0"
+publish_images = true

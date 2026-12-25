@@ -1,0 +1,7 @@
+id = "div2k"
+description = "DIV2K: 20 varied high-resolution photos"
+content = "photo"
+kind = "fetcher"
+license = "Academic research only"
+homepage = "https://data.vision.ee.ethz.ch/cvl/DIV2K/"
+publish_images = false
