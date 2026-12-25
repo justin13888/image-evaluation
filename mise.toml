@@ -214,6 +214,34 @@ echo "gamut is now at $rev"
 
 # --- Deploy task ---
 
+[tasks.setup]
+description = "Get a fresh checkout ready: tools, vendored codecs, everything compiled"
+run = "scripts/setup.sh"
+
+[tasks.preview]
+description = "Small run that checks this machine and our harness, before a canonical run"
+depends = ["setup"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+out="results/preview-$(uname -n)-$(git rev-parse --short=8 HEAD)"
+./bench run --skip-build --dataset mirrorless-raw-2048 --sample 3 --quality-steps 4 --perf-images 1 --no-report-images --output "$out"
+./bench check "$out"
+"""
+
+[tasks.canonical]
+description = "The full run, for publishing. Refuses if the machine is not ready"
+usage = 'arg "[dataset]" default="mirrorless-raw-2048"'
+depends = ["setup"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+out="results/canonical-$usage_dataset-$(git rev-parse --short=8 HEAD)"
+./bench ready
+./bench run --skip-build --dataset "$usage_dataset" --no-report-images --output "$out"
+./bench check "$out"
+"""
+
 [tasks.site-dev]
 description = "Live preview of the site for a run: mise run site-dev results/<run>"
 usage = 'arg "<run>" help="Run directory"'
