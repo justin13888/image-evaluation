@@ -7,6 +7,7 @@ import csv
 import io
 import json
 import math
+import re
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from pathlib import Path
@@ -21,6 +22,7 @@ from bench_lib.analysis.bdrate import (
     verdict,
 )
 from bench_lib.analysis.targets import tuned_on
+from bench_lib.models import is_effort_series
 
 Row = dict[str, Any]
 
@@ -126,6 +128,7 @@ def sizes(
             row: Row = {
                 "encoder": encoder,
                 "format": formats[encoder],
+                "series": "effort" if is_effort_series(encoder) else "main",
                 "tuned_on": tuned_on(encoder),
                 "against": against,
                 "band": band,
@@ -152,7 +155,7 @@ def by_quality(rows: Sequence[Row]) -> list[Row]:
     table = []
     for encoder in sorted(curves):
         against = FORMAT_REFERENCES[formats[encoder]]
-        if encoder == against or against not in curves:
+        if encoder == against or against not in curves or is_effort_series(encoder):
             continue
         ratios = []
         images = curves[encoder].keys() | curves[against].keys()
@@ -174,6 +177,65 @@ def by_quality(rows: Sequence[Row]) -> list[Row]:
                     "images": f"{len(ratios)}/{len(images)}",
                 }
             )
+    return table
+
+
+_TIMED_NAME = re.compile(
+    r"(?P<impl>\S+) \((?P<format>\w+), (?P<type>\w+), (?P<label>\S+), t(?P<threads>\d+), "
+    r"(?P<file>.+)\)"
+)
+
+
+def speed(run: str | Path) -> list[Row]:
+    """Speed and memory of everything timed under controlled conditions.
+
+    Output is discarded, so writing files is not timed. Starting the process and
+    reading the input once are, spread over many passes; the null codecs show how
+    little that is."""
+    folder = Path(run) / "performance"
+    if not (folder / "raw.json").exists():
+        return []
+    # A timed file is an image or something encoded from it.
+    pixels = {Path(r["source_path"]).stem: r["megapixels"] for r in load(run)}
+    memory: dict[str, float] = {}
+    if (folder / "memory.csv").exists():
+        with open(folder / "memory.csv") as f:
+            for r in csv.DictReader(f):
+                if r["peak_rss_kb"]:
+                    memory[r["name"]] = float(r["peak_rss_kb"]) * 1024
+    groups: dict[tuple, list] = defaultdict(list)
+    for result in json.loads((folder / "raw.json").read_text())["results"]:
+        name = _TIMED_NAME.fullmatch(result["command"])
+        if name is None:
+            raise ValueError(f"unexpected timing name {result['command']!r}")
+        megapixels = pixels[name["file"].split(".")[0]]
+        key = (name["type"], name["format"], name["impl"], name["label"])
+        groups[(*key, int(name["threads"]))].append((megapixels, result))
+    table = []
+    for (operation, fmt, impl, label, threads), timed in sorted(groups.items()):
+        total = sum(mp for mp, _ in timed)
+        seconds = sum(r["mean"] for _, r in timed)
+        used = [
+            memory[r["command"]] / (mp * 1e6)
+            for mp, r in timed
+            if r["command"] in memory
+        ]
+        table.append(
+            {
+                "codec": impl,
+                "format": fmt,
+                "operation": operation,
+                "setting": label,
+                "threads": "one" if threads == 1 else "all",
+                "megapixels_per_second": total / seconds,
+                # The least steady image: a mean of spreads would hide it.
+                "spread_percent": max(
+                    100 * (r["stddev"] or 0) / r["mean"] for _, r in timed
+                ),
+                "bytes_per_pixel": sum(used) / len(used) if used else None,
+                "images": len(timed),
+            }
+        )
     return table
 
 

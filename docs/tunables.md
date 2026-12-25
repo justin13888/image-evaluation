@@ -35,29 +35,29 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
 | `image-webp-encode` | rust | — (single lossless point) | — | — | — |
-| `gamut-webp-encode` | rust | `quality` — 10→95 (10 pts, quality) | — | — | `method`=4 |
+| `gamut-webp-encode` | rust | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4 |
 | `gamut-webp-lossless-encode` | rust | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100 |
-| `zenwebp-encode` | rust | `quality` — 10→95 (10 pts, quality) | — | — | `method`=4 |
+| `zenwebp-encode` | rust | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4 |
 | `zenwebp-lossless-encode` | rust | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100 |
-| `libwebp-encode` | c | `quality` — 10→95 (10 pts, quality) | — | — | `method`=4†, `lossless`=false† |
+| `libwebp-encode` | c | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4†, `lossless`=false† |
 | `libwebp-lossless-encode` | c | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100, `lossless`=true† |
 
 ### AVIF
 
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
-| `rav1e-encode` | rust | `quality` — 20→90 (8 pts, quality) | — | `chroma-444` | `speed`=6†, `chroma`=420 |
-| `libavif-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-ssim` | `yuv-444`, `tune-ssimulacra2`, `tune-psnr` | `speed`=6†, `yuv`=420, `tune`=iq |
-| `svt-av1-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-iq` | `tune-ssim`, `tune-ms-ssim` | `speed`=6†, `yuv`=420, `tune`=psnr |
+| `rav1e-encode` | rust | `quality` — 20→90 (8 pts, quality) | `speed-9`, `speed-3` | `chroma-444` | `speed`=6†, `chroma`=420 |
+| `libavif-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-ssim`, `speed-9`, `speed-3` | `yuv-444`, `tune-ssimulacra2`, `tune-psnr` | `speed`=6†, `yuv`=420, `tune`=iq |
+| `svt-av1-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-iq`, `speed-9`, `speed-3` | `tune-ssim`, `tune-ms-ssim` | `speed`=6†, `yuv`=420, `tune`=psnr |
 
 ### JXL
 
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
-| `gamut-jxl-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | — | — | `effort`=7, `modular`=-1† |
+| `gamut-jxl-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | `effort-4`, `effort-9` | — | `effort`=7, `modular`=-1† |
 | `gamut-jxl-lossless-encode` | rust | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
 | `zune-jpegxl-encode` | rust | `effort` — 0→127 (5 pts, effort, lossless) | — | — | — |
-| `libjxl-encode` | c++ | `distance` — 15.0→0.1 (15 pts, quality) | `modular-on` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
+| `libjxl-encode` | c++ | `distance` — 15.0→0.1 (15 pts, quality) | `modular-on`, `effort-4`, `effort-9` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
 | `libjxl-lossless-encode` | c++ | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
 
 ## Intentionally not swept (documented as irrelevant / deferred)

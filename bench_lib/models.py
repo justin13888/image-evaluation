@@ -1804,6 +1804,46 @@ def _derive_variant(
     )
 
 
+# A faster and a slower setting for every lossy encoder that has a speed knob; its
+# usual setting is the base series. Each is a full series, so speed is compared
+# at equal quality instead of at an equal quality *number*.
+EFFORT_LEVELS: Dict[str, Tuple[str, Tuple[str, str]]] = {
+    "libavif-encode": ("speed", ("9", "3")),
+    "svt-av1-encode": ("speed", ("9", "3")),
+    "rav1e-encode": ("speed", ("9", "3")),
+    "libjxl-encode": ("effort", ("4", "9")),
+    "gamut-jxl-encode": ("effort", ("4", "9")),
+    "libwebp-encode": ("method", ("1", "6")),
+    "gamut-webp-encode": ("method", ("1", "6")),
+    "zenwebp-encode": ("method", ("1", "6")),
+}
+
+for _name, (_knob, _levels) in EFFORT_LEVELS.items():
+    _schema = TUNABLE_SCHEMAS[_name]
+    TUNABLE_SCHEMAS[_name] = _schema.model_copy(
+        update={
+            "variants": [
+                *_schema.variants,
+                *(
+                    Variant(
+                        tag=f"{_knob}-{level}",
+                        overrides={_knob: level},
+                        description=f"{'faster' if level == _levels[0] else 'slower'} "
+                        f"than the usual {_knob} {_schema.perf_preset[_knob]}",
+                    )
+                    for level in _levels
+                ),
+            ]
+        }
+    )
+
+
+def is_effort_series(name: str) -> bool:
+    """Whether a series only differs from its base encoder in speed."""
+    base, _, tag = name.partition("@")
+    return base in EFFORT_LEVELS and tag.rpartition("-")[0] == EFFORT_LEVELS[base][0]
+
+
 def _expand_variants() -> None:
     """Append derived secondary-knob series to IMPLEMENTATIONS + TUNABLE_SCHEMAS.
 
@@ -2066,13 +2106,8 @@ class RunArgs(BaseArgs):
     iterations: Annotated[
         int,
         tyro.conf.arg(aliases=["-i"]),
-        Field(description="Iterations per rigorous (hyperfine) timing benchmark"),
+        Field(description="Most passes per timed process; slow codecs get fewer"),
     ] = 10
-    warmup: Annotated[
-        int,
-        tyro.conf.arg(aliases=["-w"]),
-        Field(description="Warmup iterations for rigorous timing"),
-    ] = 2
     jobs: Annotated[
         Optional[int],
         tyro.conf.arg(aliases=["-j"]),
@@ -2126,9 +2161,8 @@ class RunArgs(BaseArgs):
     ] = True
     measure_memory: Annotated[
         bool,
-        tyro.conf.FlagCreatePairsOff,
-        Field(description="Measure peak memory usage (rigorous timing overlay)"),
-    ] = False
+        Field(description="Also measure peak memory of everything that is timed"),
+    ] = True
     scaling: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,
@@ -2313,11 +2347,12 @@ class TableArgs(BaseModel):
 
     sizes: how much smaller each lossy encoder is at equal quality.
     lossless: total size of each lossless setting.
+    speed: speed and peak memory of each codec.
     results: one line per encode."""
 
     run: Annotated[tyro.conf.Positional[str], Field(description="Run directory")]
     table: Annotated[
-        tyro.conf.Positional[Literal["sizes", "lossless", "results"]],
+        tyro.conf.Positional[Literal["sizes", "lossless", "speed", "results"]],
         Field(description="Which table"),
     ] = "sizes"
     style: Annotated[
@@ -2332,6 +2367,18 @@ class TableArgs(BaseModel):
     ] = "libjpeg-turbo-encode"
 
 
+class CheckArgs(BaseModel):
+    """Look for signs that a run measured something other than the codecs.
+
+    Prints what looks wrong and why, and fails if anything does."""
+
+    run: Annotated[tyro.conf.Positional[str], Field(description="Run directory")]
+
+
+class ReadyArgs(BaseModel):
+    """Check whether this machine is ready for a canonical run, and say why not."""
+
+
 class ExportArgs(BaseModel):
     """Write a run's tables into the site, ready to build."""
 
@@ -2344,6 +2391,8 @@ CliEntry = Union[
     Annotated[ReportArgs, tyro.conf.subcommand(name="report")],
     Annotated[TableArgs, tyro.conf.subcommand(name="table")],
     Annotated[ExportArgs, tyro.conf.subcommand(name="export")],
+    Annotated[CheckArgs, tyro.conf.subcommand(name="check")],
+    Annotated[ReadyArgs, tyro.conf.subcommand(name="ready")],
     Annotated[CleanArgs, tyro.conf.subcommand(name="clean")],
     Annotated[CompileArgs, tyro.conf.subcommand(name="compile")],
     Annotated[

@@ -6,6 +6,7 @@ import errno
 import glob
 import hashlib
 import json
+import math
 import os
 import platform
 import queue
@@ -30,7 +31,8 @@ from bench_lib.build import build_project, build_projects
 from bench_lib.imageprep import codec_timeout as _codec_timeout
 from bench_lib.imageprep import set_codec_timeout
 from bench_lib.imageprep import single_thread_env as _single_thread_env
-from bench_lib.analysis import export, tables
+from bench_lib import host
+from bench_lib.analysis import export, sanity, tables
 from bench_lib.datasets import registry
 from bench_lib.imageprep import (
     cached_encode,
@@ -67,7 +69,9 @@ from bench_lib.models import (
     DatasetAddArgs,
     DatasetListArgs,
     DatasetSetupArgs,
+    CheckArgs,
     ExportArgs,
+    ReadyArgs,
     TableArgs,
     TunableSchema,
     find_implementation_by_name,
@@ -1239,7 +1243,7 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
 
         try:
             result = subprocess.run(
-                time_cmd, capture_output=True, text=True, timeout=120
+                time_cmd, capture_output=True, text=True, timeout=_codec_timeout()
             )
         except (subprocess.TimeoutExpired, OSError) as e:
             print(f"  Warning: Could not measure {name}: {e}")
@@ -1716,7 +1720,50 @@ def _run_hyperfine_tasks(
     return json_output
 
 
-def _run_timing_overlay(args: RunArgs, tasks: BenchList, result_dir: str) -> None:
+def _repeats(seconds: float, most: int) -> tuple[int, int, list[str]]:
+    """Passes per process, warm-up passes, and hyperfine flags for one task.
+
+    Process start-up is a few milliseconds, so fast codecs need many passes to
+    hide it. A codec that runs for seconds does not, and repeating it 150 times
+    would take hours without making the answer better."""
+    passes = max(1, min(most, math.ceil(0.5 / max(seconds, 1e-3))))
+    warmup = 2 if passes > 2 else 0
+    if seconds < 1:
+        return passes, warmup, ["--warmup", "1", "--runs", "10"]
+    if seconds < 10:
+        return passes, warmup, ["--warmup", "1", "--runs", "5"]
+    return passes, warmup, ["--warmup", "0", "--runs", "3"]
+
+
+def _time_by_cost(
+    timing: BenchList,
+    seconds: Dict[str, float],
+    most: int,
+    result_dir: str,
+    debug: bool,
+) -> str:
+    """Time tasks in groups that share a repeat count; returns the raw.json path."""
+    groups: Dict[tuple[str, ...], BenchList] = {}
+    for task in timing:
+        # The quality pass ran every task once, on one thread.
+        known = seconds[task.model_copy(update={"threads": 1}).name()]
+        passes, warmup, flags = _repeats(known, most)
+        task = task.model_copy(update={"iterations": passes, "warmup": warmup})
+        groups.setdefault(tuple(flags), []).append(task)
+    results: list = []
+    path = os.path.join(result_dir, "raw.json")
+    for flags, group in groups.items():
+        path = _run_hyperfine_tasks(group, result_dir, list(flags), debug)
+        with open(path) as f:
+            results.extend(json.load(f)["results"])
+    with open(path, "w") as f:
+        json.dump({"results": results}, f, indent=2)
+    return path
+
+
+def _run_timing_overlay(
+    args: RunArgs, tasks: BenchList, result_dir: str, seconds: Dict[str, float]
+) -> None:
     """Rigorous (hyperfine) timing overlay over the selected subset of the sweep.
 
     Always compute-only (``--discard``): discarding output removes filesystem-write
@@ -1760,7 +1807,6 @@ def _run_timing_overlay(args: RunArgs, tasks: BenchList, result_dir: str) -> Non
                     update={
                         "threads": threads,
                         "iterations": args.iterations,
-                        "warmup": args.warmup,
                         "discard_output": True,
                         "measure_memory": args.measure_memory,
                         "pin_cores": args.pin_cores,
@@ -1786,7 +1832,6 @@ def _run_timing_overlay(args: RunArgs, tasks: BenchList, result_dir: str) -> Non
             "thread_modes": thread_modes,
             "discard_output": True,
             "iterations": args.iterations,
-            "warmup": args.warmup,
             "quick": args.quick,
             **_affinity_manifest(plan),
         },
@@ -1801,20 +1846,23 @@ def _run_timing_overlay(args: RunArgs, tasks: BenchList, result_dir: str) -> Non
 
     print(f"\n✓ {len(timing)} timing benchmark(s) ready to run\n")
 
-    base_flags = (
-        ["--warmup", "3", "--min-runs", "10"]
-        if not args.quick
-        else ["--warmup", "0", "--min-runs", "1", "--max-runs", "1"]
-    )
-    json_output = _run_hyperfine_tasks(timing, result_dir, base_flags, args.debug)
+    if args.quick:
+        once = ["--warmup", "0", "--runs", "1"]
+        json_output = _run_hyperfine_tasks(timing, result_dir, once, args.debug)
+    else:
+        json_output = _time_by_cost(
+            timing, seconds, args.iterations, result_dir, args.debug
+        )
 
     generate_summary(result_dir, json_output, None)
 
     if args.measure_memory:
         mem_commands = [
-            task.cmd("/dev/null", iterations=1, warmup=0) for task in timing
+            task.cmd("/dev/null", iterations=1, warmup=0)
+            for task in timing
+            if task.threads == 1
         ]
-        mem_names = [task.name() for task in timing]
+        mem_names = [task.name() for task in timing if task.threads == 1]
         measure_memory(result_dir, mem_commands, mem_names)
 
 
@@ -2018,7 +2066,12 @@ def run_sweep(args: RunArgs) -> None:
     if args.perf != "off":
         perf_dir = os.path.join(bundle, "performance")
         os.makedirs(perf_dir, exist_ok=True)
-        _run_timing_overlay(args, tasks, perf_dir)
+        with open(os.path.join(qual_dir, "metrics.json")) as f:
+            seconds = {m["name"]: m["time_s"] for m in json.load(f)}
+        # The null baselines are not scored, so they have no time yet. They are
+        # the fastest of all.
+        seconds |= {t.name(): 0.0 for t in tasks if t.impl.format is None}
+        _run_timing_overlay(args, tasks, perf_dir, seconds)
         _merge_rigorous_timing(perf_dir, qual_dir)
         suites.append("performance")
 
@@ -2219,11 +2272,34 @@ def run_table(args: TableArgs) -> None:
     if args.table == "sizes":
         against = None if args.against == "format" else args.against
         table = tables.sizes(rows, reference=against)
+    elif args.table == "speed":
+        table = tables.speed(args.run)
     elif args.table == "lossless":
         table = tables.lossless(rows)
     else:
         table = tables.results(rows)
     print(tables.render(table, args.style))
+
+
+def run_check(args: CheckArgs) -> None:
+    findings = sanity.check(args.run)
+    if findings:
+        print(f"{len(findings)} thing(s) to look at in {args.run}:")
+        for finding in findings:
+            print(f"  - {finding}")
+        sys.exit(1)
+    host.record_pass(args.run)
+    print(f"✓ Nothing in {args.run} looks wrong")
+
+
+def run_ready(args: ReadyArgs) -> None:
+    problems = host.problems()
+    if problems:
+        print("Not ready for a canonical run:")
+        for problem in problems:
+            print(f"  - {problem}")
+        sys.exit(1)
+    print("✓ Ready for a canonical run")
 
 
 def run_export(args: ExportArgs) -> None:
