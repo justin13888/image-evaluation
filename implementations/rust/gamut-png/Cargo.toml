@@ -14,6 +14,6 @@ path = "src/decode.rs"
 [dependencies]
 benchmark-harness = { path = "../../../harness/rust" }
 # Pure-Rust PNG codec (MIT OR Apache-2.0).
-gamut-png = "1.0"
-gamut-core = "4.0"
+gamut-png.workspace = true
+gamut-core.workspace = true
 anyhow = "1.0"

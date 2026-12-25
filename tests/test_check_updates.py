@@ -8,12 +8,15 @@ import os
 import tempfile
 import tomllib
 
+import pytest
+
 import check_updates
 from check_updates import (
     BENCHMARKED_CRATES,
     BETA_TAG_RULES,
     NO_CRATES_IO_CODEC,
     Row,
+    git_dependencies,
     latest_crate_version,
     latest_release_tag,
     locked_version,
@@ -206,3 +209,13 @@ def test_report():
     current = render_report([rows[1]], [])
     assert "Every checked dependency is on its latest release." in current
     assert "Lookups that failed" not in current
+
+
+def test_git_dependencies_share_one_commit():
+    url = "https://example.invalid/codec"
+    pin = {"git": url, "rev": "abc"}
+    manifest = {"workspace": {"dependencies": {"a": pin, "b": pin, "c": "1.0"}}}
+    assert git_dependencies(manifest) == {url: ("abc", ["a", "b"])}
+    manifest["workspace"]["dependencies"]["b"] = {"git": url, "rev": "def"}
+    with pytest.raises(LookupError):
+        git_dependencies(manifest)

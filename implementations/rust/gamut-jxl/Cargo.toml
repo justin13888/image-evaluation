@@ -10,9 +10,9 @@ path = "src/encode.rs"
 [dependencies]
 benchmark-harness = { path = "../../../harness/rust" }
 # gamut's JPEG XL encoder wraps libjxl, which gamut-jxl-sys builds from its own
-# bundled source. Keep vendor/libjxl on the same release, or this series measures
-# a libjxl version difference. The decoder is left out: it wraps jxl-rs, which
+# bundled source. While that differs from vendor/libjxl, this series also measures
+# the libjxl version difference, and the report says so. The decoder is left out: it wraps jxl-rs, which
 # has its own series.
-gamut-jxl = { version = "1.0", default-features = false, features = ["encode"] }
-gamut-core = "4.0"
+gamut-jxl = { workspace = true, features = ["encode"] }
+gamut-core.workspace = true
 anyhow = "1.0"

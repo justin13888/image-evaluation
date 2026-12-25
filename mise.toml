@@ -1,18 +1,18 @@
 [tools]
 # hk powers the git hooks (see hk.pkl); the postinstall hook wires them up.
-hk = "1.48.0"
+hk = "2.18.0"
 # uv manages the Python toolchain/venv used by ./bench and the lint/format tasks.
-uv = "0.11.21"
+uv = "0.14.0"
 # node + wrangler provide the Cloudflare Pages deploy (see tasks.deploy-report).
-node = "22"
-"npm:wrangler" = "4"
-meson = "latest"
+node = "26"
+"npm:wrangler" = "4.177.0"
+meson = "1.13.1"
 # clang-format backs the fmt-cpp / check-fmt-cpp tasks. Pinned exactly: the
 # formatter's output drifts between major releases, so an unpinned version would
 # reformat the tree (and fail CI) purely by upgrading. Provisioning it here keeps
 # local and CI formatting on the same version, the way nasm is vendored rather
 # than assumed present.
-"clang-format" = "23.1.0"
+"clang-format" = "23.1.7"
 
 # convco enforces Conventional Commits (policy in .convco). Built from source:
 # its release assets are named in a way the prebuilt backends cannot match.
@@ -57,8 +57,8 @@ depends = ["clean", "clean-vendor"]
 
 [tasks.build-nasm]
 description = "Build the vendored NASM assembler (needed to compile rav1e in clippy/tests)"
-# Idempotent: build_vendor.py skips the build when vendor/install/common/bin/nasm
-# already exists. The Rust lint/test tasks depend on this so a fresh checkout (or
+# Idempotent: build_vendor.py skips the build when nothing it depends on changed.
+# The Rust lint/test tasks depend on this so a fresh checkout (or
 # CI runner) needs no system-wide nasm — the binary lands on PATH via [env].
 run = "python3 vendor/build_vendor.py nasm"
 
@@ -192,6 +192,24 @@ description = "Report vendored submodules and crates.io deps with a newer upstre
 # Advisory: exits 1 when something is outdated, 2 when a lookup failed. Also run
 # monthly by .github/workflows/dependency-freshness.yml.
 run = "python3 scripts/check_updates.py"
+
+[tasks.bump-gamut]
+description = "Move every gamut crate to a commit (default: the tip of its default branch)"
+usage = 'arg "[commit]" help="Full commit hash"'
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+url=https://github.com/visualcommons/gamut
+rev="${usage_commit:-$(git ls-remote "$url" HEAD | cut -f1)}"
+if ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "ERROR: expected a full 40-character commit hash, got '$rev'" >&2
+    exit 1
+fi
+sed -i.bak -E "s|(git = \"$url\", rev = \")[0-9a-f]{40}|\1$rev|" Cargo.toml
+rm Cargo.toml.bak
+cargo fetch
+echo "gamut is now at $rev"
+'''
 
 # --- Deploy task ---
 

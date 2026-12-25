@@ -35,7 +35,7 @@ VENDOR_MOZJPEG = os.path.join(VENDOR_DIR, "install", "mozjpeg")
 # installed from crates.io, pinned to a version that tracks the iqa crate. The
 # binary is installed into target/bin (see install_iqa_cli) so it lives with the
 # workspace build and is removed by `mise run clean` (which wipes target/).
-IQA_CLI_VERSION = "0.2.0"
+IQA_CLI_VERSION = "1.2.1"
 
 # Per-build-directory locks to prevent concurrent cmake/make in the same dir
 _build_dir_locks: dict[str, threading.Lock] = {}

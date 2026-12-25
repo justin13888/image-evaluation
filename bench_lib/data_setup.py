@@ -69,7 +69,7 @@ def _load_manifest() -> dict:
             MANIFEST_PATH.unlink(missing_ok=True)
             return {"version": MANIFEST_VERSION, "datasets": {}}
         return data
-    except (json.JSONDecodeError, OSError):
+    except json.JSONDecodeError, OSError:
         print("Warning: Corrupt manifest, resetting.")
         MANIFEST_PATH.unlink(missing_ok=True)
         return {"version": MANIFEST_VERSION, "datasets": {}}
