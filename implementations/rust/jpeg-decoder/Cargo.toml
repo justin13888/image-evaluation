@@ -11,4 +11,4 @@ path = "src/decode.rs"
 benchmark-harness = { path = "../../../harness/rust" }
 jpeg-decoder = "0.3"
 anyhow = "1.0"
-image = { version = "0.25.9", default-features = false, features = ["pnm"] }
+image = { version = "0.25.10", default-features = false, features = ["pnm"] }

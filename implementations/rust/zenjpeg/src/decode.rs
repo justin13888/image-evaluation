@@ -30,7 +30,7 @@ impl BenchmarkImplementation for ZenjpegDecodeBench {
         let pixels = result
             .pixels_u8()
             .context("zenjpeg decode did not yield 8-bit pixels")?;
-        benchmark_harness::encode_ppm_rgb8(result.width, result.height, pixels)
+        benchmark_harness::encode_ppm_rgb8(result.width(), result.height(), pixels)
     }
 }
 

@@ -1,7 +1,7 @@
 use anyhow::{Context, Result};
 use benchmark_harness::{Args, BenchmarkImplementation};
 use enough::Unstoppable;
-use zenpixels_convert::PixelBufferConvertTypedExt as _;
+use zenpixels_convert::PixelConvertExt as _;
 use zenpng::{decode, PngDecodeConfig};
 
 struct ZenpngDecodeBench;
@@ -29,7 +29,10 @@ impl BenchmarkImplementation for ZenpngDecodeBench {
             .map_err(|e| anyhow::anyhow!("zenpng decode failed: {e}"))?;
         // Decode yields the file's native color type; normalise to interleaved RGB8.
         let (w, h) = (output.info.width, output.info.height);
-        let rgb = output.pixels.to_rgb8();
+        let rgb = output
+            .pixels
+            .to_rgb8_if_opaque()
+            .map_err(|e| anyhow::anyhow!("zenpng RGB8 conversion failed: {e}"))?;
         let bytes = rgb
             .as_contiguous_bytes()
             .context("zenpng decoded pixels were not contiguous")?;

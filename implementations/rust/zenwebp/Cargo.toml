@@ -18,5 +18,5 @@ path = "src/decode.rs"
 [dependencies]
 benchmark-harness = { path = "../../../harness/rust" }
 # Pure-Rust WebP codec (lossy VP8 + lossless VP8L), AGPL-3.0.
-zenwebp = "0.4"
+zenwebp = "0.5"
 anyhow = "1.0"

@@ -9,6 +9,6 @@ path = "src/encode.rs"
 
 [dependencies]
 benchmark-harness = { path = "../../../harness/rust" }
-image = { version = "0.25.9", default-features = false, features = ["pnm"] }
-jpeg-encoder = { version = "0.6.1", features = ["simd"] }
+image = { version = "0.25.10", default-features = false, features = ["pnm"] }
+jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 anyhow = "1.0"
