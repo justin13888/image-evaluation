@@ -53,3 +53,6 @@
 	# nasm is configured + built in-tree (no out-of-tree build support), so its
 	# build artifacts dirty the working tree; ignore them in status/diff.
 	ignore = dirty
+[submodule "vendor/jpegli"]
+	path = vendor/jpegli
+	url = https://github.com/google/jpegli.git

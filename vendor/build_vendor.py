@@ -17,6 +17,9 @@ VENDOR_DIR = SCRIPT_DIR
 INSTALL_COMMON = os.path.join(VENDOR_DIR, "install", "common")
 INSTALL_LIBJPEG_TURBO = os.path.join(VENDOR_DIR, "install", "libjpeg-turbo")
 INSTALL_MOZJPEG = os.path.join(VENDOR_DIR, "install", "mozjpeg")
+# jpegli bundles its own highway, which need not match libjxl's, so it gets a
+# prefix of its own instead of overwriting libhwy.a in the common one.
+INSTALL_JPEGLI = os.path.join(VENDOR_DIR, "install", "jpegli")
 
 # Vendored build tools (currently just nasm) install here. The directory is
 # prepended to PATH before any library is built so a fresh machine needs no
@@ -24,10 +27,16 @@ INSTALL_MOZJPEG = os.path.join(VENDOR_DIR, "install", "mozjpeg")
 INSTALL_COMMON_BIN = os.path.join(INSTALL_COMMON, "bin")
 
 # Build directories
-BUILD_DIR = os.path.join(VENDOR_DIR, "build")
+# (VENDOR_BUILD_DIR overrides the location, e.g. to build from scratch without
+# touching an existing tree.)
+BUILD_DIR = os.environ.get("VENDOR_BUILD_DIR") or os.path.join(VENDOR_DIR, "build")
 
 # Compiler flags
 OPT_FLAGS = ["-O3", "-march=native", "-fPIC"]
+
+# `cmake --build --parallel` without a number runs `make -j`, which has no job
+# limit and can exhaust memory on the large C++ codecs. Always pass one.
+BUILD_JOBS = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or str(os.cpu_count() or 1)
 
 
 def run(cmd, cwd=None, env=None, label=None):
@@ -72,7 +81,12 @@ def cmake_build(
     ] + (cmake_args or [])
 
     run(configure_cmd, cwd=build_dir, env=env, label=label)
-    run(["cmake", "--build", ".", "--parallel"], cwd=build_dir, env=env, label=label)
+    run(
+        ["cmake", "--build", ".", "--parallel", BUILD_JOBS],
+        cwd=build_dir,
+        env=env,
+        label=label,
+    )
     run(["cmake", "--install", "."], cwd=build_dir, env=env, label=label)
 
 
@@ -558,175 +572,115 @@ def build_libjxl():
     sentinel = os.path.join(INSTALL_COMMON, "lib", "libjxl.a")
     if not is_built(sentinel):
         sentinel = os.path.join(INSTALL_COMMON, "lib64", "libjxl.a")
-    # jpegli ships inside libjxl. Its jpegli-static target is EXCLUDE_FROM_ALL
-    # and has no install rule, so we build it explicitly and stage it. Treat the
-    # staged jpegli archive as a second sentinel so an existing libjxl install
-    # (built before jpegli support) is upgraded.
-    jpegli_lib_dst = os.path.join(INSTALL_COMMON, "lib64", "libjpegli-static.a")
-    # jpegli's XYB path also needs jxl_extras-internal (jxl::extras::EncodeJpeg /
-    # DecodeJpeg, which apply the sRGB<->XYB color transform + ICC a raw jpegli or
-    # plain libjpeg decode cannot). Stage it as a third sentinel so an install
-    # made before XYB support gets upgraded.
-    extras_lib_dst = os.path.join(INSTALL_COMMON, "lib64", "libjxl_extras-internal.a")
-    if (
-        is_built(sentinel)
-        and is_built(jpegli_lib_dst)
-        and is_built(extras_lib_dst)
-    ):
-        print(f"  [{label}] Already built (incl. jpegli + extras), skipping.")
+    if is_built(sentinel):
+        print(f"  [{label}] Already built, skipping.")
         return
     src = os.path.join(VENDOR_DIR, "libjxl")
-    if not is_built(sentinel):
-        cmake_build(
-            src,
-            "libjxl",
-            INSTALL_COMMON,
-            cmake_args=[
-                "-DBUILD_TESTING=OFF",
-                "-DJPEGXL_ENABLE_TOOLS=OFF",
-                "-DJPEGXL_ENABLE_MANPAGES=OFF",
-                "-DJPEGXL_ENABLE_BENCHMARK=OFF",
-                "-DJPEGXL_ENABLE_EXAMPLES=OFF",
-                # libjxl's third_party/sjpeg requires CMake 2.8.7; CMake ≥4.x dropped compat < 3.5
-                "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
-            ],
-            label=label,
-        )
-    else:
-        # libjxl is already built; only the jpegli / extras archives still need
-        # staging in the existing, already-configured build dir.
-        print(f"  [{label}] Already built; building + staging jpegli + extras only.")
-    _build_and_stage_jpegli(label)
-    _build_and_stage_jxl_extras(label)
+    cmake_build(
+        src,
+        "libjxl",
+        INSTALL_COMMON,
+        cmake_args=[
+            "-DBUILD_TESTING=OFF",
+            "-DJPEGXL_ENABLE_TOOLS=OFF",
+            "-DJPEGXL_ENABLE_MANPAGES=OFF",
+            "-DJPEGXL_ENABLE_BENCHMARK=OFF",
+            "-DJPEGXL_ENABLE_EXAMPLES=OFF",
+            # libjxl's third_party/sjpeg requires CMake 2.8.7; CMake ≥4.x dropped compat < 3.5
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+        ],
+        label=label,
+    )
 
 
-def _build_and_stage_jpegli(label):
-    """Build the jpegli-static target and stage it into INSTALL_COMMON.
+# The jpegli archives the benchmark links, by CMake target.
+JPEGLI_ARCHIVES = {
+    "jpegli-static": "libjpegli-static.a",
+    "jpegli_extras-internal": "libjpegli_extras-internal.a",
+    "jpegli_cms": "libjpegli_cms.a",
+    "jpegli_threads": "libjpegli_threads.a",
+    "hwy": "libhwy.a",
+}
 
-    jpegli (Google's perceptually-tuned JPEG codec) lives in the libjxl source
-    tree but is an EXCLUDE_FROM_ALL target with no install() rule, so it must be
-    built explicitly and copied into the install prefix by hand (the same
-    approach used for rav1d/ssimulacra2). The generated <jpeglib.h> headers are
-    staged alongside so the jpegli benchmark can compile against the API.
+
+def build_jpegli():
+    """Build jpegli and stage it into INSTALL_JPEGLI.
+
+    jpegli (Google's perceptually-tuned JPEG codec) lived in libjxl up to v0.11
+    and is now a separate repository. The targets the benchmark needs have no
+    install rule: jpegli-static is the codec, and jpegli_extras-internal carries
+    the sRGB<->XYB transform and XYB ICC handling (jpegli::extras::EncodeJpeg /
+    DecodeJpeg) that a raw jpegli or plain libjpeg call cannot do. So only those
+    targets are built, never the tools, and copied into the prefix by hand with
+    the generated headers.
     """
-    build_dir = os.path.join(BUILD_DIR, "libjxl")
+    label = "jpegli"
+    lib_dst_dir = os.path.join(INSTALL_JPEGLI, "lib")
+    if all(
+        is_built(os.path.join(lib_dst_dir, name)) for name in JPEGLI_ARCHIVES.values()
+    ):
+        print(f"  [{label}] Already built, skipping.")
+        return
+    build_dir = os.path.join(BUILD_DIR, "jpegli")
+    os.makedirs(build_dir, exist_ok=True)
+    env = os.environ.copy()
+    env["CFLAGS"] = env["CXXFLAGS"] = " ".join(OPT_FLAGS)
+    run(
+        [
+            "cmake",
+            os.path.join(VENDOR_DIR, "jpegli"),
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_SHARED_LIBS=OFF",
+            "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+            "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+            "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+            "-DBUILD_TESTING=OFF",
+            # Defines the jpegli_extras targets; the tools themselves stay unbuilt.
+            "-DJPEGLI_ENABLE_TOOLS=ON",
+            "-DJPEGLI_ENABLE_JPEGLI_LIBJPEG=OFF",
+            "-DJPEGLI_ENABLE_DOXYGEN=OFF",
+            "-DJPEGLI_ENABLE_MANPAGES=OFF",
+            "-DJPEGLI_ENABLE_BENCHMARK=OFF",
+            "-DJPEGLI_ENABLE_JNI=OFF",
+            # Compiled into jpegli_cms, so no separate lcms2 archive to link.
+            "-DJPEGLI_ENABLE_SKCMS=ON",
+            # The other image codecs in extras are unused here and would add
+            # libpng/giflib/libjpeg/OpenEXR to the link; without them they
+            # compile to stubs.
+            "-DJPEGLI_ENABLE_SJPEG=OFF",
+            "-DJPEGLI_ENABLE_OPENEXR=OFF",
+            "-DJPEGLI_BUNDLE_LIBPNG=OFF",
+            "-DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON",
+            "-DCMAKE_DISABLE_FIND_PACKAGE_GIF=ON",
+            "-DCMAKE_DISABLE_FIND_PACKAGE_JPEG=ON",
+        ],
+        cwd=build_dir,
+        env=env,
+        label=label,
+    )
+    run(
+        ["cmake", "--build", ".", "--parallel", BUILD_JOBS, "--target"]
+        + list(JPEGLI_ARCHIVES),
+        cwd=build_dir,
+        env=env,
+        label=label,
+    )
 
-    def _find_jpegli_lib():
-        candidate = os.path.join(build_dir, "lib", "libjpegli-static.a")
-        if os.path.exists(candidate):
-            return candidate
-        matches = glob.glob(
-            os.path.join(build_dir, "**", "libjpegli-static.a"), recursive=True
-        )
-        return matches[0] if matches else None
-
-    # jpegli-static is EXCLUDE_FROM_ALL. On Linux the default build already
-    # produces it (the jpegli libjpeg.so target depends on it); elsewhere build
-    # it explicitly. Reuse an existing artifact rather than rebuilding so this
-    # stays idempotent even when the build dir is stale.
-    src_lib = _find_jpegli_lib()
-    if src_lib is None:
-        run(
-            ["cmake", "--build", ".", "--target", "jpegli-static", "--parallel"],
-            cwd=build_dir,
-            env=os.environ.copy(),
-            label=label,
-        )
-        src_lib = _find_jpegli_lib()
-    if src_lib is None:
-        print("ERROR: jpegli-static built but libjpegli-static.a not found")
-        sys.exit(1)
-
-    lib_dst_dir = os.path.join(INSTALL_COMMON, "lib64")
     os.makedirs(lib_dst_dir, exist_ok=True)
-    shutil.copy2(src_lib, os.path.join(lib_dst_dir, "libjpegli-static.a"))
-
-    inc_src_dir = os.path.join(build_dir, "lib", "include", "jpegli")
-    inc_dst_dir = os.path.join(INSTALL_COMMON, "include", "jpegli")
-    os.makedirs(inc_dst_dir, exist_ok=True)
-    for header in ("jconfig.h", "jpeglib.h", "jmorecfg.h"):
-        shutil.copy2(
-            os.path.join(inc_src_dir, header),
-            os.path.join(inc_dst_dir, header),
-        )
-    print(f"  [{label}] Staged jpegli-static + headers into {INSTALL_COMMON}")
-
-
-def _build_and_stage_jxl_extras(label):
-    """Build the jxl_extras-internal archive and stage it into INSTALL_COMMON.
-
-    jxl::extras::EncodeJpeg / DecodeJpeg carry the sRGB<->XYB color transform and
-    XYB ICC handling that a raw jpegli (or plain libjpeg) encode/decode cannot do,
-    so the XYB jpegli variant and its scoring decoder link against this archive.
-    It is defined in jxl_extras.cmake, which libjxl only includes when tools or
-    testing is enabled, and (like jpegli-static) it is EXCLUDE_FROM_ALL with no
-    install rule. So enable tools via a cheap reconfigure -- this only *defines*
-    the target; we build just this one archive, never the tool executables -- and
-    copy it by hand. Every other library it needs (libjxl.a, which as a static
-    archive carries all of jxl's internal symbols, plus libjxl_cms.a,
-    libjxl_threads.a, libhwy.a, libbrotli*.a, libjpegli-static.a) is already
-    installed by the main libjxl build.
-    """
-    build_dir = os.path.join(BUILD_DIR, "libjxl")
-    archive = "libjxl_extras-internal.a"
-
-    def _find_extras_lib():
-        candidate = os.path.join(build_dir, "lib", archive)
-        if os.path.exists(candidate):
-            return candidate
-        matches = glob.glob(
-            os.path.join(build_dir, "**", archive), recursive=True
-        )
-        return matches[0] if matches else None
-
-    src_lib = _find_extras_lib()
-    if src_lib is None:
-        # jxl_extras.cmake is gated behind JPEGXL_ENABLE_TOOLS OR BUILD_TESTING,
-        # both OFF in the main configure. Turn tools ON so the target exists; the
-        # tool executables stay unbuilt because we only ask for this archive.
-        # Disable the optional image codecs (APNG/GIF/EXR/system-JPEG/sjpeg): the
-        # XYB jpegli enc/dec path needs none of them, and leaving them in would
-        # make the archive depend on libpng/giflib/OpenEXR at our link step. The
-        # apng/gif/jpg codec sources compile unconditionally but only reference
-        # their libraries when find_package(PNG/GIF/JPEG) succeeds, so the lever
-        # is CMAKE_DISABLE_FIND_PACKAGE_* (they then compile as stubs).
-        run(
-            [
-                "cmake",
-                "-DJPEGXL_ENABLE_TOOLS=ON",
-                "-DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON",
-                "-DCMAKE_DISABLE_FIND_PACKAGE_GIF=ON",
-                "-DCMAKE_DISABLE_FIND_PACKAGE_JPEG=ON",
-                "-DJPEGXL_ENABLE_OPENEXR=OFF",
-                "-DJPEGXL_ENABLE_SJPEG=OFF",
-                ".",
-            ],
-            cwd=build_dir,
-            env=os.environ.copy(),
-            label=label,
-        )
-        run(
-            [
-                "cmake",
-                "--build",
-                ".",
-                "--target",
-                "jxl_extras-internal",
-                "--parallel",
-            ],
-            cwd=build_dir,
-            env=os.environ.copy(),
-            label=label,
-        )
-        src_lib = _find_extras_lib()
-    if src_lib is None:
-        print(f"ERROR: jxl_extras-internal built but {archive} not found")
-        sys.exit(1)
-
-    lib_dst_dir = os.path.join(INSTALL_COMMON, "lib64")
-    os.makedirs(lib_dst_dir, exist_ok=True)
-    shutil.copy2(src_lib, os.path.join(lib_dst_dir, archive))
-    print(f"  [{label}] Staged jxl_extras-internal into {INSTALL_COMMON}")
+    for name in JPEGLI_ARCHIVES.values():
+        matches = glob.glob(os.path.join(build_dir, "**", name), recursive=True)
+        if not matches:
+            print(f"ERROR: jpegli built but {name} not found")
+            sys.exit(1)
+        shutil.copy2(matches[0], os.path.join(lib_dst_dir, name))
+    # jpegli/{jconfig,jpeglib,jmorecfg}.h and the generated export headers.
+    shutil.copytree(
+        os.path.join(build_dir, "lib", "include", "jpegli"),
+        os.path.join(INSTALL_JPEGLI, "include", "jpegli"),
+        dirs_exist_ok=True,
+    )
+    print(f"  [{label}] Staged jpegli into {INSTALL_JPEGLI}")
 
 
 def build_libwebp():
@@ -778,6 +732,7 @@ def main(targets=None):
         ("rav1d", build_rav1d),
         ("libavif", build_libavif),
         ("libjxl", build_libjxl),
+        ("jpegli", build_jpegli),
         ("libwebp", build_libwebp),
         # Image-quality metrics come from the published iqa-cli binary, installed
         # from crates.io via `cargo install` (see bench_lib/build.install_iqa_cli);

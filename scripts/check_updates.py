@@ -41,6 +41,10 @@ BETA_TAG_RULES: dict[str, Callable[[tuple[int, ...]], bool]] = {
     "vendor/libjpeg-turbo": lambda v: len(v) >= 3 and v[2] >= 90,
 }
 
+# Submodules whose upstream publishes no release tags. They are pinned to a commit
+# and compared with the tip of the upstream default branch instead.
+UNTAGGED_SUBMODULES = {"vendor/jpegli"}
+
 # The crates.io codecs each Rust implementation benchmarks. A bare name is a
 # dependency of the implementation crate itself; `parent/name` is the version of
 # `name` that `parent` resolves to (image's codec backends). Helper crates
@@ -179,6 +183,9 @@ def list_submodules() -> list[tuple[str, str]]:
 def check_submodule(path: str, url: str) -> Row:
     # The gitlink in HEAD's tree, so no submodule checkout is needed.
     sha = git("ls-tree", "HEAD", path).split()[2]
+    if path in UNTAGGED_SUBMODULES:
+        head = git("ls-remote", url, "HEAD").split()[0]
+        return Row("submodule", path, sha[:12], head[:12])
     tags = parse_ls_remote(git("ls-remote", "--tags", url))
     pinned = pinned_release_tag(sha, tags)
     if pinned is None:

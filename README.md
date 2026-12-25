@@ -480,12 +480,12 @@ We include modern formats and their most competitive implementations.
 | :---------------- | :------- | :-------------------------------------------------------------------------------------------------------------------------- |
 | **libjpeg-turbo** | C        | Industry standard, SIMD-optimized                                                                                           |
 | **mozjpeg**       | C        | *Optimized for compression ratio, not speed.* Included for completeness; expect slower encode times by design.              |
-| **jpegli**        | C++      | Google's perceptually-tuned JPEG encoder from [libjxl](https://github.com/libjxl/libjxl). Built from the vendored `libjxl` submodule (`jpegli-static`). Encoder only.   |
+| **jpegli**        | C++      | Google's perceptually-tuned JPEG encoder from [google/jpegli](https://github.com/google/jpegli) (it left libjxl in v0.12). It has no releases, so the `vendor/jpegli` submodule is pinned to a commit. Encoder only.   |
 | **jpeg-decoder**  | Rust     | Pure Rust JPEG decoder used in [image-rs](https://github.com/image-rs/image)                                                |
 | **zune-jpeg**     | Rust     | Pure-Rust JPEG decoder used in [zune-image](https://github.com/etemesi254/zune-image)                                       |
 | **jpeg-encoder**  | Rust     | Pure-Rust JPEG encoder used in [zune-image](https://github.com/etemesi254/zune-image). AVX2 (SIMD) feature flag is enabled. |
 | **image-jpeg**    | Rust     | JPEG encoder from the `image` crate (`image::codecs::jpeg::JpegEncoder`). Encoder-only; no progressive or subsampling control. |
-| **zenjpeg**       | Rust     | Pure-Rust [jpegli](https://github.com/libjxl/libjxl/tree/main/lib/jpegli) port from [imazen/zenjpeg](https://github.com/imazen/zenjpeg). **AGPL-3.0.** Encoder (quality/progressive/subsampling) and decoder (decoder is prerelease). |
+| **zenjpeg**       | Rust     | Pure-Rust [jpegli](https://github.com/google/jpegli) port from [imazen/zenjpeg](https://github.com/imazen/zenjpeg). **AGPL-3.0.** Encoder (quality/progressive/subsampling) and decoder (decoder is prerelease). |
 
 ### PNG
 

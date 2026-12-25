@@ -224,17 +224,23 @@ def _detect_mimalloc_version() -> str:
         with open(header) as f:
             for line in f:
                 if "MI_MALLOC_VERSION" in line and "#define" in line:
-                    # Format: #define MI_MALLOC_VERSION 217  // major + 2 digits minor
-                    parts = line.split()
-                    # parts: ['#define', 'MI_MALLOC_VERSION', '217', ...]
-                    raw = int(parts[2])
-                    major = raw // 100
-                    minor = (raw % 100) // 10
-                    patch = raw % 10
-                    return f"{major}.{minor}.{patch}"
+                    # major + 2 digits minor + 2 digits patch, e.g. 30703 = 3.7.3
+                    raw = int(line.split()[2])
+                    return f"{raw // 10000}.{raw // 100 % 100}.{raw % 100}"
     except Exception:
         pass
     return "unknown"
+
+
+def _detect_jpegli_version() -> str:
+    """jpegli publishes no releases, so identify it by its vendored commit."""
+    try:
+        sha = subprocess.check_output(
+            ["git", "-C", PROJECT_ROOT, "ls-tree", "HEAD", "vendor/jpegli"], text=True
+        ).split()[2]
+        return f"git-{sha[:12]}"
+    except Exception:
+        return "unknown"
 
 
 def _find_pc_file(prefix: str, module_name: str) -> Optional[str]:
@@ -296,8 +302,7 @@ def get_library_versions() -> Dict[str, str]:
     pc = _find_pc_file(VENDOR_MOZJPEG, "libjpeg")
     libraries["mozjpeg"] = _parse_pc_version(pc) if pc else "unknown"
 
-    # jpegli ships inside libjxl and shares its version (no separate .pc).
-    libraries["jpegli"] = libraries.get("libjxl", "unknown")
+    libraries["jpegli"] = _detect_jpegli_version()
 
     libraries["mimalloc"] = _detect_mimalloc_version()
     libraries["hyperfine"] = "unknown"
