@@ -5,10 +5,10 @@
 
 #include "benchmark_harness.hpp"
 // jpegli's decoder (via jpegli::extras::DecodeJpeg) is the only JPEG decoder
-// here that can invert XYB: it reads the embedded XYB ICC and hands back the raw
-// samples, then the CMS conversion below turns them into sRGB. A plain libjpeg
-// decode of an XYB JPEG yields wrong colours, so XYB outputs are routed to this
-// decoder for metric scoring (see REFERENCE_DECODERS override).
+// here that can invert XYB: it reads the embedded XYB ICC and hands back the
+// raw samples, then the CMS conversion below turns them into sRGB. A plain
+// libjpeg decode of an XYB JPEG yields wrong colours, so XYB outputs are routed
+// to this decoder for metric scoring (see REFERENCE_DECODERS override).
 #include "lib/base/memory_manager.h"
 #include "lib/base/rect.h"
 #include "lib/cms/cms.h"

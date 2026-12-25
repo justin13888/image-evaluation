@@ -6,8 +6,9 @@
 // jpegli's C API mirrors libjpeg but with jpegli_* names; the jpeg_*_struct
 // types come from jpegli's bundled <jpeglib.h> (pulled in transitively).
 #include "lib/jpegli/encode.h"
-// XYB mode needs the sRGB->linear color transform and the XYB ICC profile, which
-// are not part of the C API. jpegli::extras::EncodeJpeg (the exact path cjpegli
+// XYB mode needs the sRGB->linear color transform and the XYB ICC profile,
+// which are not part of the C API. jpegli::extras::EncodeJpeg (the exact path
+// cjpegli
 // --xyb uses) wraps all of it, so the XYB variant routes through it.
 #include "lib/cms/color_encoding_internal.h"
 #include "lib/extras/enc/jpegli.h"
@@ -127,8 +128,8 @@ class JpegliEncodeBench : public BenchmarkImplementation {
     return output;
   }
 
-  // XYB perceptual colorspace via jpegli::extras::EncodeJpeg. Feeds the 8-bit sRGB
-  // input as a PackedPixelFile; EncodeJpeg converts sRGB->linear->XYB,
+  // XYB perceptual colorspace via jpegli::extras::EncodeJpeg. Feeds the 8-bit
+  // sRGB input as a PackedPixelFile; EncodeJpeg converts sRGB->linear->XYB,
   // quantizes to the distance derived from `quality`, and embeds the APP2 XYB
   // ICC profile so an XYB-aware decoder (bench-jpegli-decode) can recover sRGB.
   std::vector<uint8_t> run_xyb() {
@@ -145,7 +146,7 @@ class JpegliEncodeBench : public BenchmarkImplementation {
         jpegli::extras::PackedPixelFile::kColorEncodingIsPrimary;
 
     JpegliPixelFormat format = {/*num_channels=*/3, JPEGLI_TYPE_UINT8,
-                             JPEGLI_NATIVE_ENDIAN, /*align=*/0};
+                                JPEGLI_NATIVE_ENDIAN, /*align=*/0};
     auto image_or = jpegli::extras::PackedImage::Create(width, height, format);
     if (!image_or.ok()) {
       throw std::runtime_error("jpegli xyb: PackedImage::Create failed");
