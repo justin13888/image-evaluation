@@ -5,6 +5,7 @@ hk = "2.18.0"
 uv = "0.14.0"
 # node + wrangler provide the Cloudflare Pages deploy (see tasks.deploy-report).
 node = "26"
+pnpm = "12"
 "npm:wrangler" = "4.177.0"
 meson = "1.13.1"
 # clang-format backs the fmt-cpp / check-fmt-cpp tasks. Pinned exactly: the
@@ -212,6 +213,24 @@ echo "gamut is now at $rev"
 '''
 
 # --- Deploy task ---
+
+[tasks.site-dev]
+description = "Live preview of the site for a run: mise run site-dev results/<run>"
+usage = 'arg "<run>" help="Run directory"'
+run = '''
+./bench export "$usage_run"
+pnpm --dir site install --frozen-lockfile
+pnpm --dir site dev
+'''
+
+[tasks.site-build]
+description = "Build the site for a run into site/dist: mise run site-build results/<run>"
+usage = 'arg "<run>" help="Run directory"'
+run = '''
+./bench export "$usage_run"
+pnpm --dir site install --frozen-lockfile
+pnpm --dir site build
+'''
 
 [tasks.deploy-report]
 description = "Deploy a report bundle to Cloudflare Pages (default: newest under results/)"

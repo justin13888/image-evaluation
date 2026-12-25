@@ -1,0 +1,6 @@
+node_modules/
+dist/
+.astro/
+# Written by `./bench export`.
+src/data/run.json
+public/data/

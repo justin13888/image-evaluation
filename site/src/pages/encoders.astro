@@ -1,0 +1,44 @@
+---
+import { qualityChart } from "../charts/quality.ts";
+import { sizesChart, sizesLegend } from "../charts/sizes.ts";
+import Figure from "../components/Figure.astro";
+import { encoderName, FORMAT_ORDER, formatName } from "../data.ts";
+import Page from "../layouts/Page.astro";
+import { data } from "../run.ts";
+
+const formats = FORMAT_ORDER.map((format) => ({
+  format,
+  rows: data.sizes_in_format.filter((r) => r.format === format && r.band === "high to very high"),
+  points: data.by_quality.filter((p) => p.format === format),
+})).filter((f) => f.rows.length > 0);
+---
+
+<Page title="Encoders · Image Evaluation" description="Which encoder makes the smallest files within each image format?">
+  <h1>Which encoder should I use for a format?</h1>
+  <p class="lead">Each encoder against the one most software already uses for that format.</p>
+  {formats.map(({ format, rows, points }) => {
+    const usual = encoderName(rows[0]?.against ?? "");
+    return (
+      <>
+        <h2>{formatName(format)}</h2>
+        <Figure
+          level={3}
+          title={`${formatName(format)}: size against ${usual}`}
+          about="At equal quality, from high (70) to very high (80)."
+          csv="sizes-in-format"
+          legend={sizesLegend}
+          draw={(width) => sizesChart(rows, width)}
+        />
+        {points.length > 0 && (
+          <Figure
+            level={3}
+            title={`${formatName(format)}: does the answer change with quality?`}
+            about={`Below the dashed line, files are smaller than ${usual} at the same SSIMULACRA2 score. This is one metric only: the figure above says whether IW-SSIM agrees.`}
+            csv="by-quality"
+            draw={(width) => qualityChart(points, width)}
+          />
+        )}
+      </>
+    );
+  })}
+</Page>

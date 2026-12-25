@@ -1,0 +1,43 @@
+---
+import Page from "../layouts/Page.astro";
+import { data, REPO } from "../run.ts";
+
+const { run } = data;
+const files = [
+  ["results", "Every encode: size, all quality scores, and errors if any"],
+  ["sizes", "Each encoder against libjpeg-turbo at equal quality"],
+  ["sizes-in-format", "Each encoder against the usual one of its format"],
+  ["by-quality", "Size difference at each quality score"],
+  ["lossless", "Every lossless encoder and setting"],
+] as const;
+---
+
+<Page title="Data · Image Evaluation" description="Download every measurement, and see exactly what was run.">
+  <h1>Download everything</h1>
+  <p class="lead">Every figure on this site is drawn from these files.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>File</th><th>Contents</th></tr></thead>
+      <tbody>{files.map(([name, text]) => <tr><td><a href={`/data/${name}.csv`}>{name}.csv</a></td><td>{text}</td></tr>)}</tbody>
+    </table>
+  </div>
+
+  <h2>This run</h2>
+  <div class="scroll">
+    <table>
+      <tbody>
+        <tr><th>Photos</th><td><a href={run.dataset_homepage}>{run.dataset}</a>: {run.images} used. {run.dataset_description}. License: {run.dataset_license}</td></tr>
+        <tr><th>Measurements</th><td>{run.measurements.toLocaleString("en")}</td></tr>
+        <tr><th>Date</th><td>{run.date}</td></tr>
+        <tr><th>Commit</th><td><a href={`${REPO}/tree/${run.commit}`}><code>{run.commit}</code></a></td></tr>
+        <tr><th>Processor</th><td>{run.cpu}</td></tr>
+        {run.limits.length > 0 && <tr><th>Limits</th><td>{run.limits.join(", ")}</td></tr>}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Versions</h2>
+  <div class="scroll">
+    <table><tbody>{Object.entries(run.libraries).map(([name, version]) => <tr><td>{name}</td><td><code>{version}</code></td></tr>)}</tbody></table>
+  </div>
+</Page>

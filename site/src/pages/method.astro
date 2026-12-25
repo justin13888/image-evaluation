@@ -1,0 +1,51 @@
+---
+import { encoderName } from "../data.ts";
+import Page from "../layouts/Page.astro";
+import { data, REPO } from "../run.ts";
+
+const targets = Object.entries(data.targets);
+---
+
+<Page title="Method · Image Evaluation" description="How the measurements are made, what they can and cannot show, and how to challenge them.">
+  <h1>How we measure, and what it can’t tell you</h1>
+
+  <h2>Photos</h2>
+  <p>
+    RAW files from many camera makers, all public domain, developed with one fixed set of settings. RAW means
+    no earlier JPEG compression to skew the results. The set has few portraits and no night scenes, and results may not
+    carry over to screenshots or drawings.
+  </p>
+
+  <h2>Quality</h2>
+  <p>
+    Every file is decoded and compared with the pixels the encoder was given, using SSIMULACRA2 and IW-SSIM.
+    Butteraugli and PSNR are in the downloads but support no claim here.
+  </p>
+
+  <h2>Comparing sizes</h2>
+  <ul>
+    <li>For each photo we draw size against quality, and compare the two curves over a range chosen beforehand: 50 to 70, and 70 to 80. The SSIMULACRA2 authors call these scores medium, high and very high.</li>
+    <li>IW-SSIM has no such scale, so its range is whatever the reference encoder scores at the same points.</li>
+    <li>Nothing is extrapolated. A photo counts only if both encoders cover the whole range, and the downloads say how many did.</li>
+    <li>The interval comes from resampling the photos 10,000 times. It shows how far a result may carry to other photos like these.</li>
+  </ul>
+
+  <h2>What each encoder is tuned on</h2>
+  <p>An encoder tuned on a metric has an advantage when judged by it. That is why one metric is never enough here.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Encoder</th><th>Tuned on</th><th>Source</th></tr></thead>
+      <tbody>
+        {targets.map(([id, target]) => (
+          <tr><td>{encoderName(id)}</td><td>{target.tuned_on}</td><td><a href={target.evidence}>{new URL(target.evidence).hostname}</a></td></tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
+
+  <h2>Disclosure</h2>
+  <p>The author of this benchmark also writes <a href="https://github.com/visualcommons/gamut">gamut</a>, one of the codecs tested. It follows the same rules as the others, and every step can be repeated from the source.</p>
+
+  <h2>Think a result is wrong?</h2>
+  <p>Please <a href={`${REPO}/issues`}>open an issue</a>. The most useful reports name the encoder, the setting you would use instead, and a source for it.</p>
+</Page>

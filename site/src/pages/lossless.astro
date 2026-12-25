@@ -1,0 +1,17 @@
+---
+import { losslessChart } from "../charts/lossless.ts";
+import Figure from "../components/Figure.astro";
+import Page from "../layouts/Page.astro";
+import { data } from "../run.ts";
+---
+
+<Page title="Lossless · Image Evaluation" description="Which lossless image encoder makes the smallest files for photos?">
+  <h1>Which lossless encoder makes the smallest photos?</h1>
+  <p class="lead">Every file here decodes to exactly the original pixels.</p>
+  <Figure
+    title="Smallest size each encoder reached"
+    about="The best of the settings we tried, however long it took."
+    csv="lossless"
+    draw={(width) => losslessChart(data.lossless, width)}
+  />
+</Page>
