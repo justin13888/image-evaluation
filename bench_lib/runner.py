@@ -30,7 +30,7 @@ from bench_lib.build import build_project, build_projects
 from bench_lib.imageprep import codec_timeout as _codec_timeout
 from bench_lib.imageprep import set_codec_timeout
 from bench_lib.imageprep import single_thread_env as _single_thread_env
-from bench_lib.imageprep import to_canonical_ppm, to_viewable_png
+from bench_lib.imageprep import cached_encode, cached_ppm, to_viewable_png
 from bench_lib.models import (
     DATASETS,
     FORMAT_EXT_MAP,
@@ -207,52 +207,12 @@ def get_input_files(
         if f.lower().endswith(f".{target_ext}"):
             # Dataset file already in required format.
             return (f, f)
-        # A single reference preset is used per format, so one encoded file per
-        # source suffices (no quality suffix).
-        base_path = os.path.splitext(f)[0]
-        target_file = f"{base_path}.{target_ext}"
-        if os.path.exists(target_file):
-            return (target_file, f)
-
-        print(f"Generating {target_file} from {f}...")
-        # 1. Convert to 8-bit P6 PPM (forced 8-bit: not all impls handle 16-bit).
-        intermediate_ppm = _source_to_ppm(f)
-        # If the requested format is PPM itself, the converted P6 intermediate IS
-        # the target. Running the reference "encoder" (null-cpp-encode) over it
-        # would overwrite the valid P6 file with headerless raw RGB (it writes
-        # img.data, not a PPM), so skip the encode step entirely.
-        if format == PPMImageFormat.PPM:
-            return (intermediate_ppm, f)
-
-        # 2. Encode at the reference encoder's fixed preset (--param k=v).
-        # Single-threaded (see _generate_intermediates_parallel): this output is
-        # never timed and decode inputs are scored vs the golden decoder of the
-        # same file, so the thread count cannot change any reported metric.
-        assert ref_impl is not None  # guaranteed: format != PPM resolved one above
-        ref_cmd = [
-            ref_impl.bin,
-            "--input",
-            intermediate_ppm,
-            "--output",
-            target_file,
-            "--iterations",
-            "1",
-            "--warmup",
-            "0",
-            "--threads",
-            "1",
-        ]
-        for key, value in sorted(schema_for(ref_impl.name).perf_params().items()):
-            ref_cmd += ["--param", f"{key}={value}"]
-        subprocess.run(
-            ref_cmd,
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,  # Capture stderr to avoid spam, unless error
-            env=_single_thread_env(),
-            timeout=_codec_timeout(),
-        )
-        return (target_file, f)
+        ppm = _source_to_ppm(f)
+        if ref_impl is None:
+            return (ppm, f)
+        name = f"{os.path.splitext(os.path.basename(f))[0]}.{target_ext}"
+        params = schema_for(ref_impl.name).perf_params()
+        return (cached_encode(ref_impl.bin, ppm, params, name), f)
 
     input_files = _generate_intermediates_parallel(_prepare, dataset_files)
 
@@ -268,14 +228,11 @@ def get_input_files(
 
 
 def _source_to_ppm(f: str) -> str:
-    """Return an 8-bit P6 PPM path for source `f` (no resize), generating it via
-    the shared canonicalizer if `f` is not already a PPM. The full-resolution
-    counterpart of the scaling/effort downscale, routed through the same
-    :func:`to_canonical_ppm` so every sweep prepares inputs identically."""
+    """The canonical full-resolution PPM for source `f`."""
     if f.lower().endswith(".ppm"):
         return f
-    ppm = f"{os.path.splitext(f)[0]}.ppm"
-    to_canonical_ppm(f, ppm)
+    ppm = cached_ppm(f)
+    assert ppm is not None  # only a downscale can fail this way
     return ppm
 
 
@@ -336,34 +293,8 @@ def get_decode_inputs(
         are scored vs the golden decode of the same file, so the thread count
         cannot move any reported metric (see _generate_intermediates_parallel)."""
         ppm = _source_to_ppm(f)
-        base = os.path.splitext(f)[0]
-        target = f"{base}.{label}.{ext}"
-        if not os.path.exists(target):
-            print(f"Generating decode input {target} from {f}...")
-            cmd = [
-                ref_impl.bin,
-                "--input",
-                ppm,
-                "--output",
-                target,
-                "--iterations",
-                "1",
-                "--warmup",
-                "0",
-                "--threads",
-                "1",
-            ]
-            for k, v in sorted(params.items()):
-                cmd += ["--param", f"{k}={v}"]
-            subprocess.run(
-                cmd,
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                env=_single_thread_env(),
-                timeout=_codec_timeout(),
-            )
-        return (target, ppm)
+        name = f"{os.path.splitext(os.path.basename(f))[0]}.{label}.{ext}"
+        return (cached_encode(ref_impl.bin, ppm, params, name), ppm)
 
     inputs = _generate_intermediates_parallel(_prepare, dataset_files)
 
@@ -1150,13 +1081,17 @@ def _ensure_reference_decoders(benches: BenchList) -> None:
     for task in benches:
         if task.impl.format is None:
             continue
-        ref_name = REFERENCE_DECODERS.get(task.impl.format)
-        if not ref_name or ref_name in seen:
-            continue
-        seen.add(ref_name)
-        ref_dec = find_implementation_by_name(ref_name)
-        if ref_dec and not os.path.exists(ref_dec.bin):
-            build_project(ref_dec)
+        # Some variants can only be scored by a decoder of their own (XYB JPEG).
+        for ref_name in (
+            REFERENCE_DECODERS.get(task.impl.format),
+            task.impl.scoring_decoder,
+        ):
+            if not ref_name or ref_name in seen:
+                continue
+            seen.add(ref_name)
+            ref_dec = find_implementation_by_name(ref_name)
+            if ref_dec and not os.path.exists(ref_dec.bin):
+                build_project(ref_dec)
 
 
 def generate_metrics(
@@ -1901,7 +1836,7 @@ def _run_scaling_suite(args: RunArgs, bundle_dir: str) -> bool:
         print("\nNo source images available for the scaling suite; skipping.")
         return False
     ladder = args.scaling_ladder or SCALING_LADDER_MP
-    rungs = generate_ladder(args.dataset, sources, ladder)
+    rungs = generate_ladder(sources, ladder)
     if not rungs:
         print("\nNo downscaled rungs generated (sources too small?); skipping.")
         return False
@@ -1962,7 +1897,7 @@ def _run_effort_suite(args: RunArgs, bundle_dir: str) -> bool:
     sources = select_scaling_sources(
         get_dataset_files(args.dataset), args.effort_images
     )
-    image_ppms = prepare_effort_images(args.dataset, sources)
+    image_ppms = prepare_effort_images(sources)
     if not image_ppms:
         print("\nNo images available for the effort suite; skipping.")
         return False
