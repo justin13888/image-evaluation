@@ -2,7 +2,11 @@
 """Build all vendored C/C++ libraries from source to local install prefixes."""
 
 import glob
+import hashlib
+import inspect
+import json
 import os
+import platform
 import shutil
 import stat
 import subprocess
@@ -25,6 +29,9 @@ INSTALL_JPEGLI = os.path.join(VENDOR_DIR, "install", "jpegli")
 # prepended to PATH before any library is built so a fresh machine needs no
 # system-wide nasm — see build_nasm() and _prepend_vendor_bin_to_path().
 INSTALL_COMMON_BIN = os.path.join(INSTALL_COMMON, "bin")
+
+# One fingerprint per built library (see fingerprint()).
+STAMP_DIR = os.path.join(VENDOR_DIR, "install", "stamps")
 
 # Build directories
 # (VENDOR_BUILD_DIR overrides the location, e.g. to build from scratch without
@@ -90,17 +97,8 @@ def cmake_build(
     run(["cmake", "--install", "."], cwd=build_dir, env=env, label=label)
 
 
-def is_built(sentinel_path):
-    """Check if a library has already been built."""
-    return os.path.exists(sentinel_path)
-
-
 def build_zlib():
     label = "zlib"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libz.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "zlib")
     cmake_build(
         src,
@@ -113,18 +111,6 @@ def build_zlib():
 
 def build_mimalloc():
     label = "mimalloc"
-    # mimalloc installs into a versioned subdir: lib64/mimalloc-<ver>/libmimalloc.a
-    import glob as _glob
-
-    matches = _glob.glob(
-        os.path.join(INSTALL_COMMON, "lib*", "mimalloc-*", "libmimalloc.a")
-    )
-    sentinel = (
-        matches[0] if matches else os.path.join(INSTALL_COMMON, "lib", "libmimalloc.a")
-    )
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "mimalloc")
     cmake_build(
         src,
@@ -140,12 +126,6 @@ def build_mimalloc():
 
 def build_libjpeg_turbo():
     label = "libjpeg-turbo"
-    sentinel = os.path.join(INSTALL_LIBJPEG_TURBO, "lib64", "libturbojpeg.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_LIBJPEG_TURBO, "lib", "libturbojpeg.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libjpeg-turbo")
     cmake_build(
         src,
@@ -161,12 +141,6 @@ def build_libjpeg_turbo():
 
 def build_mozjpeg():
     label = "mozjpeg"
-    sentinel = os.path.join(INSTALL_MOZJPEG, "lib64", "libturbojpeg.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_MOZJPEG, "lib", "libturbojpeg.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "mozjpeg")
     cmake_build(
         src,
@@ -188,12 +162,6 @@ def build_mozjpeg():
 
 def build_libpng():
     label = "libpng"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libpng.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libpng.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libpng")
     cmake_build(
         src,
@@ -210,12 +178,6 @@ def build_libpng():
 
 def build_spng():
     label = "spng"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libspng_static.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libspng_static.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "spng")
     cmake_build(
         src,
@@ -230,22 +192,6 @@ def build_spng():
 
 def build_dav1d():
     label = "dav1d"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libdav1d.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libdav1d.a")
-    if not is_built(sentinel):
-        # Some distros put it in lib/x86_64-linux-gnu or similar
-        import glob as _glob
-
-        matches = _glob.glob(
-            os.path.join(INSTALL_COMMON, "**", "libdav1d.a"), recursive=True
-        )
-        if matches:
-            sentinel = matches[0]
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
-
     src = os.path.join(VENDOR_DIR, "dav1d")
     build_dir = os.path.join(BUILD_DIR, "dav1d")
     os.makedirs(build_dir, exist_ok=True)
@@ -299,10 +245,6 @@ def build_nasm():
     """
     label = "nasm"
     sentinel = os.path.join(INSTALL_COMMON_BIN, "nasm")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
-
     src = os.path.join(VENDOR_DIR, "nasm")
     if not os.path.exists(os.path.join(src, "autogen.sh")):
         raise RuntimeError(
@@ -374,12 +316,6 @@ exec {nasm_real} "$@"
 
 def build_aom():
     label = "aom"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libaom.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libaom.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "aom")
     nasm_shim = _make_nasm_shim()
     cmake_build(
@@ -403,12 +339,6 @@ def build_aom():
 
 def build_svt_av1():
     label = "svt-av1"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libSvtAv1Enc.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libSvtAv1Enc.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "SVT-AV1")
     cmake_build(
         src,
@@ -426,12 +356,6 @@ def build_svt_av1():
 
 def build_libgav1():
     label = "libgav1"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libgav1.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libgav1.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libgav1")
     cmake_build(
         src,
@@ -454,10 +378,6 @@ def build_rav1d():
     target_dir = os.path.join(BUILD_DIR, "rav1d")
     binary = os.path.join(target_dir, "release", "librav1d.a")
     installed = os.path.join(INSTALL_COMMON, "lib", "librav1d.a")
-    if os.path.exists(installed):
-        print(f"  [{label}] Already built, skipping.")
-        return
-
     manifest = os.path.join(VENDOR_DIR, "rav1d", "Cargo.toml")
     os.makedirs(target_dir, exist_ok=True)
     os.makedirs(os.path.join(INSTALL_COMMON, "lib"), exist_ok=True)
@@ -486,48 +406,8 @@ def build_rav1d():
     print(f"  [{label}] Installed librav1d.a to {installed}")
 
 
-def _libavif_cache_is_current(build_dir):
-    """True iff libavif's existing CMakeCache enables all desired codecs.
-
-    Guards against a stale cache (e.g. built before SVT/libgav1 support was
-    added) silently skipping the rebuild because the sentinel library already
-    exists. Makes the AVIF_CODEC_* set below the single source of truth.
-    """
-    cache = os.path.join(build_dir, "CMakeCache.txt")
-    if not os.path.exists(cache):
-        return False
-    wanted = (
-        "AVIF_CODEC_DAV1D:STRING=SYSTEM",
-        "AVIF_CODEC_AOM:STRING=SYSTEM",
-        "AVIF_CODEC_SVT:STRING=SYSTEM",
-        "AVIF_CODEC_LIBGAV1:STRING=SYSTEM",
-    )
-    with open(cache) as f:
-        text = f.read()
-    return all(w in text for w in wanted)
-
-
 def build_libavif():
     label = "libavif"
-    build_dir = os.path.join(BUILD_DIR, "libavif")
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libavif.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libavif.a")
-    if is_built(sentinel):
-        if _libavif_cache_is_current(build_dir):
-            print(f"  [{label}] Already built, skipping.")
-            return
-        # Stale codec configuration: wipe the build dir + installed lib so the
-        # rebuild below reconfigures with the current AVIF_CODEC_* flags.
-        print(f"  [{label}] Codec flags changed; forcing reconfigure/rebuild.")
-        if os.path.isdir(build_dir):
-            shutil.rmtree(build_dir)
-        for cand in (
-            os.path.join(INSTALL_COMMON, "lib", "libavif.a"),
-            os.path.join(INSTALL_COMMON, "lib64", "libavif.a"),
-        ):
-            if os.path.exists(cand):
-                os.remove(cand)
     src = os.path.join(VENDOR_DIR, "libavif")
 
     # Build pkg-config paths to find vendored dav1d and aom
@@ -569,12 +449,6 @@ def build_libavif():
 
 def build_libjxl():
     label = "libjxl"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libjxl.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libjxl.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libjxl")
     cmake_build(
         src,
@@ -616,11 +490,6 @@ def build_jpegli():
     """
     label = "jpegli"
     lib_dst_dir = os.path.join(INSTALL_JPEGLI, "lib")
-    if all(
-        is_built(os.path.join(lib_dst_dir, name)) for name in JPEGLI_ARCHIVES.values()
-    ):
-        print(f"  [{label}] Already built, skipping.")
-        return
     build_dir = os.path.join(BUILD_DIR, "jpegli")
     os.makedirs(build_dir, exist_ok=True)
     env = os.environ.copy()
@@ -685,12 +554,6 @@ def build_jpegli():
 
 def build_libwebp():
     label = "libwebp"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libwebp.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libwebp.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libwebp")
     cmake_build(
         src,
@@ -707,6 +570,138 @@ def build_libwebp():
     )
 
 
+# What each library is built from and which other steps it links or is assembled
+# by. A change to any of them rebuilds it.
+SOURCES = {
+    "nasm": "nasm",
+    "zlib": "zlib",
+    "mimalloc": "mimalloc",
+    "libpng": "libpng",
+    "libjpeg-turbo": "libjpeg-turbo",
+    "mozjpeg": "mozjpeg",
+    "spng": "spng",
+    "dav1d": "dav1d",
+    "aom": "aom",
+    "svt-av1": "SVT-AV1",
+    "libgav1": "libgav1",
+    "rav1d": "rav1d",
+    "libavif": "libavif",
+    "libjxl": "libjxl",
+    "jpegli": "jpegli",
+    "libwebp": "libwebp",
+}
+DEPENDS = {
+    "libpng": ["zlib"],
+    "libjpeg-turbo": ["nasm", "zlib"],
+    "mozjpeg": ["nasm", "zlib", "libpng"],
+    "spng": ["zlib"],
+    "dav1d": ["nasm"],
+    "aom": ["nasm"],
+    "svt-av1": ["nasm"],
+    "rav1d": ["nasm"],
+    "libavif": ["dav1d", "aom", "svt-av1", "libgav1"],
+    "libjxl": ["zlib", "libpng"],
+    "libwebp": ["zlib", "libpng"],
+}
+
+
+def _output(cmd):
+    # Inside a git hook these variables point every git command at the outer
+    # repository, whatever -C says.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    result = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if result.returncode != 0:
+        raise RuntimeError(f"{' '.join(cmd)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def source_state(src_dir):
+    """Identify a submodule's sources: commit, nested commits and local edits.
+
+    Refuses a nested submodule that is not on its recorded commit. A plain
+    `git pull` or checkout leaves nested submodules behind, and building that
+    mix would benchmark a codec nobody released."""
+    git = ["git", "-C", src_dir]
+    if os.path.realpath(_output([*git, "rev-parse", "--show-toplevel"]).strip()) != (
+        os.path.realpath(src_dir)
+    ):
+        raise RuntimeError(
+            f"{src_dir} is not checked out; run "
+            "`git submodule update --init --recursive`"
+        )
+    nested = _output([*git, "submodule", "status", "--recursive"])
+    drifted = [line.split()[1] for line in nested.splitlines() if line[0] in "+U"]
+    if drifted:
+        raise RuntimeError(
+            f"{src_dir}: nested submodules are not on their recorded commits: "
+            f"{', '.join(drifted)}. Run `git submodule update --init --recursive`"
+        )
+    return [
+        _output([*git, "rev-parse", "HEAD"]),
+        nested,
+        _output([*git, "diff", "HEAD"]),
+    ]
+
+
+def machine_state():
+    """Compilers and CPU: every library is built with -march=native."""
+    state = [platform.machine()]
+    for tool in (os.environ.get("CC", "cc"), os.environ.get("CXX", "c++"), "rustc"):
+        path = shutil.which(tool)
+        state.append(_output([path, "--version"]) if path else f"no {tool}")
+    try:
+        with open("/proc/cpuinfo") as f:
+            lines = f.read().splitlines()
+        for field in ("model name", "flags", "Features"):
+            state += [line for line in lines if line.startswith(field)][:1]
+    except OSError:
+        state.append(platform.processor())
+    return state
+
+
+def fingerprint(name, build_fn, machine, fingerprints):
+    """Hash of everything that decides what a library's build produces."""
+    parts = {
+        "source": source_state(os.path.join(VENDOR_DIR, SOURCES[name])),
+        "recipe": inspect.getsource(build_fn) + inspect.getsource(cmake_build),
+        "flags": OPT_FLAGS,
+        "machine": machine,
+        "depends": {dep: fingerprints[dep] for dep in DEPENDS.get(name, [])},
+    }
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def _stamp_path(name):
+    return os.path.join(STAMP_DIR, name)
+
+
+def is_current(name, wanted):
+    try:
+        with open(_stamp_path(name)) as f:
+            return f.read().strip() == wanted
+    except FileNotFoundError:
+        return False
+
+
+def remove_previous(name):
+    """Remove a library's old build tree and the files it installed, so a rebuild
+    can neither reuse stale objects nor leave a versioned old copy to be found."""
+    if os.path.exists(_stamp_path(name)):
+        os.remove(_stamp_path(name))
+    build_dir = os.path.join(BUILD_DIR, name)
+    install_root = os.path.join(VENDOR_DIR, "install") + os.sep
+    for log in ("install_manifest.txt", "meson-logs/install-log.txt"):
+        path = os.path.join(build_dir, log)
+        if not os.path.exists(path):
+            continue
+        with open(path) as f:
+            installed = [line.strip() for line in f if not line.startswith("#")]
+        for file in installed:
+            if file.startswith(install_root) and os.path.isfile(file):
+                os.remove(file)
+    shutil.rmtree(build_dir, ignore_errors=True)
+
+
 def main(targets=None):
     print("=" * 70)
     print("BUILDING VENDORED DEPENDENCIES")
@@ -716,7 +711,7 @@ def main(targets=None):
     # (and any tool they spawn) resolves the vendored assembler.
     _prepend_vendor_bin_to_path()
 
-    steps = [
+    all_steps = [
         # nasm must precede every library that assembles x86-64 SIMD kernels.
         ("nasm", build_nasm),
         ("zlib", build_zlib),
@@ -743,20 +738,38 @@ def main(targets=None):
     # preserved). The Rust lint/test tasks only need `nasm` to compile rav1e's
     # SIMD; building the full C/C++ stack for them would be wasteful.
     if targets:
-        known = {name for name, _ in steps}
+        known = {name for name, _ in all_steps}
         unknown = [t for t in targets if t not in known]
         if unknown:
             print(
                 f"\nERROR: unknown build target(s): {', '.join(unknown)}\n"
-                f"Available: {', '.join(name for name, _ in steps)}"
+                f"Available: {', '.join(name for name, _ in all_steps)}"
             )
             sys.exit(2)
-        wanted = set(targets)
-        steps = [(name, fn) for name, fn in steps if name in wanted]
+    # A target also needs whatever it depends on.
+    needed = set()
+    pending = list(targets or [name for name, _ in all_steps])
+    while pending:
+        name = pending.pop()
+        if name not in needed:
+            needed.add(name)
+            pending += DEPENDS.get(name, [])
 
-    for name, fn in steps:
+    machine = machine_state()
+    fingerprints = {}
+    for name, fn in all_steps:
+        if name not in needed:
+            continue
         print(f"\n[{name}]")
+        fingerprints[name] = fingerprint(name, fn, machine, fingerprints)
+        if is_current(name, fingerprints[name]):
+            print("  Up to date.")
+            continue
+        remove_previous(name)
         fn()
+        os.makedirs(STAMP_DIR, exist_ok=True)
+        with open(_stamp_path(name), "w") as f:
+            f.write(fingerprints[name] + "\n")
 
     print("\n" + "=" * 70)
     if targets:

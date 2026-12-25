@@ -1,5 +1,6 @@
 """Compilation orchestration for Rust and C++ implementations."""
 
+import hashlib
 import os
 import shutil
 import subprocess
@@ -125,6 +126,12 @@ def build_project(impl: Implementation):
         raise ValueError(f"Unknown build ecosystem: {impl.build}")
 
 
+def rust_build_env() -> dict[str, str]:
+    """Environment for every cargo build of a benchmarked codec. One place, so no
+    path can produce a binary without native instructions."""
+    return {**os.environ, "RUSTFLAGS": "-C target-cpu=native"}
+
+
 def build_rust_project(impl: Implementation):
     """
     Build a Rust project.
@@ -139,8 +146,9 @@ def build_rust_project(impl: Implementation):
             "build",
             "--release",
         ],  # Note: We don't have a granular way to determine the binary name, so we just build everything
-        cwd=".",
+        cwd=PROJECT_ROOT,
         step_name=f"{impl.name} (Cargo Build)",
+        env=rust_build_env(),
     )
 
 
@@ -162,6 +170,27 @@ def _get_pkg_config_path(prefix: str) -> str:
     ]
     existing = os.environ.get("PKG_CONFIG_PATH", "")
     return os.pathsep.join(dirs + ([existing] if existing else []))
+
+
+def _drop_build_of_older_vendor(build_dir: str) -> None:
+    """Start clean when the vendored libraries changed since this directory was
+    built: make does not track every archive it links, so it could keep a binary
+    containing the old codec."""
+    stamps = os.path.join(VENDOR_DIR, "install", "stamps")
+    digest = hashlib.sha256()
+    for name in sorted(os.listdir(stamps)) if os.path.isdir(stamps) else []:
+        with open(os.path.join(stamps, name)) as f:
+            digest.update(f"{name}={f.read()}".encode())
+    marker = os.path.join(build_dir, ".vendor-stamp")
+    current = digest.hexdigest()
+    if os.path.exists(marker):
+        with open(marker) as f:
+            if f.read() == current:
+                return
+    shutil.rmtree(build_dir, ignore_errors=True)
+    os.makedirs(build_dir)
+    with open(marker, "w") as f:
+        f.write(current)
 
 
 def build_cpp_project(impl):
@@ -188,7 +217,7 @@ def build_cpp_project(impl):
                 safe_print(f"{Fore.GREEN}{prefix} ✓ Build complete (shared build dir).")
                 return os.path.exists(bin_path)
 
-            os.makedirs(build_dir, exist_ok=True)
+            _drop_build_of_older_vendor(build_dir)
             # Drop the CMake cache only if it points at a different source tree
             # (e.g. the repo moved); otherwise keep it for incremental rebuilds.
             _drop_stale_cmake_cache(build_dir)
@@ -216,7 +245,7 @@ def build_cpp_project(impl):
 
             # 2. Build with Make
             run_build_command(
-                ["make", "-j"],
+                ["make", f"-j{os.cpu_count() or 1}"],
                 cwd=build_dir,
                 step_name=f"{impl.name} (Make)",
                 env=env,
@@ -300,8 +329,7 @@ def build_projects(formats: list[ImageFormat]):
     # Build Rust projects
     print(f"{Fore.BLUE}\n[Step 2/3] Building Rust projects...")
     try:
-        env = os.environ.copy()
-        env["RUSTFLAGS"] = "-C target-cpu=native"
+        env = rust_build_env()
         subprocess.run(["cargo", "build", "--release"], check=True, env=env)
         print("  ✓ Rust build complete")
     except subprocess.CalledProcessError as e:
