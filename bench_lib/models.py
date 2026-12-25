@@ -1673,13 +1673,13 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
         lossless=True,
     ),
     "zune-jpegxl-encode": TunableSchema(
-        params=[
-            Tunable(name="quality", kind="int", default="90", min=0, max=100),
-            Tunable(name="effort", kind="int", default="7", min=1, max=9),
-        ],
-        quality_axis="quality",
-        quality_sweep=["40", "50", "60", "70", "80", "90", "95", "100"],
-        perf_preset={"quality": "90", "effort": "7"},
+        # Lossless only: the crate ignores EncoderOptions' quality. Its effort runs
+        # 0-127, unlike libjxl's 1-9.
+        params=[Tunable(name="effort", kind="int", default="4", min=0, max=127)],
+        quality_axis="effort",
+        quality_sweep=["0", "4", "16", "64", "127"],
+        perf_preset={"effort": "4"},
+        lossless=True,
     ),
     # --- PNG (lossless: the swept axis is compression *effort*, not quality;
     # rows feed the lossless compression-efficiency view, issue #26) ---

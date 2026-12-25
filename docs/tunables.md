@@ -56,7 +56,7 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 |---|---|---|---|---|---|
 | `gamut-jxl-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | — | — | `effort`=7, `modular`=-1† |
 | `gamut-jxl-lossless-encode` | rust | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
-| `zune-jpegxl-encode` | rust | `quality` — 40→100 (8 pts, quality) | — | — | `effort`=7 |
+| `zune-jpegxl-encode` | rust | `effort` — 0→127 (5 pts, effort, lossless) | — | — | — |
 | `libjxl-encode` | c++ | `distance` — 15.0→0.1 (15 pts, quality) | `modular-on` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
 | `libjxl-lossless-encode` | c++ | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
 
