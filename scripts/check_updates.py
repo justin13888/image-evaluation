@@ -51,6 +51,7 @@ UNTAGGED_SUBMODULES = {"vendor/jpegli"}
 # (anyhow, the pnm reader, pixel conversion) are deliberately absent.
 BENCHMARKED_CRATES: dict[str, list[str]] = {
     "gamut-jpeg": ["gamut-jpeg"],
+    "gamut-png": ["gamut-png"],
     "image-jpeg": ["image", "image/zune-jpeg"],
     "image-png": ["image", "image/png"],
     "image-webp": ["image", "image/image-webp"],

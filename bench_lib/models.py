@@ -523,6 +523,23 @@ IMPLEMENTATIONS: list[Implementation] = [
         type=BenchmarkType.ENCODE,
         format=ImageFormat.PNG,
     ),
+    # gamut-png: pure-Rust lossless PNG codec (visualcommons/gamut).
+    Implementation(
+        name="gamut-png-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-png-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.PNG,
+    ),
+    Implementation(
+        name="gamut-png-decode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-png-decode",
+        type=BenchmarkType.DECODE,
+        format=ImageFormat.PNG,
+    ),
     # zenpng: pure-Rust lossless PNG codec (AGPL-3.0, imazen/zenpng).
     Implementation(
         name="zenpng-encode",
@@ -1595,6 +1612,23 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
     # (no compression impl yet) and ignores effort, so there is no compression-efficiency
     # sweep -- it contributes one honest lossless operating point (~24 bpp). See issue #26.
     "zune-png-encode": TunableSchema(lossless=True),
+    # gamut-png: lossless; the swept axis is its 0-3 effort preset (default 1).
+    "gamut-png-encode": TunableSchema(
+        params=[
+            Tunable(
+                name="effort",
+                kind="int",
+                default="1",
+                min=0,
+                max=3,
+                description="gamut-png effort preset (0 fast .. 3 smallest)",
+            )
+        ],
+        quality_axis="effort",
+        quality_sweep=["0", "1", "2", "3"],
+        perf_preset={"effort": "1"},
+        lossless=True,
+    ),
     # zenpng: lossless; the swept axis is its 0-200 compression effort. Default 13
     # is the `Balanced` preset. Filter selection is automatic (no knob).
     "zenpng-encode": TunableSchema(

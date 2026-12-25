@@ -232,6 +232,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench-gamut-png"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "benchmark-harness",
+ "gamut-core",
+ "gamut-png",
+]
+
+[[package]]
 name = "bench-image-jpeg"
 version = "0.1.0"
 dependencies = [
@@ -837,6 +847,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "gamut-deflate"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "b314ce9f486e9c738e0d1c5dfe6660a0cc3fd40bae31df8633bd58cd15745e7e"
+dependencies = [
+ "gamut-core",
+ "miniz_oxide",
+]
+
+[[package]]
 name = "gamut-dsp"
 version = "3.0.0"
 source = "registry+https://github.com/rust-lang/crates.io-index"
@@ -853,6 +873,18 @@ dependencies = [
  "gamut-color",
  "gamut-core",
  "gamut-dsp",
+]
+
+[[package]]
+name = "gamut-png"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8bee5103456b1ab4fc290cf43509c4360c3e835beb7e5f158277c210fe86971d"
+dependencies = [
+ "crc32fast",
+ "gamut-codec-abi",
+ "gamut-core",
+ "gamut-deflate",
 ]
 
 [[package]]
