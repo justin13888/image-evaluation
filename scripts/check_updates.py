@@ -52,6 +52,7 @@ UNTAGGED_SUBMODULES = {"vendor/jpegli"}
 BENCHMARKED_CRATES: dict[str, list[str]] = {
     "gamut-jpeg": ["gamut-jpeg"],
     "gamut-png": ["gamut-png"],
+    "gamut-webp": ["gamut-webp"],
     "image-jpeg": ["image", "image/zune-jpeg"],
     "image-png": ["image", "image/png"],
     "image-webp": ["image", "image/image-webp"],

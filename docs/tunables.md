@@ -35,6 +35,8 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
 | `image-webp-encode` | rust | — (single lossless point) | — | — | — |
+| `gamut-webp-encode` | rust | `quality` — 10→95 (10 pts, quality) | — | — | `method`=4 |
+| `gamut-webp-lossless-encode` | rust | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100 |
 | `zenwebp-encode` | rust | `quality` — 10→95 (10 pts, quality) | — | — | `method`=4 |
 | `zenwebp-lossless-encode` | rust | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100 |
 | `libwebp-encode` | c | `quality` — 10→95 (10 pts, quality) | — | — | `method`=4†, `lossless`=false† |
@@ -111,6 +113,7 @@ Decoders take no tunables here — they consume the bitstream as-is and are scor
 | `libpng-decode` | png | c | — |
 | `spng-decode` | png | c | — |
 | `image-webp-decode` | webp | rust | — |
+| `gamut-webp-decode` | webp | rust | — |
 | `zenwebp-decode` | webp | rust | — |
 | `libwebp-decode` | webp | c | no_fancy_upsampling / dithering (post-processing, not core decode fidelity) |
 | `libavif-decode` | avif | c | — |

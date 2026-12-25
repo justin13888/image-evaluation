@@ -618,6 +618,32 @@ IMPLEMENTATIONS: list[Implementation] = [
         type=BenchmarkType.ENCODE,
         format=ImageFormat.WEBP,
     ),
+    # gamut-webp: pure-Rust WebP codec (visualcommons/gamut). Lossy VP8 + lossless
+    # VP8L as separate encode series, plus a decoder.
+    Implementation(
+        name="gamut-webp-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-webp-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.WEBP,
+    ),
+    Implementation(
+        name="gamut-webp-lossless-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-webp-lossless-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.WEBP,
+    ),
+    Implementation(
+        name="gamut-webp-decode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-webp-decode",
+        type=BenchmarkType.DECODE,
+        format=ImageFormat.WEBP,
+    ),
     # zenwebp: pure-Rust WebP codec (AGPL-3.0, imazen/zenwebp). Lossy VP8 +
     # lossless VP8L as separate encode series, plus a decoder.
     Implementation(
@@ -1363,6 +1389,28 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
     # knob, so it has no rate-distortion curve. Flagged lossless (issue #26) so it
     # contributes one operating point to the lossless compression-efficiency view.
     "image-webp-encode": TunableSchema(lossless=True),
+    # gamut-webp lossy VP8: quality (0-100) + libwebp's effort method (0-6).
+    "gamut-webp-encode": TunableSchema(
+        params=[
+            Tunable(name="quality", kind="int", default="75", min=0, max=100),
+            Tunable(name="method", kind="int", default="4", min=0, max=6),
+        ],
+        quality_axis="quality",
+        quality_sweep=_WEBP_QUALITY_SWEEP,
+        perf_preset={"quality": "75", "method": "4"},
+    ),
+    # gamut-webp lossless VP8L: quality is the search budget, pinned to its maximum;
+    # the swept axis is the encoder `method` (effort).
+    "gamut-webp-lossless-encode": TunableSchema(
+        params=[
+            Tunable(name="quality", kind="int", default="100", min=0, max=100),
+            Tunable(name="method", kind="int", default="4", min=0, max=6),
+        ],
+        quality_axis="method",
+        quality_sweep=_WEBP_METHOD_SWEEP,
+        perf_preset={"quality": "100", "method": "4"},
+        lossless=True,
+    ),
     # zenwebp lossy VP8: quality (0-100) + speed/quality method (0-6).
     "zenwebp-encode": TunableSchema(
         params=[

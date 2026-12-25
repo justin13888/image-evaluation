@@ -1,0 +1,23 @@
+[package]
+name = "bench-gamut-webp"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "bench-gamut-webp-encode"
+path = "src/encode.rs"
+
+[[bin]]
+name = "bench-gamut-webp-lossless-encode"
+path = "src/encode_lossless.rs"
+
+[[bin]]
+name = "bench-gamut-webp-decode"
+path = "src/decode.rs"
+
+[dependencies]
+benchmark-harness = { path = "../../../harness/rust" }
+# Pure-Rust WebP codec, lossy VP8 + lossless VP8L (MIT OR Apache-2.0).
+gamut-webp = "1.0"
+gamut-core = "4.0"
+anyhow = "1.0"

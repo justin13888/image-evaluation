@@ -506,6 +506,7 @@ We include modern formats and their most competitive implementations.
 | :------------- | :------- | :---------------------------- |
 | **libwebp**    | C        | Reference implementation      |
 | **image-webp** | Rust     | *Lossless-only (crate limitation) — no quality axis; contributes a single lossless operating point to the compression-efficiency view.* |
+| **gamut-webp** | Rust     | Pure-Rust WebP from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](#limitations-and-caveats)). Lossy VP8 and lossless VP8L (separate `gamut-webp-lossless` series) encoders; decoder. |
 | **zenwebp**    | Rust     | Pure-Rust WebP from [imazen/zenwebp](https://github.com/imazen/zenwebp). **AGPL-3.0.** Lossy VP8 (quality + method) and lossless VP8L (separate `zenwebp-lossless` series) encoders, plus a decoder. |
 
 ### AVIF

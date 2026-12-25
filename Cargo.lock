@@ -242,6 +242,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench-gamut-webp"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "benchmark-harness",
+ "gamut-core",
+ "gamut-webp",
+]
+
+[[package]]
 name = "bench-image-jpeg"
 version = "0.1.0"
 dependencies = [
@@ -885,6 +895,29 @@ dependencies = [
  "gamut-codec-abi",
  "gamut-core",
  "gamut-deflate",
+]
+
+[[package]]
+name = "gamut-riff"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "9cdcd26a4d7d17752ed0c18e768de5838fa144cc64ef1bd61df6dfa9433f6d96"
+dependencies = [
+ "gamut-core",
+]
+
+[[package]]
+name = "gamut-webp"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f9639d062c0f5533ce8daa21c93f99d6d0588ee911aae10c440c2a2e6f907c9f"
+dependencies = [
+ "gamut-bitstream",
+ "gamut-codec-abi",
+ "gamut-color",
+ "gamut-core",
+ "gamut-dsp",
+ "gamut-riff",
 ]
 
 [[package]]

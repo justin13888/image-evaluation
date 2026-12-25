@@ -50,8 +50,9 @@ EFFORT_AXES: Dict[str, Tuple[str, List[str]]] = {
     # libjxl / zune-jpegxl effort: 1 = fastest, 9 = slowest/best.
     "libjxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
     "zune-jpegxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
-    # libwebp / zenwebp method: 0 = fastest, 6 = slowest/best.
+    # libwebp / gamut-webp / zenwebp method: 0 = fastest, 6 = slowest/best.
     "libwebp-encode": ("method", ["0", "2", "4", "6"]),
+    "gamut-webp-encode": ("method", ["0", "2", "4", "6"]),
     "zenwebp-encode": ("method", ["0", "2", "4", "6"]),
 }
 
