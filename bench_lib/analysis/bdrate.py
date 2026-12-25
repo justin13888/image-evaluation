@@ -1,7 +1,7 @@
 """How much smaller one encoder's files are at the same quality.
 
 For each image, both encoders' size-versus-quality curves are interpolated and
-compared over one fixed quality band, the same for every pair. An image counts
+compared over a quality band fixed beforehand, the same for every encoder. An image counts
 only if both curves cover the whole band: nothing is extrapolated, and the number
 of images left out is always reported. The interval comes from resampling
 images, because the open question is how far a result carries to other photos."""
@@ -48,6 +48,8 @@ def image_log_ratio(
 ) -> Optional[float]:
     """Mean log(size ratio) over ``band``, or None if a curve does not cover it."""
     low, high = band
+    if low >= high:
+        raise ValueError(f"empty quality band {band}")
     integrals = []
     for curve in (test, reference):
         fitted = _log_rate(curve)
@@ -60,6 +62,14 @@ def image_log_ratio(
         # through the whole curve.
         integrals.append(float(PchipInterpolator(quality, rate).integrate(low, high)))
     return (integrals[0] - integrals[1]) / (high - low)
+
+
+def translate(curve: Curve, at: float) -> Optional[float]:
+    """Read ``y`` at ``x = at`` from (x, y) points; None outside them."""
+    points = dict(sorted(curve))
+    if len(points) < 3 or not min(points) <= at <= max(points):
+        return None
+    return float(PchipInterpolator(list(points), list(points.values()))(at))
 
 
 @dataclass(frozen=True)
@@ -88,18 +98,21 @@ def _percent(log_ratio: float) -> float:
 def compare(
     test: Mapping[str, Curve],
     reference: Mapping[str, Curve],
-    band: tuple[float, float],
+    bands: Mapping[str, tuple[float, float]],
     seed: int = 0,
 ) -> Comparison:
-    """Compare two encoders over the images they share."""
-    if band[0] >= band[1]:
-        raise ValueError(f"empty quality band {band}")
+    """Compare two encoders over the images they share.
+
+    ``bands`` gives each image's quality range. An image without one is left out,
+    and counted as left out."""
     images = sorted(test.keys() & reference.keys())
     total = len(test.keys() | reference.keys())
     ratios = [
         value
         for image in images
-        if (value := image_log_ratio(test[image], reference[image], band)) is not None
+        if image in bands
+        and (value := image_log_ratio(test[image], reference[image], bands[image]))
+        is not None
     ]
     if not ratios:
         return Comparison(None, None, None, 0, total)
@@ -117,12 +130,14 @@ def compare(
     )
 
 
-Verdict = Literal["smaller", "larger", "no clear difference"]
+Verdict = Literal["smaller", "larger", "no clear difference", "too few images"]
 
 
 def verdict(by_metric: Mapping[str, Comparison]) -> Verdict:
     """A claim needs every headline metric to agree, each with an interval that
     excludes zero. One metric alone may favour an encoder tuned for it."""
+    if any(c.images_used < MIN_IMAGES for c in by_metric.values()):
+        return "too few images"
     directions = {c.direction for c in by_metric.values()}
     if len(by_metric) >= 2 and len(directions) == 1:
         (direction,) = directions

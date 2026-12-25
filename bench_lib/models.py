@@ -2288,9 +2288,34 @@ class ReportArgs(BaseModel):
     ] = False
 
 
+class TableArgs(BaseModel):
+    """Print results as a table, for a spreadsheet, a script or an LLM.
+
+    sizes: how much smaller each lossy encoder is at equal quality.
+    lossless: total size of each lossless setting.
+    results: one line per encode."""
+
+    run: Annotated[tyro.conf.Positional[str], Field(description="Run directory")]
+    table: Annotated[
+        tyro.conf.Positional[Literal["sizes", "lossless", "results"]],
+        Field(description="Which table"),
+    ] = "sizes"
+    style: Annotated[
+        Literal["md", "csv", "json"], Field(description="Output format")
+    ] = "md"
+    against: Annotated[
+        str,
+        Field(
+            description="For sizes: the encoder to compare with, or 'format' for "
+            "the usual encoder of each format."
+        ),
+    ] = "libjpeg-turbo-encode"
+
+
 CliEntry = Union[
     Annotated[RunArgs, tyro.conf.subcommand(name="run")],
     Annotated[ReportArgs, tyro.conf.subcommand(name="report")],
+    Annotated[TableArgs, tyro.conf.subcommand(name="table")],
     Annotated[CleanArgs, tyro.conf.subcommand(name="clean")],
     Annotated[CompileArgs, tyro.conf.subcommand(name="compile")],
     Annotated[

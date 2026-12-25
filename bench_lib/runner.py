@@ -30,6 +30,7 @@ from bench_lib.build import build_project, build_projects
 from bench_lib.imageprep import codec_timeout as _codec_timeout
 from bench_lib.imageprep import set_codec_timeout
 from bench_lib.imageprep import single_thread_env as _single_thread_env
+from bench_lib.analysis import tables
 from bench_lib.datasets import registry
 from bench_lib.imageprep import (
     cached_encode,
@@ -66,6 +67,7 @@ from bench_lib.models import (
     DatasetAddArgs,
     DatasetListArgs,
     DatasetSetupArgs,
+    TableArgs,
     TunableSchema,
     find_implementation_by_name,
     quality_label,
@@ -2209,6 +2211,18 @@ def run_compile(args: CompileArgs):
             build_project(impl)
 
     pass
+
+
+def run_table(args: TableArgs) -> None:
+    rows = tables.load(args.run)
+    if args.table == "sizes":
+        against = None if args.against == "format" else args.against
+        table = tables.sizes(rows, reference=against)
+    elif args.table == "lossless":
+        table = tables.lossless(rows)
+    else:
+        table = tables.results(rows)
+    print(tables.render(table, args.style))
 
 
 def run_dataset_list(_args: DatasetListArgs) -> None:
