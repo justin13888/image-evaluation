@@ -54,6 +54,8 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
+| `gamut-jxl-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | — | — | `effort`=7, `modular`=-1† |
+| `gamut-jxl-lossless-encode` | rust | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
 | `zune-jpegxl-encode` | rust | `quality` — 40→100 (8 pts, quality) | — | — | `effort`=7 |
 | `libjxl-encode` | c++ | `distance` — 15.0→0.1 (15 pts, quality) | `modular-on` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
 | `libjxl-lossless-encode` | c++ | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
@@ -86,6 +88,7 @@ Knobs the implementation *reads* but is deliberately pinned (`pinned`), plus lib
 | `svt-av1-encode` | `codec-specific-options` | not wired | deferred: aom/svt keys (tune/aq-mode/sharpness/denoise) via avifEncoderSetCodecSpecificOption are backend- and version-specific; tracked for follow-up |
 | `svt-av1-encode` | `tiling` | not wired | irrelevant: tileRowsLog2/tileColsLog2 affect parallelism, not RD |
 | `svt-av1-encode` | `min/maxQuantizer` | not wired | deprecated by libavif in favour of `quality` |
+| `gamut-jxl-encode` | `modular` | pinned (wired) | same libjxl knob as libjxl-encode, which carries the modular series |
 | `libjxl-encode` | `responsive` | pinned (wired) | irrelevant: modular-mode progressive; not RD-relevant for VarDCT photos |
 | `libjxl-encode` | `progressive_dc` | pinned (wired) | irrelevant: low-res DC passes barely move final size |
 | `libjxl-encode` | `decoding_speed` | pinned (wired) | irrelevant: trades density for decode speed, scored on the encode side here |

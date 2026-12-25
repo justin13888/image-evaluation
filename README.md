@@ -524,9 +524,10 @@ We include modern formats and their most competitive implementations.
 
 | Implementation  | Language | Notes                    |
 | :-------------- | :------- | :----------------------- |
-| **libjxl**      | C++      | Reference implementation |
+| **libjxl**      | C++      | Reference implementation, held at v0.12.0 to match `gamut-jxl` |
 | **jxl-oxide**   | Rust     | Pure Rust decoder        |
 | **jxl-rs**      | Rust     | libjxl's official Rust decoder (vendored submodule) |
+| **gamut-jxl**   | Rust     | Encoder from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](#limitations-and-caveats)). It wraps libjxl, built from its own bundled source, so `vendor/libjxl` is kept on the same release (0.12.0) and the two should tie. Its decoder wraps jxl-rs and is not benchmarked separately. |
 | **zune-jpegxl** | Rust     | Optimized Rust encoder   |
 
 ## Limitations and Caveats
@@ -548,6 +549,8 @@ We include modern formats and their most competitive implementations.
    - **zenavif was dropped**: it is a thin wrapper over the pure-Rust `rav1d-safe` decoder, whose multithreaded CDEF SIMD path panics intermittently (`overlapping DisjointMut` in `cdef_arm.rs`) on AVIF decode. AVIF is already covered by libavif/rav1e/SVT-AV1 and the dav1d/rav1d/libgav1 decoders, so the wrapper added flakiness without coverage. Re-add once the upstream `rav1d-safe` race is fixed.
 
 8. **Correctness coverage is narrow.** The sweep validates codec-level fidelity on opaque 8-bit RGB — crashes, lossless round-trip divergence, and decoder disagreement with the format's golden decoder. It says nothing about ICC/colour-space handling, EXIF, alpha, higher bit depths, animation, or metadata preservation, and cannot detect a bug shared by a format's reference encoder and decoder (see [Correctness Coverage](#correctness-coverage)).
+
+9. **Disclosure: `gamut` and this benchmark share an author.** Both this benchmark and [gamut](https://github.com/visualcommons/gamut) were initially created by the same person. The `gamut-*` series run under the same harness, inputs and scoring as every other implementation, but read their results with that in mind.
 
 ## Contributing
 

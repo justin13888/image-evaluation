@@ -47,8 +47,9 @@ EFFORT_AXES: Dict[str, Tuple[str, List[str]]] = {
     "libavif-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
     "svt-av1-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
     "rav1e-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
-    # libjxl / zune-jpegxl effort: 1 = fastest, 9 = slowest/best.
+    # libjxl / gamut-jxl / zune-jpegxl effort: 1 = fastest, 9 = slowest/best.
     "libjxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
+    "gamut-jxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
     "zune-jpegxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
     # libwebp / gamut-webp / zenwebp method: 0 = fastest, 6 = slowest/best.
     "libwebp-encode": ("method", ["0", "2", "4", "6"]),

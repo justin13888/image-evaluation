@@ -773,6 +773,24 @@ IMPLEMENTATIONS: list[Implementation] = [
         type=BenchmarkType.DECODE,
         format=ImageFormat.JXL,
     ),
+    # gamut-jxl: gamut's libjxl-backed encoder (visualcommons/gamut). Lossy and
+    # lossless share a binary. No decoder series: it wraps jxl-rs, already covered.
+    Implementation(
+        name="gamut-jxl-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-jxl-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.JXL,
+    ),
+    Implementation(
+        name="gamut-jxl-lossless-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-jxl-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.JXL,
+    ),
     Implementation(
         name="zune-jpegxl-encode",
         build="rust",
@@ -1616,6 +1634,42 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
                 "libjxl-encode series; the lossless path uses encoder defaults",
             )
         ],
+    ),
+    # gamut-jxl wraps the same libjxl release as vendor/libjxl, so its series shows
+    # what the binding costs or changes, not a different encoder.
+    "gamut-jxl-encode": TunableSchema(
+        params=[
+            Tunable(name="distance", kind="float", default="1.0", min=0.0, max=25.0),
+            Tunable(name="effort", kind="int", default="7", min=1, max=10),
+            Tunable(
+                name="modular",
+                kind="enum",
+                default="-1",
+                choices=["-1", "0", "1"],
+                skip_reason="same libjxl knob as libjxl-encode, which carries the "
+                "modular series",
+            ),
+        ],
+        quality_axis="distance",
+        quality_sweep=_JXL_DISTANCE_SWEEP,
+        perf_preset={"distance": "1.0", "effort": "7"},
+    ),
+    "gamut-jxl-lossless-encode": TunableSchema(
+        params=[
+            Tunable(
+                name="distance",
+                kind="float",
+                default="0.0",
+                min=0.0,
+                max=0.0,
+                description="Butteraugli distance pinned to 0 (lossless)",
+            ),
+            Tunable(name="effort", kind="int", default="7", min=1, max=10),
+        ],
+        quality_axis="effort",
+        quality_sweep=_JXL_EFFORT_SWEEP,
+        perf_preset={"distance": "0.0", "effort": "7"},
+        lossless=True,
     ),
     "zune-jpegxl-encode": TunableSchema(
         params=[
