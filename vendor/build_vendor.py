@@ -19,7 +19,7 @@ PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 VENDOR_DIR = SCRIPT_DIR
 
 sys.path.insert(0, PROJECT_ROOT)
-from bench_lib.toolchain import compiler_env  # noqa: E402
+from bench_lib.toolchain import build_jobs, compiler_env  # noqa: E402
 
 # Install prefixes
 INSTALL_COMMON = os.path.join(VENDOR_DIR, "install", "common")
@@ -46,8 +46,9 @@ BUILD_DIR = os.environ.get("VENDOR_BUILD_DIR") or os.path.join(VENDOR_DIR, "buil
 OPT_FLAGS = ["-O3", "-march=native", "-fPIC"]
 
 # `cmake --build --parallel` without a number runs `make -j`, which has no job
-# limit and can exhaust memory on the large C++ codecs. Always pass one.
-BUILD_JOBS = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or str(os.cpu_count() or 1)
+# limit and can exhaust memory on the large C++ codecs. Always pass one. The
+# largest C++ files need about 0.75 GB each to compile.
+BUILD_JOBS = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or str(build_jobs(0.75))
 
 
 def run(cmd, cwd=None, env=None, label=None):

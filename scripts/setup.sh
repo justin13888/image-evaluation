@@ -5,7 +5,7 @@ cd "$(dirname "$0")/.."
 
 declare -A packages=(
     [gcc]=gcc [g++]=g++ [cmake]=cmake [make]=make [ninja]=ninja-build
-    [autoconf]=autoconf [automake]=automake [pkg-config]=pkg-config
+    [ccache]=ccache [autoconf]=autoconf [automake]=automake [pkg-config]=pkg-config
     [convert]=imagemagick [hyperfine]=hyperfine [cargo]=rust [taskset]=util-linux
     [/usr/bin/time]=time
 )

@@ -20,3 +20,18 @@ def compiler(variable: str, default: str) -> str:
 
 def compiler_env() -> dict[str, str]:
     return {"CC": compiler("CC", "cc"), "CXX": compiler("CXX", "c++")}
+
+
+def build_jobs(gigabytes_each: float) -> int:
+    """How many build jobs fit in the memory that is free, up to one per core.
+
+    Running out makes the system kill the build, or swap until it hardly moves."""
+    cores = os.cpu_count() or 1
+    try:
+        with open("/proc/meminfo") as f:
+            free_kb = next(
+                int(line.split()[1]) for line in f if line.startswith("MemAvailable:")
+            )
+    except OSError, StopIteration:
+        return cores
+    return max(1, min(cores, int(free_kb / 1024**2 / gigabytes_each)))

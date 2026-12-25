@@ -18,7 +18,7 @@ from bench_lib.models import (
     Implementation,
     safe_print,
 )
-from bench_lib.toolchain import compiler_env
+from bench_lib.toolchain import build_jobs, compiler_env
 
 # Project root (directory containing bench_lib/)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -130,7 +130,12 @@ def build_project(impl: Implementation):
 def rust_build_env() -> dict[str, str]:
     """Environment for every cargo build of a benchmarked codec. One place, so no
     path can produce a binary without native instructions."""
-    return {**os.environ, "RUSTFLAGS": "-C target-cpu=native"}
+    return {
+        # The largest compiler process seen took 0.6 GB; this leaves some room.
+        "CARGO_BUILD_JOBS": str(build_jobs(1)),
+        **os.environ,
+        "RUSTFLAGS": "-C target-cpu=native",
+    }
 
 
 def build_rust_project(impl: Implementation):
