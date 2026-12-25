@@ -50,6 +50,7 @@ UNTAGGED_SUBMODULES = {"vendor/jpegli"}
 # `name` that `parent` resolves to (image's codec backends). Helper crates
 # (anyhow, the pnm reader, pixel conversion) are deliberately absent.
 BENCHMARKED_CRATES: dict[str, list[str]] = {
+    "gamut-jpeg": ["gamut-jpeg"],
     "image-jpeg": ["image", "image/zune-jpeg"],
     "image-png": ["image", "image/png"],
     "image-webp": ["image", "image/image-webp"],

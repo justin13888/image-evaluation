@@ -222,6 +222,16 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench-gamut-jpeg"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "benchmark-harness",
+ "gamut-core",
+ "gamut-jpeg",
+]
+
+[[package]]
 name = "bench-image-jpeg"
 version = "0.1.0"
 dependencies = [
@@ -790,6 +800,59 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "cb4cb245038516f5f85277875cdaa4f7d2c9a0fa0468de06ed190163b1581fcf"
 dependencies = [
  "percent-encoding",
+]
+
+[[package]]
+name = "gamut-bitstream"
+version = "0.3.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "6225409de654789b8805a3bd1be932b01a1d5c826b09dfb2f3eb0a6fcd92ab4b"
+dependencies = [
+ "gamut-core",
+]
+
+[[package]]
+name = "gamut-codec-abi"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "4dae90931763da5d308bffc7ff3a2286d96ac2c73729bc875113022a8dfdf3fd"
+
+[[package]]
+name = "gamut-color"
+version = "4.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "e944c7ca78ab295edc40575e75ae05f37e06fb5ea88860f6afda82f66e01e37d"
+dependencies = [
+ "gamut-core",
+ "gamut-dsp",
+]
+
+[[package]]
+name = "gamut-core"
+version = "4.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "ab2429bb8cc3e34450dd0c60851ad406c1369f868a19bdfff5f18e9ccf2a77b4"
+dependencies = [
+ "thiserror 2.0.24",
+]
+
+[[package]]
+name = "gamut-dsp"
+version = "3.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "51f9f89dc21b03214a3bcde5732d3d3b3760f8087a9aeecfbe9b7c19683430bd"
+
+[[package]]
+name = "gamut-jpeg"
+version = "1.0.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "a365150ac0aa97b40350f6ff21279252b5da91a3568eb1858e8981fd7bd099a3"
+dependencies = [
+ "gamut-bitstream",
+ "gamut-codec-abi",
+ "gamut-color",
+ "gamut-core",
+ "gamut-dsp",
 ]
 
 [[package]]

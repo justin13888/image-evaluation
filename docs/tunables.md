@@ -12,6 +12,7 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 |---|---|---|---|---|---|
 | `jpeg-encoder-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `progressive-false` | `progressive`=true, `subsampling`=420 |
 | `image-jpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | — | — |
+| `gamut-jpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | `trellis`, `xyb` | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-off` | `progressive`=true, `subsampling`=420, `quantization`=jpegli, `color`=ycbcr |
 | `zenjpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-false` | `progressive`=true, `subsampling`=420 |
 | `libjpeg-turbo-encode` | c | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `progressive-off` | `progressive`=true, `subsampling`=420 |
 | `mozjpeg-encode` | c | `quality` — 10→95 (11 pts, quality) | `trellis-off` | `subsampling-444`, `progressive-off` | `progressive`=true, `subsampling`=420, `trellis`=true |
@@ -97,6 +98,7 @@ Decoders take no tunables here — they consume the bitstream as-is and are scor
 |---|---|---|---|
 | `jpeg-decoder-decode` | jpeg | rust | — |
 | `zune-jpeg-decode` | jpeg | rust | — |
+| `gamut-jpeg-decode` | jpeg | rust | — |
 | `zenjpeg-decode` | jpeg | rust | — |
 | `libjpeg-turbo-decode` | jpeg | c | dct_method / fancy_upsampling (output forced to 8-bit RGB; scored vs golden) |
 | `mozjpeg-decode` | jpeg | c | — |

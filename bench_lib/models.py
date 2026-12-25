@@ -404,6 +404,23 @@ IMPLEMENTATIONS: list[Implementation] = [
         type=BenchmarkType.ENCODE,
         format=ImageFormat.JPEG,
     ),
+    # gamut-jpeg: pure-Rust JPEG codec (visualcommons/gamut).
+    Implementation(
+        name="gamut-jpeg-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-jpeg-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.JPEG,
+    ),
+    Implementation(
+        name="gamut-jpeg-decode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-jpeg-decode",
+        type=BenchmarkType.DECODE,
+        format=ImageFormat.JPEG,
+    ),
     # zenjpeg: pure-Rust jpegli port (AGPL-3.0, imazen/zenjpeg).
     Implementation(
         name="zenjpeg-encode",
@@ -1096,6 +1113,59 @@ def _zenjpeg_schema() -> "TunableSchema":
     return schema
 
 
+def _gamut_jpeg_schema() -> "TunableSchema":
+    """gamut-jpeg exposes the shared JPEG knobs across all four chroma modes, plus
+    two of its own, each a default-on curated variant:
+      quantization=trellis -> its other quantization pipeline: libjpeg's quality
+                   scale with adaptive trellis, against the jpegli distance tables
+                   and adaptive quantization of the base series.
+      color=xyb -> XYB perceptual colorspace, scored via jpegli-decode like
+                   jpegli's own XYB series."""
+    schema = _jpeg_full_schema(
+        variants=[
+            _JPEG_444_VARIANT,
+            _JPEG_422_VARIANT,
+            _JPEG_440_VARIANT,
+            _JPEG_SEQUENTIAL_VARIANT,
+            Variant(
+                tag="trellis",
+                overrides={"quantization": "trellis"},
+                description="libjpeg quality scale + adaptive trellis vs the "
+                "jpegli-style base",
+            ),
+            Variant(
+                tag="xyb",
+                overrides={"color": "xyb"},
+                description="XYB perceptual colorspace",
+                scoring_decoder="jpegli-decode",
+            ),
+        ]
+    )
+    for t in schema.params:
+        if t.name == "subsampling":
+            t.choices = ["420", "444", "422", "440"]
+    schema.params += [
+        Tunable(
+            name="quantization",
+            kind="enum",
+            default="jpegli",
+            choices=["jpegli", "trellis"],
+            description="jpegli distance tables + adaptive quantization (base) vs "
+            "libjpeg quality scale + adaptive trellis",
+        ),
+        Tunable(
+            name="color",
+            kind="enum",
+            default="ycbcr",
+            choices=["ycbcr", "xyb"],
+            description="Colorspace: YCbCr vs XYB perceptual",
+        ),
+    ]
+    schema.perf_preset["quantization"] = "jpegli"
+    schema.perf_preset["color"] = "ycbcr"
+    return schema
+
+
 def _avif_schema(
     support_444: bool = True, support_tune: bool = False
 ) -> "TunableSchema":
@@ -1236,6 +1306,7 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
         quality_sweep=_JPEG_QUALITY_SWEEP,
         perf_preset={"quality": "80"},
     ),
+    "gamut-jpeg-encode": _gamut_jpeg_schema(),
     # zenjpeg exposes quality + progressive + chroma subsampling, like the other
     # full-featured JPEG encoders.
     "zenjpeg-encode": _zenjpeg_schema(),
