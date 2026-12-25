@@ -1,5 +1,6 @@
-"""Timings must be per operation."""
+"""Timings must be per operation, and a failed measurement must never look like one."""
 
+import csv
 import json
 import stat
 
@@ -7,7 +8,7 @@ from bench_lib.models import (
     IMPLEMENTATIONS,
     BenchmarkTask,
 )
-from bench_lib.runner import _run_hyperfine_tasks
+from bench_lib.runner import _run_hyperfine_tasks, measure_memory
 
 SLEEP_S = 0.05
 
@@ -46,3 +47,10 @@ def test_hyperfine_time_is_per_operation(tmp_path):
     assert result["passes"] == 6
     for seconds in [result["mean"], *result["times"]]:
         assert SLEEP_S <= seconds < 3 * SLEEP_S
+
+
+def test_failed_memory_measurement_is_missing_not_zero(tmp_path):
+    measure_memory(str(tmp_path), ["false", "true"], ["fails", "works"])
+    rows = {r["name"]: r for r in csv.DictReader(open(tmp_path / "memory.csv"))}
+    assert rows["fails"]["peak_rss_kb"] == ""
+    assert float(rows["works"]["peak_rss_kb"]) > 0

@@ -1270,6 +1270,8 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
 
     for cmd, name in zip(commands, command_names):
         print(f"Measuring: {name}")
+        # A failed measurement is left blank, so it can never read as 0 MB.
+        missing = {"name": name, "peak_rss_mb": None, "peak_rss_kb": None}
 
         # Remove any core pinning wrapper for clean memory measurement
         cmd_parts = cmd.split()
@@ -1320,40 +1322,36 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
             time_cmd = ["/usr/bin/time", "-l"] + cmd.split()
         else:
             print("  Warning: Memory measurement not supported on this platform.")
-            memory_data.append({"name": name, "peak_rss_mb": 0, "peak_rss_kb": 0})
+            memory_data.append(missing)
             continue
 
         try:
             result = subprocess.run(
                 time_cmd, capture_output=True, text=True, timeout=120
             )
-            stderr = result.stderr
-            # Linux: Parse 'Maximum resident set size (kbytes): NNNN'
-            if system == "Linux":
-                rss_match = re.search(
-                    r"Maximum resident set size \(kbytes\): (\d+)", stderr
-                )
-                peak_rss_kb = int(rss_match.group(1)) if rss_match else 0
-                peak_rss_mb = peak_rss_kb / 1024.0
-            # macOS: Parse 'maximum resident set size' (bytes)
-            elif system == "Darwin":
-                rss_match = re.search(r"maximum resident set size\s+(\d+)", stderr)
-                peak_rss_kb = int(rss_match.group(1)) / 1024.0 if rss_match else 0
-                peak_rss_mb = peak_rss_kb / 1024.0
-            else:
-                peak_rss_kb = 0
-                peak_rss_mb = 0
+        except (subprocess.TimeoutExpired, OSError) as e:
+            print(f"  Warning: Could not measure {name}: {e}")
+            memory_data.append(missing)
+            continue
 
-            memory_data.append(
-                {"name": name, "peak_rss_mb": peak_rss_mb, "peak_rss_kb": peak_rss_kb}
-            )
-
-        except subprocess.TimeoutExpired:
-            print(f"  Warning: Timeout measuring {name}")
-            memory_data.append({"name": name, "peak_rss_mb": 0, "peak_rss_kb": 0})
-        except Exception as e:
-            print(f"  Warning: Error measuring {name}: {e}")
-            memory_data.append({"name": name, "peak_rss_mb": 0, "peak_rss_kb": 0})
+        # GNU time reports kilobytes; macOS reports bytes.
+        if system == "Linux":
+            pattern, per_kb = r"Maximum resident set size \(kbytes\): (\d+)", 1
+        else:
+            pattern, per_kb = r"(\d+)\s+maximum resident set size", 1024
+        rss_match = re.search(pattern, result.stderr)
+        if result.returncode != 0 or rss_match is None:
+            print(f"  Warning: Could not measure {name}: exit {result.returncode}")
+            memory_data.append(missing)
+            continue
+        peak_rss_kb = int(rss_match.group(1)) / per_kb
+        memory_data.append(
+            {
+                "name": name,
+                "peak_rss_mb": peak_rss_kb / 1024.0,
+                "peak_rss_kb": peak_rss_kb,
+            }
+        )
 
     # Write CSV
     csv_path = f"{result_dir}/memory.csv"
