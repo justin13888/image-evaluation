@@ -60,7 +60,7 @@ jobs:
       - name: Install system build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake clang ccache autoconf automake meson ninja-build pkg-config
+          sudo apt-get install -y cmake clang ccache autoconf automake meson ninja-build pkg-config imagemagick hyperfine
 
       - name: Install mise tools
         uses: jdx/mise-action@v5
@@ -102,7 +102,7 @@ jobs:
       - name: Install system build tools
         run: |
           sudo apt-get update
-          sudo apt-get install -y cmake clang ccache autoconf automake meson ninja-build pkg-config
+          sudo apt-get install -y cmake clang ccache autoconf automake meson ninja-build pkg-config imagemagick hyperfine
 
       - name: Install mise tools
         uses: jdx/mise-action@v5
