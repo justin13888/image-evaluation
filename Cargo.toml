@@ -10,11 +10,11 @@ resolver = "2"
 # measured. All of its crates must share one revision. Move it with
 # `mise run bump-gamut [commit]`.
 [workspace.dependencies]
-gamut-core = { git = "https://github.com/visualcommons/gamut", rev = "17208ff700359ad87ba4f20378b4348408815cc4" }
-gamut-jpeg = { git = "https://github.com/visualcommons/gamut", rev = "17208ff700359ad87ba4f20378b4348408815cc4" }
-gamut-jxl = { git = "https://github.com/visualcommons/gamut", rev = "17208ff700359ad87ba4f20378b4348408815cc4", default-features = false }
-gamut-png = { git = "https://github.com/visualcommons/gamut", rev = "17208ff700359ad87ba4f20378b4348408815cc4" }
-gamut-webp = { git = "https://github.com/visualcommons/gamut", rev = "17208ff700359ad87ba4f20378b4348408815cc4" }
+gamut-core = { git = "https://github.com/visualcommons/gamut", rev = "9c4744a87c5f43570c4391414f825db4a97145a0" }
+gamut-jpeg = { git = "https://github.com/visualcommons/gamut", rev = "9c4744a87c5f43570c4391414f825db4a97145a0" }
+gamut-jxl = { git = "https://github.com/visualcommons/gamut", rev = "9c4744a87c5f43570c4391414f825db4a97145a0", default-features = false }
+gamut-png = { git = "https://github.com/visualcommons/gamut", rev = "9c4744a87c5f43570c4391414f825db4a97145a0" }
+gamut-webp = { git = "https://github.com/visualcommons/gamut", rev = "9c4744a87c5f43570c4391414f825db4a97145a0" }
 
 [profile.release]
 opt-level = 3
