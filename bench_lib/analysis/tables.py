@@ -6,12 +6,20 @@ Rows are plain dictionaries: easy to write as CSV and easy to check by hand."""
 import csv
 import io
 import json
+import math
 from collections import defaultdict
 from collections.abc import Iterable, Sequence
 from pathlib import Path
 from typing import Any
 
-from bench_lib.analysis.bdrate import Comparison, compare, translate, verdict
+from bench_lib.analysis.bdrate import (
+    MIN_IMAGES,
+    Comparison,
+    compare,
+    rates_at,
+    translate,
+    verdict,
+)
 from bench_lib.analysis.targets import tuned_on
 
 Row = dict[str, Any]
@@ -30,6 +38,7 @@ HEADLINE_METRICS = ("ssimulacra2", "iw_ssim")
 
 # SSIMULACRA2 ranges, using the scale its authors publish: 50 is medium quality,
 # 70 high, 80 very high (vendor/libjxl/tools/ssimulacra2_main.cc).
+QUALITY_GRID = tuple(float(q) for q in range(50, 81, 2))
 BANDS = {"medium to high": (50.0, 70.0), "high to very high": (70.0, 80.0)}
 
 
@@ -130,6 +139,41 @@ def sizes(
                     f"{metric}_images": f"{c.images_used}/{c.images_total}",
                 }
             table.append(row)
+    return table
+
+
+def by_quality(rows: Sequence[Row]) -> list[Row]:
+    """Size against the usual encoder of the format, at each SSIMULACRA2 score.
+
+    Every point of a line averages the same images, those that both encoders cover
+    from end to end. Otherwise a line could bend only because images dropped out."""
+    formats = {r["impl"]: r["format"] for r in rows if r["type"] == "encode"}
+    curves = _curves(rows, "ssimulacra2")
+    table = []
+    for encoder in sorted(curves):
+        against = FORMAT_REFERENCES[formats[encoder]]
+        if encoder == against or against not in curves:
+            continue
+        ratios = []
+        images = curves[encoder].keys() | curves[against].keys()
+        for image in curves[encoder].keys() & curves[against].keys():
+            pair = (curves[encoder][image], curves[against][image])
+            sizes_at = [rates_at(curve, QUALITY_GRID) for curve in pair]
+            if sizes_at[0] is not None and sizes_at[1] is not None:
+                ratios.append(sizes_at[0] - sizes_at[1])
+        if len(ratios) < MIN_IMAGES:
+            continue
+        for score, value in zip(QUALITY_GRID, sum(ratios) / len(ratios)):
+            table.append(
+                {
+                    "encoder": encoder,
+                    "format": formats[encoder],
+                    "against": against,
+                    "ssimulacra2": score,
+                    "percent": 100 * (math.exp(value) - 1),
+                    "images": f"{len(ratios)}/{len(images)}",
+                }
+            )
     return table
 
 

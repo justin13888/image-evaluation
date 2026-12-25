@@ -2312,10 +2312,18 @@ class TableArgs(BaseModel):
     ] = "libjpeg-turbo-encode"
 
 
+class ExportArgs(BaseModel):
+    """Write a run's tables into the site, ready to build."""
+
+    run: Annotated[tyro.conf.Positional[str], Field(description="Run directory")]
+    site: Annotated[str, Field(description="Site directory")] = "site"
+
+
 CliEntry = Union[
     Annotated[RunArgs, tyro.conf.subcommand(name="run")],
     Annotated[ReportArgs, tyro.conf.subcommand(name="report")],
     Annotated[TableArgs, tyro.conf.subcommand(name="table")],
+    Annotated[ExportArgs, tyro.conf.subcommand(name="export")],
     Annotated[CleanArgs, tyro.conf.subcommand(name="clean")],
     Annotated[CompileArgs, tyro.conf.subcommand(name="compile")],
     Annotated[

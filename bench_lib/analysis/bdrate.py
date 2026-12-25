@@ -64,6 +64,17 @@ def image_log_ratio(
     return (integrals[0] - integrals[1]) / (high - low)
 
 
+def rates_at(curve: Curve, scores: Sequence[float]) -> Optional[np.ndarray]:
+    """Log size at each score, or None if the curve does not cover all of them."""
+    fitted = _log_rate(curve)
+    if fitted is None:
+        return None
+    quality, rate = fitted
+    if quality[0] > min(scores) or quality[-1] < max(scores):
+        return None
+    return PchipInterpolator(quality, rate)(np.array(scores))
+
+
 def translate(curve: Curve, at: float) -> Optional[float]:
     """Read ``y`` at ``x = at`` from (x, y) points; None outside them."""
     points = dict(sorted(curve))

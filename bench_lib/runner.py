@@ -30,7 +30,7 @@ from bench_lib.build import build_project, build_projects
 from bench_lib.imageprep import codec_timeout as _codec_timeout
 from bench_lib.imageprep import set_codec_timeout
 from bench_lib.imageprep import single_thread_env as _single_thread_env
-from bench_lib.analysis import tables
+from bench_lib.analysis import export, tables
 from bench_lib.datasets import registry
 from bench_lib.imageprep import (
     cached_encode,
@@ -67,6 +67,7 @@ from bench_lib.models import (
     DatasetAddArgs,
     DatasetListArgs,
     DatasetSetupArgs,
+    ExportArgs,
     TableArgs,
     TunableSchema,
     find_implementation_by_name,
@@ -2223,6 +2224,11 @@ def run_table(args: TableArgs) -> None:
     else:
         table = tables.results(rows)
     print(tables.render(table, args.style))
+
+
+def run_export(args: ExportArgs) -> None:
+    export.write(args.run, args.site)
+    print(f"✓ {args.run} written into {args.site}")
 
 
 def run_dataset_list(_args: DatasetListArgs) -> None:

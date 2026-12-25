@@ -82,3 +82,19 @@ def test_every_style_carries_the_same_values():
     read, _ = csv.DictReader(io.StringIO(tables.render(table, "csv")))
     assert float(read["ssimulacra2_percent"]) == table[0]["ssimulacra2_percent"]
     assert tables.render(table, "md").count("\n") == 3
+
+
+def test_size_by_quality_is_flat_for_a_constant_saving():
+    points = tables.by_quality(_run(0.8))
+    assert [p["ssimulacra2"] for p in points] == list(tables.QUALITY_GRID)
+    assert all(p["percent"] == pytest.approx(-20) for p in points)
+    assert {p["images"] for p in points} == {"10/10"}
+
+
+def test_size_by_quality_uses_the_same_images_everywhere():
+    rows = [
+        r
+        for r in _run(0.8)
+        if not (r["source_path"] == "/x/i0.ppm" and r["ssimulacra2"] > 70)
+    ]
+    assert {p["images"] for p in tables.by_quality(rows)} == {"9/10"}

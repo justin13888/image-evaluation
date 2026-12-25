@@ -22,6 +22,7 @@ from bench_lib.models import (
     DatasetAddArgs,
     DatasetListArgs,
     DatasetSetupArgs,
+    ExportArgs,
     TableArgs,
 )
 from bench_lib.runner import (
@@ -33,6 +34,7 @@ from bench_lib.runner import (
     run_dataset_list,
     run_dataset_setup,
     run_sweep,
+    run_export,
     run_table,
 )
 
@@ -58,6 +60,9 @@ if __name__ == "__main__":
 
         elif isinstance(args, TableArgs):
             run_table(args)
+
+        elif isinstance(args, ExportArgs):
+            run_export(args)
 
         elif isinstance(args, DocsArgs):
             run_docs(args)
