@@ -1111,7 +1111,7 @@ def _gamut_jpeg_schema() -> "TunableSchema":
 
 
 def _avif_schema(
-    support_444: bool = True, support_tune: bool = False
+    support_444: bool = True, support_tune: bool = False, svt_tune: bool = False
 ) -> "TunableSchema":
     """AVIF encoders via libavif (libavif, svt-av1) share a 0-100 quality knob plus
     a speed preset and chroma format. `speed` is a quality/throughput trade left to
@@ -1170,8 +1170,7 @@ def _avif_schema(
         (
             "codec-specific-options",
             "deferred: aom/svt keys ("
-            + ("" if support_tune else "tune/")
-            + "aq-mode/sharpness/denoise) via "
+            "aq-mode/sharpness/denoise) via "
             "avifEncoderSetCodecSpecificOption are backend- and "
             "version-specific; tracked for follow-up",
         ),
@@ -1181,6 +1180,25 @@ def _avif_schema(
         ),
         ("min/maxQuantizer", "deprecated by libavif in favour of `quality`"),
     ]
+    if svt_tune:
+        params.append(
+            Tunable(
+                name="tune",
+                kind="enum",
+                default="psnr",
+                choices=["psnr", "ssim", "iq", "ms-ssim"],
+                description="SVT-AV1 tuning (--tune)",
+            )
+        )
+        perf_preset["tune"] = "psnr"
+        variants.append(
+            Variant(
+                tag="tune-iq",
+                overrides={"tune": "iq"},
+                description="SVT-AV1's still-image tune vs its default, psnr",
+                default_on=True,
+            )
+        )
     if support_tune:
         params.append(
             Tunable(
@@ -1404,8 +1422,10 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
     # libaom backend: exposes --tune (iq base + ssim/ssimulacra2/psnr series).
     "libavif-encode": _avif_schema(support_tune=True),
     # SVT-AV1 only encodes YUV 4:2:0 ("Svt[error]: Only support 420 now"), so it
-    # gets the AVIF schema without the 4:4:4 chroma series.
-    "svt-av1-encode": _avif_schema(support_444=False),
+    # gets the AVIF schema without the 4:4:4 chroma series. It stays on its own
+    # default tune, with its still-image mode as a second series: libavif already
+    # picks the still-image mode for libaom, so showing only this one would be unfair.
+    "svt-av1-encode": _avif_schema(support_444=False, svt_tune=True),
     # --- JXL ---
     # Issue #4 explicitly calls out JXL "progressive decoding and various quality
     # constraint settings". libjxl-encode wires the encode-side levers

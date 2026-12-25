@@ -26,6 +26,7 @@ TARGETS = {
     "libavif-encode@tune-ssimulacra2": Target("SSIMULACRA2", _LIBAOM),
     "libavif-encode@tune-psnr": Target("PSNR", _LIBAOM),
     "svt-av1-encode": Target("PSNR (its default)", _SVT),
+    "svt-av1-encode@tune-iq": Target("Still images (tune=iq)", _SVT),
     "rav1e-encode": Target(
         "Its own psychovisual measure (its default)",
         "https://docs.rs/rav1e/0.8.1/rav1e/prelude/enum.Tune.html",

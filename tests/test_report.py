@@ -544,8 +544,9 @@ def test_libaom_tune_series():
     tune_series = [n for n in kinds if n.startswith("libavif-encode@tune")]
     assert sorted(tune_series) == sorted(expected), tune_series
     svt = schema_for("svt-av1-encode")
-    assert "tune" not in {p.name for p in svt.params}, "tune is libaom-only"
-    assert "tune" not in svt.perf_preset, "tune is libaom-only"
+    assert svt.perf_preset["tune"] == "psnr", "SVT-AV1 runs with its own default"
+    assert schema_for("svt-av1-encode@tune-iq").perf_preset["tune"] == "iq"
+    assert "svt-av1-encode@tune-iq" in kinds
 
 
 def test_tunables_doc_in_sync():
