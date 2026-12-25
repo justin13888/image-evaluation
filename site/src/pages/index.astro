@@ -57,6 +57,7 @@ const { run } = data;
   <ul>
     <li>We say “smaller” or “larger” only when two quality metrics agree, over at least 8 photos. Otherwise it is “unclear”.</li>
     <li>Some encoders are tuned to score well on SSIMULACRA2. We found none tuned on IW-SSIM, so a wide gap between the two dots is a reason for caution. <a href="/method/">What each encoder is tuned on</a></li>
+    <li>IW-SSIM ignores colour. Encoders that treat colour differently, like the “xyb” modes, can look much worse or better on it.</li>
     <li>Metrics are not people. A difference of a few percent may not be visible in either direction.</li>
   </ul>
 </Page>

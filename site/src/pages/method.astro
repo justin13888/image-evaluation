@@ -19,7 +19,8 @@ const targets = Object.entries(data.targets);
   <h2>Quality</h2>
   <p>
     Every file is decoded and compared with the pixels the encoder was given, using SSIMULACRA2 and IW-SSIM.
-    Butteraugli and PSNR are in the downloads but support no claim here.
+    IW-SSIM looks at brightness only, so it neither punishes lost colour detail nor rewards keeping it. SSIMULACRA2
+    covers colour. Butteraugli and PSNR are in the downloads but support no claim here.
   </p>
 
   <h2>Comparing sizes</h2>
