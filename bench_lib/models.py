@@ -2061,6 +2061,20 @@ class RunArgs(BaseArgs):
             "encode/decode runs single-threaded; peak memory scales with this."
         ),
     ] = None
+    output: Annotated[
+        Optional[str],
+        Field(
+            description="Run directory. Give one that exists to continue it: "
+            "finished measurements are kept. Default: a new one in results/."
+        ),
+    ] = None
+    shard: Annotated[
+        str,
+        Field(
+            description="Do only part of the quality sweep, e.g. 2/8. Start all "
+            "parts with the same options and --output."
+        ),
+    ] = "1/1"
     keep_temp: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,

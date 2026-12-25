@@ -31,7 +31,14 @@ from bench_lib.imageprep import codec_timeout as _codec_timeout
 from bench_lib.imageprep import set_codec_timeout
 from bench_lib.imageprep import single_thread_env as _single_thread_env
 from bench_lib.datasets import registry
-from bench_lib.imageprep import cached_encode, cached_ppm, to_viewable_png
+from bench_lib.imageprep import (
+    cached_encode,
+    cached_ppm,
+    file_digest,
+    image_pixels,
+    to_viewable_png,
+)
+from bench_lib.rundir import RunDir, in_shard, index_tasks, parse_shard
 from bench_lib.models import (
     FORMAT_EXT_MAP,
     IMPLEMENTATIONS,
@@ -1064,6 +1071,7 @@ def generate_metrics(
     bundle_dir: Optional[str] = None,
     capture: bool = False,
     pin_cpus: Optional[list[int]] = None,
+    on_row: Optional[Callable[[BenchmarkTask, BenchmarkMetrics], None]] = None,
 ) -> list[BenchmarkMetrics]:
     """Generate file size and visual quality metrics, encoding tasks in parallel.
 
@@ -1072,6 +1080,8 @@ def generate_metrics(
     saturates the CPU without oversubscribing (issue #23). Tasks are dispatched
     in binary-sorted order so an encoder's runs cluster in time, keeping its
     binary + shared libs hot in cache.
+
+    `on_row` sees each result as soon as it exists, so a caller can save it.
 
     By default each task's temp files are deleted as soon as it's scored, so peak
     disk use stays bounded on large sweeps; `keep_temp` keeps every intermediate
@@ -1125,7 +1135,7 @@ def generate_metrics(
     total = len(ordered)
     try:
         with ThreadPoolExecutor(max_workers=max_workers, **pool_kwargs) as executor:
-            futures = [
+            futures = {
                 executor.submit(
                     _measure_one,
                     task,
@@ -1135,14 +1145,16 @@ def generate_metrics(
                     keep_temp,
                     bundle_dir,
                     capture,
-                )
+                ): task
                 for task in ordered
-            ]
+            }
             for done, future in enumerate(as_completed(futures), start=1):
                 metric, status = future.result()
                 print(f"[{done}/{total}] {status}")
                 if metric is not None:
                     metrics.append(metric)
+                    if on_row:
+                        on_row(futures[future], metric)
     finally:
         # Default: drop the now-empty staging dir (plus any error-path stragglers
         # the per-task cleanup couldn't write). With --keep-temp, leave everything
@@ -1299,16 +1311,39 @@ def _dataset_manifest(args: RunArgs) -> dict:
     }
 
 
-def _resolve_jobs(jobs: Optional[int], task_count: int) -> int:
-    """Parallel scoring workers: physical cores − 1 by default (one single-threaded
-    task per worked core, leaving one core free for the OS/IO so measurements
-    aren't perturbed), capped at the task count and overridable via --jobs. A
-    non-positive --jobs falls back to that default."""
-    requested = jobs if (jobs and jobs > 0) else max(1, get_physical_cores() - 1)
-    return max(1, min(requested, max(1, task_count)))
+# Peak memory of one worker, measured with iqa-cli 1.2.1: scoring dominates.
+_WORKER_BYTES_PER_PIXEL = 280
 
 
-_AFFINITY_WARNED = False
+def _available_memory() -> Optional[int]:
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None
+
+
+def _resolve_jobs(jobs: Optional[int], task_count: int, pixels: int = 0) -> int:
+    """How many workers to run: ``jobs`` if given, else one per physical core, but
+    never more than memory allows for images of this size. Swapping would slow
+    every codec down by an amount that has nothing to do with the codec."""
+    if jobs is not None:
+        return max(1, min(jobs, task_count))
+    workers = max(1, get_physical_cores() - 1)
+    available = _available_memory()
+    if available and pixels:
+        fits = int(0.85 * available // (pixels * _WORKER_BYTES_PER_PIXEL))
+        if fits < 1:
+            need = pixels * _WORKER_BYTES_PER_PIXEL / 1e9
+            print(
+                f"Warning: scoring a {pixels / 1e6:.0f} MP image needs about "
+                f"{need:.0f} GB, more than is free. Expect swapping."
+            )
+        workers = min(workers, max(1, fits))
+    return max(1, min(workers, task_count))
 
 
 def _affinity_plan(pin_cores: bool) -> Optional[Dict[str, object]]:
@@ -1450,16 +1485,20 @@ def _select_timing_tasks(tasks: BenchList, perf: PerfMode) -> BenchList:
     return chosen
 
 
-def _run_metric_pass(args: RunArgs, tasks: BenchList, result_dir: str) -> list[str]:
+def _run_metric_pass(
+    args: RunArgs, tasks: BenchList, run: RunDir, shard: tuple[int, int]
+) -> Optional[list[str]]:
     """Quality + relative-timing pass over every scorable task (null skipped).
 
     Runs each task once (encoders: IQA vs source; decoders: PSNR vs the golden
     decoder) and records its single-pass wall-clock as a relative time (issue
     #29). Writes metrics.json, a manifest, and the per-pass summary.
 
-    Returns the names of any runs that failed (empty if all succeeded). On failure
-    the summary is skipped — the sweep has holes — and the caller aborts without
-    finalizing the bundle."""
+    Runs only what this shard owns and has not finished yet, saving every row as
+    it completes. Returns the names of runs that failed, or None if other shards
+    still have work to do."""
+    result_dir = os.path.join(run.path, "quality")
+    os.makedirs(result_dir, exist_ok=True)
     print("=" * 70)
     print("QUALITY SWEEP (metric pass)")
     print("=" * 70)
@@ -1479,7 +1518,11 @@ def _run_metric_pass(args: RunArgs, tasks: BenchList, result_dir: str) -> list[s
         if value and value not in sweeps[task.impl.name]:
             sweeps[task.impl.name].append(value)
 
-    max_workers = _resolve_jobs(args.jobs, len(metric_tasks))
+    indexed = index_tasks(metric_tasks)
+    run.agree_on_plan(_plan(args, indexed))
+    mine = {i: t for i, t in run.unfinished(indexed).items() if in_shard(i, shard)}
+    largest = max(image_pixels(t.source_path) for t in metric_tasks)
+    max_workers = _resolve_jobs(args.jobs, len(mine), largest)
     plan = _affinity_plan(args.pin_cores)
     pin_cpus = plan["pool"] if plan else None
 
@@ -1500,30 +1543,55 @@ def _run_metric_pass(args: RunArgs, tasks: BenchList, result_dir: str) -> list[s
     with open(f"{result_dir}/manifest.json", "w") as f:
         json.dump(manifest, f, indent=2)
     print(f"\n✓ Manifest written to {result_dir}/manifest.json")
-    print(f"\n✓ {len(metric_tasks)} quality measurement(s) across the sweep\n")
+    total = len(indexed)
+    print(f"\n✓ {total} measurement(s) in the sweep, {len(mine)} to do here\n")
 
-    # Persist each result's image under <bundle>/assets (report.html lives at the
-    # bundle root, so the rows' relative `assets/...` paths resolve from it).
-    metrics = generate_metrics(
-        metric_tasks,
-        result_dir,
-        max_workers,
-        args.keep_temp,
-        bundle_dir=os.path.dirname(result_dir),
-        capture=args.report_images,
-        pin_cpus=pin_cpus,
-    )
+    if mine:
+        ids = {id(task): identifier for identifier, task in mine.items()}
+        with run.writer(shard) as rows:
+
+            def save(task: BenchmarkTask, metric: BenchmarkMetrics) -> None:
+                rows.write(json.dumps({"task_id": ids[id(task)], **metric}) + "\n")
+
+            generate_metrics(
+                list(mine.values()),
+                result_dir,
+                max_workers,
+                args.keep_temp,
+                bundle_dir=str(run.path),
+                capture=args.report_images,
+                pin_cpus=pin_cpus,
+                on_row=save,
+            )
+
+    rows_by_id = run.rows()
+    if indexed.keys() - rows_by_id.keys():
+        return None
+    # Sweep order, so the merged file does not depend on who finished first.
+    metrics = [rows_by_id[i] for i in indexed]
     metrics_path = f"{result_dir}/metrics.json"
     with open(metrics_path, "w") as f:
         json.dump(metrics, f, indent=2)
     print(f"\n✓ Metrics saved to {metrics_path}")
 
     failures = [m["name"] for m in metrics if m["error"] is not None]
-    if failures:
-        return failures
+    if not failures:
+        generate_summary(result_dir, None, metrics)
+    return failures
 
-    generate_summary(result_dir, None, metrics)
-    return []
+
+def _plan(args: RunArgs, indexed: Dict[str, BenchmarkTask]) -> Dict[str, object]:
+    """What every process working on one run must have in common."""
+    ids = hashlib.sha256("".join(sorted(indexed)).encode()).hexdigest()
+    binaries = {t.impl.bin: file_digest(t.impl.bin) for t in indexed.values()}
+    return {
+        "measurements": len(indexed),
+        "sweep": ids,
+        "dataset": args.dataset,
+        "commit": get_git_info().get("commit"),
+        "binaries": binaries,
+        "cpu": get_system_info()["cpu"],
+    }
 
 
 def _run_hyperfine_chunk(
@@ -1915,7 +1983,11 @@ def run_sweep(args: RunArgs) -> None:
     else:
         print("Skipping build step (--skip-build)...")
 
-    bundle = _new_result_dir()
+    shard = parse_shard(args.shard)
+    if shard[1] > 1 and not args.output:
+        raise ValueError("--shard needs --output, so all parts share a directory")
+    bundle = args.output or _new_result_dir()
+    run = RunDir(bundle)
 
     tasks: BenchList = []
     for fmt in args.formats:
@@ -1926,8 +1998,15 @@ def run_sweep(args: RunArgs) -> None:
 
     # 1. Metric pass (always): quality + relative timing for every scorable task.
     qual_dir = os.path.join(bundle, "quality")
-    os.makedirs(qual_dir, exist_ok=True)
-    failures = _run_metric_pass(args, tasks, qual_dir)
+    failures = _run_metric_pass(args, tasks, run, shard)
+    if failures is None:
+        print(f"\n✓ This part is done; {bundle} still waits for others. When all")
+        print("  are finished, run the same command without --shard to combine them.")
+        return
+    if shard[1] > 1:
+        # Timing needs a machine to itself, so it is never part of a shard.
+        print("\n✓ Every part is done. Run this without --shard to finish.")
+        return
     if failures:
         _abort_on_quality_failures(failures, bundle)
     suites = ["quality"]
