@@ -1680,11 +1680,27 @@ def _run_hyperfine_chunk(
         return json.load(f).get("results", [])
 
 
+def _per_operation(result: dict, passes: int) -> dict:
+    """Convert one hyperfine result from process time to time per operation.
+
+    hyperfine times the whole process, which runs the codec ``passes`` times
+    (warmup + iterations). Process start-up and the one input read stay in the
+    figure, spread over the passes; the null baseline shows how large they are."""
+    if passes < 1:
+        raise ValueError(f"a timed task must run at least once, got {passes} passes")
+    out = {**result, "passes": passes}
+    for key in ("mean", "stddev", "median", "user", "system", "min", "max"):
+        if isinstance(out.get(key), (int, float)):
+            out[key] = out[key] / passes
+    out["times"] = [t / passes for t in out.get("times") or []]
+    return out
+
+
 def _run_hyperfine_tasks(
     timing: BenchList, result_dir: str, base_flags: list[str], debug: bool
 ) -> str:
     """Time fully-configured tasks under hyperfine; return the merged ``raw.json``
-    path written in ``result_dir``.
+    path written in ``result_dir``. Times in it are per operation.
 
     Each task must already carry its real threads/iterations/warmup + discard
     policy (so ``cmd()``/``name()`` reflect the timed run). hyperfine takes every
@@ -1718,19 +1734,17 @@ def _run_hyperfine_tasks(
 
     merged_results: list = []
     for idx, chunk in enumerate(chunks):
-        single = len(chunks) == 1
-        # Single chunk writes straight to raw.json (hyperfine's native export);
-        # multi-chunk runs go to part files that are merged and then removed.
-        part_path = json_output if single else f"{result_dir}/raw.part{idx}.json"
+        part_path = f"{result_dir}/raw.part{idx}.json"
         results = _run_hyperfine_chunk(chunk, base_flags, part_path, debug)
-        if not single:
-            merged_results.extend(results)
-            os.remove(part_path)
+        os.remove(part_path)
+        # hyperfine reports results in argv order, one per task.
+        merged_results.extend(
+            _per_operation(result, task.iterations + task.warmup)
+            for task, result in zip(chunk, results, strict=True)
+        )
 
-    # Stitch the per-chunk exports back into the single raw.json the summary reads.
-    if len(chunks) > 1:
-        with open(json_output, "w") as f:
-            json.dump({"results": merged_results}, f, indent=2)
+    with open(json_output, "w") as f:
+        json.dump({"results": merged_results}, f, indent=2)
     return json_output
 
 
