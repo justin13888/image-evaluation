@@ -7,6 +7,26 @@ on:
     branches: [master]
 
 jobs:
+  commits:
+    name: Commit messages
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+          # On a pull request, check its own commits rather than the merge commit.
+          ref: ${{ github.event.pull_request.head.sha || github.sha }}
+      - uses: jdx/mise-action@v3
+        with:
+          install_args: "cargo:convco"
+        env:
+          # hk is not installed in this job, so skip the postinstall hook.
+          MISE_NO_HOOKS: "1"
+      - name: Check commit messages
+        run: mise run check-commits
+        env:
+          COMMIT_BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+
   check:
     name: Format & Lint
     runs-on: ubuntu-latest

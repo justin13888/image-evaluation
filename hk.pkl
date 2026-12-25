@@ -13,6 +13,14 @@ hooks {
             }
         }
     }
+    // The message only exists at this stage, so a bad one is rejected here.
+    ["commit-msg"] {
+        steps {
+            ["convco"] {
+                check = "convco check --from-stdin --strip < {{commit_msg_file}}"
+            }
+        }
+    }
     ["pre-push"] {
         steps {
             ["test"] {

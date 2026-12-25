@@ -14,6 +14,10 @@ meson = "latest"
 # than assumed present.
 "clang-format" = "23.1.0"
 
+# convco enforces Conventional Commits (policy in .convco). Built from source:
+# its release assets are named in a way the prebuilt backends cannot match.
+"cargo:convco" = "0.7.2"
+
 [hooks]
 # Wire the git hooks (hk.pkl) automatically after `mise install`.
 postinstall = "hk install"
@@ -142,6 +146,26 @@ run = "cargo clippy -- -D warnings"
 description = "Lint Python and Rust without fixing"
 depends = ["check-lint-python", "check-lint-rust"]
 
+[tasks.check-commits]
+description = "Check that unpushed commits follow Conventional Commits"
+# The commit-msg hook checks each message as it is written; this also catches
+# commits made with --no-verify or before the hook was installed. Older history
+# predates the policy, so only commits missing from the base are checked.
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+base="${COMMIT_BASE:-origin/master}"
+if ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+    echo "ERROR: base '$base' not found; fetch it or set COMMIT_BASE." >&2
+    exit 1
+fi
+if [ -z "$(git rev-list "$base..HEAD")" ]; then
+    echo "No commits after $base to check."
+    exit 0
+fi
+convco check "$base..HEAD"
+'''
+
 [tasks.check]
 description = "All read-only format and lint checks (used in CI)"
 depends = ["check-fmt", "check-lint"]
@@ -178,10 +202,15 @@ run = "scripts/deploy_report.sh"
 # --- Pre-commit hook task (invoked by hk; see hk.pkl) ---
 
 [tasks.pre-commit]
-description = "Format + lint and verify nothing was left unstaged (git pre-commit hook)"
+description = "Check commit messages, format, lint, and verify nothing was left unstaged (git pre-commit hook)"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
+
+# The message of the commit being made does not exist yet at this point; the
+# commit-msg hook checks that one.
+echo "Checking unpushed commit messages..."
+mise run check-commits
 
 echo "Running formatters..."
 mise run fmt
