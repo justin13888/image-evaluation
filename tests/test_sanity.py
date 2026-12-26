@@ -86,5 +86,5 @@ def test_slow_codecs_are_repeated_less_but_never_once():
         return (passes + warmup) * (int(flags[1]) + int(flags[3]))
 
     assert total(0.01) > 100
-    assert 3 <= total(182) <= 5
+    assert total(182) == 2
     assert all(total(s) * s < 600 for s in (0.01, 0.2, 0.9, 5, 40, 180))

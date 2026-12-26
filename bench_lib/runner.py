@@ -1744,7 +1744,9 @@ def _repeats(seconds: float, most: int) -> tuple[int, int, list[str]]:
         return passes, warmup, ["--warmup", "1", "--runs", "10"]
     if seconds < 10:
         return passes, warmup, ["--warmup", "1", "--runs", "5"]
-    return passes, warmup, ["--warmup", "0", "--runs", "3"]
+    # Two are the fewest that still show whether a timing is stable.
+    runs = "3" if seconds < 60 else "2"
+    return passes, warmup, ["--warmup", "0", "--runs", runs]
 
 
 def _saved(path: str) -> Dict[str, dict]:
@@ -1774,7 +1776,15 @@ def _time_by_cost(
     saved_path = os.path.join(result_dir, "times.jsonl")
     done = _saved(saved_path)
     names = [task.name() for task in timing]
-    left = [task for task in timing if task.name() not in done]
+    # The quality pass ran every task once, on one thread.
+    known = {
+        t.name(): seconds[t.model_copy(update={"threads": 1}).name()] for t in timing
+    }
+    # Slowest last, so that stopping early loses the least.
+    left = sorted(
+        (task for task in timing if task.name() not in done),
+        key=lambda task: known[task.name()],
+    )
     if done:
         print(f"{len(timing) - len(left)} of {len(timing)} timings already done\n")
     with open(saved_path, "a", buffering=1) as saved:
@@ -1782,9 +1792,7 @@ def _time_by_cost(
         if done:
             saved.write("\n")
         for task in left:
-            # The quality pass ran every task once, on one thread.
-            known = seconds[task.model_copy(update={"threads": 1}).name()]
-            passes, warmup, flags = _repeats(known, most)
+            passes, warmup, flags = _repeats(known[task.name()], most)
             task = task.model_copy(update={"iterations": passes, "warmup": warmup})
             part = os.path.join(result_dir, "part.json")
             (result,) = _run_hyperfine_chunk([task], flags, part, debug)
