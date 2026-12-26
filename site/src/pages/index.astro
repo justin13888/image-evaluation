@@ -6,7 +6,7 @@ import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
 
 const BAND = "high to very high";
-const rows = data.sizes.filter((r) => r.band === BAND);
+const rows = data.sizes.filter((r) => r.band === BAND && r.series === "main");
 const usual = new Set(["mozjpeg-encode", "libwebp-encode", "libavif-encode", "libjxl-encode"]);
 // Only claims that both metrics support.
 const findings = rows

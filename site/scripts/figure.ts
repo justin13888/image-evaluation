@@ -2,24 +2,27 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { losslessChart } from "../src/charts/lossless.ts";
 import { qualityChart } from "../src/charts/quality.ts";
+import { speedChart, speedPoints } from "../src/charts/speed.ts";
 import { sizesChart, sizesLegend } from "../src/charts/sizes.ts";
 import { label, tag } from "../src/charts/svg.ts";
-import { formatName, type RunData } from "../src/data.ts";
+import { formatName, photos, type RunData } from "../src/data.ts";
 
 const [name = "", out = "", theme = "light", format = "jpeg"] = process.argv.slice(2);
 const data: RunData = JSON.parse(readFileSync(new URL("../src/data/run.json", import.meta.url), "utf8"));
 const band = "high to very high";
 const figures: Record<string, () => string> = {
-  sizes: () => sizesChart(data.sizes.filter((r) => r.band === band), 860),
+  sizes: () => sizesChart(data.sizes.filter((r) => r.band === band && r.series === "main"), 860),
   "sizes-in-format": () =>
-    sizesChart(data.sizes_in_format.filter((r) => r.band === band && r.format === format), 860),
+    sizesChart(data.sizes_in_format.filter((r) => r.band === band && r.format === format && r.series === "main"), 860),
   "by-quality": () => qualityChart(data.by_quality.filter((p) => p.format === format), 860),
+  speed: () => speedChart(speedPoints(data, format), 860),
   lossless: () => losslessChart(data.lossless, 860),
 };
 const titles: Record<string, string> = {
   sizes: "File size against libjpeg-turbo at equal quality",
   "sizes-in-format": `${formatName(format)}: file size at equal quality`,
   "by-quality": `${formatName(format)}: file size difference as quality rises`,
+  speed: `${formatName(format)}: encoding speed and file size`,
   lossless: "Smallest lossless size each encoder reached",
 };
 const drawn = figures[name]?.();
@@ -55,7 +58,7 @@ const preview = run.limits.length > 0 ? "Preview. " : "";
 const extras = [
   tag("text", { x: 0, y: 8 - HEAD, "font-weight": 600, "font-size": 17 }, titles[name] ?? ""),
   ...keys,
-  label(0, height + FOOT - 10, `${preview}${run.images} photos, 8-bit sRGB, ${run.date}. imageeval.justinchung.net`, { class: "tick" }),
+  label(0, height + FOOT - 10, `${preview}${photos(run.images)}, 8-bit sRGB, ${run.date}. imageeval.justinchung.net`, { class: "tick" }),
 ].join("");
 const [x, y, w, h] = [-24, -HEAD - 20, width + 48, height + HEAD + FOOT + 32];
 writeFileSync(

@@ -1,0 +1,47 @@
+---
+import { speedBars } from "../charts/bars.ts";
+import { speedChart, speedPoints } from "../charts/speed.ts";
+import Figure from "../components/Figure.astro";
+import { FORMAT_ORDER, formatName, type SpeedRow } from "../data.ts";
+import Page from "../layouts/Page.astro";
+import { data } from "../run.ts";
+
+const { run } = data;
+const encoders = FORMAT_ORDER.map((format) => ({ format, points: speedPoints(data, format) })).filter((f) => f.points.length > 0);
+/** One bar per decoder: lossy files where the format has them. */
+const decoders = FORMAT_ORDER.map((format) => {
+  const best = new Map<string, SpeedRow>();
+  for (const row of data.speed) {
+    if (row.operation !== "decode" || row.threads !== "one" || row.format !== format) continue;
+    if (row.codec.startsWith("null-")) continue;
+    const lossless = /^(effort|method|compression|lossless)/.test(row.setting);
+    if (!best.has(row.codec) || !lossless) best.set(row.codec, row);
+  }
+  return { format, rows: [...best.values()] };
+}).filter((f) => f.rows.length > 0);
+---
+
+<Page title="Speed · Image Evaluation" description="How fast each image encoder and decoder is, and what faster settings cost in file size.">
+  <h1>What does a smaller file cost in time?</h1>
+  <p class="lead">Megapixels per second on one core of {run.cpu.replace(/ \d+-Core Processor$/, "")}.</p>
+  {run.virtual_machine && (
+    <div class="notice"><p><strong>Do not quote these speeds.</strong> They come from a virtual machine, where other work can disturb timings.</p></div>
+  )}
+  {encoders.length === 0 && <p>This run did not measure speed.</p>}
+
+  {encoders.length > 0 && <h2>Encoding</h2>}
+  {encoders.map(({ format, points }) => (
+    <Figure
+      level={3}
+      title={`${formatName(format)}: encoding speed and file size`}
+      about={`Higher is faster, timed at the usual quality setting. Further left is smaller at equal SSIMULACRA2 quality.${points.some((p) => p.setting !== "usual setting") ? " Large dots are the usual setting; small dots are a faster and a slower one." : ""}`}
+      csv="speed"
+      draw={(width) => speedChart(points, width)}
+    />
+  ))}
+
+  {decoders.length > 0 && <h2>Decoding</h2>}
+  {decoders.map(({ format, rows }) => (
+    <Figure level={3} title={`${formatName(format)}: decoding speed`} about="Megapixels per second. Longer is faster." csv="speed" draw={(width) => speedBars(rows, width)} />
+  ))}
+</Page>

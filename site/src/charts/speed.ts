@@ -1,0 +1,126 @@
+import { encoderName, type RunData, signed, speedText } from "../data.ts";
+import { label, scale, svg, tag, ticks } from "./svg.ts";
+
+export interface SpeedPoint {
+  /** The encoder without its speed setting, so its points can be joined. */
+  family: string;
+  setting: string;
+  speed: number;
+  percent: number;
+}
+
+/** Joins speed with size at equal quality, for the lossy encoders of one format. */
+export function speedPoints(data: RunData, format: string): SpeedPoint[] {
+  const sizes = new Map(
+    data.sizes.filter((r) => r.band === "high to very high").map((r) => [r.encoder, r]),
+  );
+  return data.speed.flatMap((r) => {
+    if (r.operation !== "encode" || r.threads !== "one" || r.format !== format) return [];
+    const size = sizes.get(r.codec);
+    // libjpeg-turbo is what the others are compared with, so it has no row.
+    const percent = r.codec === "libjpeg-turbo-encode" ? 0 : size?.ssimulacra2_percent;
+    if (percent === undefined || percent === null) return [];
+    const effort = size?.series === "effort";
+    const [base = r.codec, setting = ""] = r.codec.split("@");
+    return [{
+      family: effort ? base : r.codec,
+      setting: effort ? setting.replace("-", " ") : "usual setting",
+      speed: r.megapixels_per_second,
+      percent,
+    }];
+  });
+}
+
+const TOP = 20;
+const BOTTOM = 40;
+const LEFT = 52;
+
+/** Speed against size at equal quality. Up and to the left is better. */
+export function speedChart(points: SpeedPoint[], width: number, height = 320): string {
+  if (points.length === 0) return "";
+  const right = width - 20;
+  const speeds = points.map((p) => p.speed);
+  const sizes = points.map((p) => p.percent);
+  const [low, high] = [Math.min(...sizes, 0), Math.max(...sizes, 0)];
+  const pad = Math.max(3, (high - low) * 0.12);
+  const x = scale([low - pad, high + pad], [LEFT, right]);
+  const [slow, fast] = [Math.log10(Math.min(...speeds) / 1.4), Math.log10(Math.max(...speeds) * 1.4)];
+  const log = scale([slow, fast], [height - BOTTOM, TOP]);
+  const y = (speed: number) => log(Math.log10(speed));
+
+  const body: string[] = [];
+  for (let power = Math.floor(slow); power <= fast; power++) {
+    for (const digit of fast - slow > 2 ? [1] : [1, 2, 5]) {
+      const speed = digit * 10 ** power;
+      const at = y(speed);
+      if (at > height - BOTTOM || at < TOP) continue;
+      body.push(
+        tag("line", { x1: LEFT, x2: right, y1: at, y2: at, stroke: "var(--line)" }),
+        label(LEFT - 8, at, speed >= 1 ? speed.toLocaleString("en") : String(Number(speed.toPrecision(1))), {
+          "text-anchor": "end", class: "tick",
+        }),
+      );
+    }
+  }
+  for (const tick of ticks(low - pad, high + pad, width < 560 ? 4 : 7)) {
+    body.push(label(x(tick), height - BOTTOM + 16, signed(tick), { "text-anchor": "middle", class: "tick" }));
+  }
+  body.push(
+    label((LEFT + right) / 2, height - 8, "← smaller · file size against libjpeg-turbo · larger →", {
+      "text-anchor": "middle", class: "tick",
+    }),
+  );
+
+  body.push(label(LEFT - 8, 6, "MP/s", { "text-anchor": "end", class: "tick" }));
+
+  const families = [...new Set(points.map((p) => p.family))];
+  const taken: { x: number; y: number; w: number }[] = [];
+  for (const family of families) {
+    const own = points.filter((p) => p.family === family).sort((a, b) => b.speed - a.speed);
+    const anchor = own.find((p) => p.setting === "usual setting") ?? own[0];
+    if (!anchor) continue;
+    const name = encoderName(family);
+    const w = name.length * 7;
+    // The first free spot around the usual setting.
+    const [ax, ay] = [x(anchor.percent), y(anchor.speed)];
+    const spots = [
+      [ax + 10, ay], [ax - 10 - w, ay], [ax + 8, ay - 14], [ax + 8, ay + 14],
+      [ax - 8 - w, ay - 14], [ax - 8 - w, ay + 14], [ax + 10, ay - 28], [ax + 10, ay + 28],
+    ] as const;
+    const free = spots.find(
+      ([sx, sy]) =>
+        sx > LEFT && sx + w < right + 16 && sy > 6 && sy < height - BOTTOM - 4 &&
+        taken.every((t) => sx + w < t.x || sx > t.x + t.w || Math.abs(sy - t.y) > 13),
+    );
+    const dots = own.map((p) => ({ px: x(p.percent), py: y(p.speed), usual: p === anchor }));
+    for (const dot of dots) taken.push({ x: dot.px - 6, y: dot.py, w: 12 });
+    if (free) taken.push({ x: free[0], y: free[1], w });
+    const path = dots.map((d, i) => `${i ? "L" : "M"}${d.px.toFixed(1)} ${d.py.toFixed(1)}`).join("");
+    const tip = [name, ...own.map((p) => `${p.setting}: ${speedText(p.speed)}, ${signed(p.percent)} size`)];
+    body.push(
+      tag(
+        "g",
+        { class: "mark line", tabindex: 0, "data-tip": tip.join("\n"), "aria-label": tip.join(". ") },
+        ...(dots.length > 1
+          ? [
+              tag("path", { d: path, stroke: "transparent", "stroke-width": 16, fill: "none", class: "hit" }),
+              tag("path", { d: path, class: "stroke", fill: "none", "stroke-width": 2, opacity: 0.5 }),
+            ]
+          : []),
+        ...dots.flatMap((d) => [
+          tag("circle", { cx: d.px, cy: d.py, r: 12, fill: "transparent" }),
+          tag("circle", {
+            cx: d.px, cy: d.py, r: d.usual ? 5 : 3.5, fill: "var(--series-1)",
+            stroke: "var(--surface)", "stroke-width": 2,
+          }),
+        ]),
+        free
+          ? label(free[0], free[1], name, {
+              stroke: "var(--surface)", "stroke-width": 4, "stroke-linejoin": "round", "paint-order": "stroke",
+            })
+          : "",
+      ),
+    );
+  }
+  return svg(width, height, "Encoding speed against file size at equal quality", ...body);
+}

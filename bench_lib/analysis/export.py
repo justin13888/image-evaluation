@@ -32,6 +32,7 @@ def _provenance(run: Path, rows: list[tables.Row]) -> dict:
         "date": manifest["timestamp"][:10],
         "commit": manifest["git"]["commit"],
         "cpu": manifest["cpu"],
+        "virtual_machine": manifest["timing_conditions"]["virtual_machine"],
         "libraries": manifest["libraries"],
         "limits": limits,
     }
@@ -46,6 +47,7 @@ def write(run: str | Path, site: str | Path) -> None:
         "sizes-in-format": tables.sizes(encodes, reference=None),
         "by-quality": tables.by_quality(encodes),
         "lossless": tables.lossless(encodes),
+        "speed": tables.speed(run),
         "results": tables.results(encodes),
     }
     data = {

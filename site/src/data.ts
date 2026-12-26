@@ -1,6 +1,7 @@
 export interface SizeRow {
   encoder: string;
   format: string;
+  series: "main" | "effort";
   tuned_on: string;
   against: string;
   band: string;
@@ -13,6 +14,17 @@ export interface SizeRow {
   iw_ssim_low: number | null;
   iw_ssim_high: number | null;
   iw_ssim_images: string;
+}
+export interface SpeedRow {
+  codec: string;
+  format: string;
+  operation: "encode" | "decode";
+  setting: string;
+  threads: "one" | "all";
+  megapixels_per_second: number;
+  spread_percent: number;
+  bytes_per_pixel: number | null;
+  images: number;
 }
 export interface QualityPoint {
   encoder: string;
@@ -40,6 +52,7 @@ export interface RunData {
     date: string;
     commit: string;
     cpu: string;
+    virtual_machine: boolean | null;
     libraries: Record<string, string>;
     limits: string[];
   };
@@ -48,6 +61,7 @@ export interface RunData {
   sizes_in_format: SizeRow[];
   by_quality: QualityPoint[];
   lossless: LosslessRow[];
+  speed: SpeedRow[];
 }
 
 const FORMATS: Record<string, string> = {
@@ -63,9 +77,14 @@ export const formatName = (format: string) => FORMATS[format] ?? format;
 /** `jpegli-encode@xyb` is shown as `jpegli (xyb)`. */
 export function encoderName(id: string): string {
   const [base = id, variant] = id.split("@");
-  const name = base.replace(/-encode$/, "").replace(/-lossless$/, "");
+  const name = base.replace(/-(en|de)code$/, "").replace(/-lossless$/, "");
   return variant ? `${name} (${variant})` : name;
 }
+
+export const speedText = (mp: number) =>
+  `${mp >= 10 ? Math.round(mp).toLocaleString("en") : mp.toPrecision(2)} MP/s`;
+
+export const photos = (n: number) => `${n} photo${n === 1 ? "" : "s"}`;
 
 export const signed = (percent: number) => {
   const whole = Math.round(percent);

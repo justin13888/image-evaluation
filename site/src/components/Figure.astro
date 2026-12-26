@@ -1,4 +1,5 @@
 ---
+import { photos } from "../data.ts";
 import { data, REPO } from "../run.ts";
 
 interface Props {
@@ -30,7 +31,7 @@ const wide = draw(860);
     </>
   ) : <p>This run has no data for this figure.</p>}
   <figcaption>
-    {run.images} photos from <a href="/data/">{run.dataset}</a>, 8-bit sRGB. Run on {run.date}, commit{" "}
+    {photos(run.images)} from <a href="/data/">{run.dataset}</a>, 8-bit sRGB. Run on {run.date}, commit{" "}
     <a href={`${REPO}/tree/${run.commit}`}><code>{run.commit.slice(0, 8)}</code></a>.{" "}
     <a href={`/data/${csv}.csv`}>Download the numbers (CSV)</a>
   </figcaption>

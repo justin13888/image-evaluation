@@ -8,7 +8,7 @@ import { data } from "../run.ts";
 
 const formats = FORMAT_ORDER.map((format) => ({
   format,
-  rows: data.sizes_in_format.filter((r) => r.format === format && r.band === "high to very high"),
+  rows: data.sizes_in_format.filter((r) => r.format === format && r.band === "high to very high" && r.series === "main"),
   points: data.by_quality.filter((p) => p.format === format),
 })).filter((f) => f.rows.length > 0);
 ---

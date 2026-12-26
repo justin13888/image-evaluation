@@ -31,6 +31,13 @@ const targets = Object.entries(data.targets);
     <li>The interval comes from resampling the photos 10,000 times. It shows how far a result may carry to other photos like these.</li>
   </ul>
 
+  <h2>Speed and memory</h2>
+  <ul>
+    <li>Codecs run one at a time, on one fixed core or on all of them, and are compiled for that exact processor. Speeds from another machine cannot be compared with these.</li>
+    <li>Encoders with a speed setting are measured at three of them. The same number means different things in different encoders, so compare them by file size at equal quality.</li>
+    <li>Peak memory includes the program itself and the input photo.</li>
+  </ul>
+
   <h2>What each encoder is tuned on</h2>
   <p>An encoder tuned on a metric has an advantage when judged by it. That is why one metric is never enough here.</p>
   <div class="scroll">
