@@ -11,7 +11,7 @@ from bench_lib.models import (
     ImageFormat,
     schema_for,
 )
-from bench_lib.runner import _decode_points, _select_timing_tasks
+from bench_lib.runner import _encoder_points, _select_timing_tasks
 
 
 def _decode_tasks(fmt):
@@ -36,7 +36,7 @@ def _decode_tasks(fmt):
             pin_cores=False,
         )
         for name in references
-        for _, label in _decode_points(schema_for(name), 3)
+        for _, label in _encoder_points(schema_for(name), 3)
     ]
 
 
@@ -52,3 +52,17 @@ def test_decoders_are_timed_on_files_people_would_make(fmt, expected):
     tasks = _decode_tasks(fmt)
     assert len(tasks) > len(expected)
     assert {t.label for t in _select_timing_tasks(tasks, "anchor")} == expected
+
+
+def test_every_swept_encoder_is_measured_at_its_usual_setting():
+    for impl in IMPLEMENTATIONS:
+        schema = schema_for(impl.name)
+        if schema.quality_axis is None:
+            continue
+        usual = schema.perf_preset[schema.quality_axis]
+        for steps in (1, 2, 4, None):
+            measured = [
+                p[schema.quality_axis] for p, _ in _encoder_points(schema, steps)
+            ]
+            assert usual in measured, impl.name
+            assert len(measured) == len(set(measured))

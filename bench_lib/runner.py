@@ -315,22 +315,34 @@ def _require_bin(impl: Implementation) -> None:
         raise RuntimeError(f"Error: Binary not found: {impl.bin}")
 
 
+def _usual_label(schema: TunableSchema) -> str:
+    """Label of an encoder's usual setting."""
+    if schema.quality_axis is None:
+        return LOSSLESS_LABEL if schema.lossless else "perf"
+    return quality_label(schema.quality_axis, schema.perf_preset[schema.quality_axis])
+
+
 def _encoder_points(
     schema: TunableSchema, steps: Optional[int]
 ) -> list[tuple[Dict[str, str], str]]:
-    """Operating points ``(params, label)`` for one encoder.
+    """Settings ``(params, label)`` to measure for one encoder: ``steps`` values of
+    its quality or effort knob, plus its usual setting, which is the one timed.
 
-    Lossy → one point per swept quality value (rate-distortion). Lossless with an
-    effort knob → one point per swept effort value (size-vs-effort, issue #26).
-    Knob-less lossless → a single point. Knob-less lossy → no curve (skipped)."""
-    if schema.quality_axis is None:
-        if schema.lossless:
-            return [(schema.perf_params(), LOSSLESS_LABEL)]
-        return []
-    return [
-        (schema.quality_params(value), quality_label(schema.quality_axis, value))
-        for value in select_sweep(schema.quality_sweep, steps)
-    ]
+    A lossless encoder without a knob has one setting. A lossy one without a knob
+    has no curve to draw and is skipped."""
+    axis = schema.quality_axis
+    if axis is None:
+        return [(schema.perf_params(), LOSSLESS_LABEL)] if schema.lossless else []
+    values = select_sweep(schema.quality_sweep, steps)
+    usual = schema.perf_preset[axis]
+    if _usual_label(schema) not in {quality_label(axis, v) for v in values}:
+        # In order, so curves and tables read from one end to the other.
+        if usual in schema.quality_sweep:
+            values = [v for v in schema.quality_sweep if v in {*values, usual}]
+        else:
+            falling = float(values[0]) > float(values[-1])
+            values = sorted([*values, usual], key=float, reverse=falling)
+    return [(schema.quality_params(v), quality_label(axis, v)) for v in values]
 
 
 def _encoders_for(format: ImageFormat, params_mode: str) -> list[Implementation]:
@@ -447,27 +459,6 @@ def build_sweep(format: ImageFormat, dataset: str, args: RunArgs) -> BenchList:
     return benches
 
 
-def _usual_label(schema: TunableSchema) -> str:
-    """Label of an encoder's usual setting."""
-    if schema.quality_axis is None:
-        return LOSSLESS_LABEL if schema.lossless else "perf"
-    return quality_label(schema.quality_axis, schema.perf_preset[schema.quality_axis])
-
-
-def _decode_points(
-    schema: TunableSchema, steps: Optional[int]
-) -> list[tuple[Dict[str, str], str]]:
-    """Settings of the files to decode. The encoder's usual setting is always one
-    of them, because decoders are timed on that file."""
-    if schema.quality_axis is None:
-        return _encoder_points(schema, steps) or [(schema.perf_params(), "perf")]
-    usual = (schema.perf_params(), _usual_label(schema))
-    if steps == 1:
-        return [usual]
-    others = [p for p in _encoder_points(schema, steps) if p[1] != usual[1]]
-    return [*others, usual]
-
-
 def _build_decoder_sweep(
     format: ImageFormat,
     dataset: str,
@@ -533,7 +524,10 @@ def _build_decoder_sweep(
         # like PNG (whose sole reference is lossless) is not spuriously split.
         is_lossless_path = ref_name == lossless_ref
         schema = schema_for(ref_impl.name)
-        points = _decode_points(schema, dsteps)
+        points = _encoder_points(schema, dsteps)
+        if args.quick:
+            points = [p for p in points if p[1] == _usual_label(schema)]
+        points = points or [(schema.perf_params(), "perf")]
 
         for params, label in points:
             inputs = get_decode_inputs(
