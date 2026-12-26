@@ -129,11 +129,19 @@ def build_project(impl: Implementation):
 
 def rust_build_env() -> dict[str, str]:
     """Environment for every cargo build of a benchmarked codec. One place, so no
-    path can produce a binary without native instructions."""
+    path can produce a binary without native instructions.
+
+    Some crates contain C or C++ (gamut-jxl compiles libjxl). It needs the same
+    instructions as the C++ codecs, or the crate looks slower than it is."""
+    native = {
+        name: f"{os.environ.get(name, '')} -march=native".strip()
+        for name in ("CFLAGS", "CXXFLAGS")
+    }
     return {
         # The largest compiler process seen took 0.6 GB; this leaves some room.
         "CARGO_BUILD_JOBS": str(build_jobs(1)),
         **os.environ,
+        **native,
         "RUSTFLAGS": "-C target-cpu=native",
     }
 

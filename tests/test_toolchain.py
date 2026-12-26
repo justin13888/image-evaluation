@@ -1,6 +1,7 @@
 import io
 import pytest
 
+from bench_lib.build import rust_build_env
 from bench_lib.toolchain import build_jobs, compiler
 
 
@@ -32,3 +33,11 @@ def test_build_jobs_fit_in_free_memory(monkeypatch):
     assert with_memory(64) == 16
     assert with_memory(10) == 5
     assert with_memory(0.5) == 1
+
+
+def test_c_code_inside_crates_gets_native_instructions(monkeypatch):
+    monkeypatch.setenv("CFLAGS", "-g")
+    monkeypatch.delenv("CXXFLAGS", raising=False)
+    env = rust_build_env()
+    assert env["CFLAGS"] == "-g -march=native"
+    assert env["CXXFLAGS"] == "-march=native"

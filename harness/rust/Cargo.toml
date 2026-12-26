@@ -9,8 +9,10 @@ anyhow = "1.0"
 crc32fast = "1.3"
 # Keep on the release vendor/mimalloc is pinned to: the C++ codecs link that one,
 # and a different allocator would show up as a difference between languages.
+# `override` covers C and C++ inside crates (libjxl in gamut-jxl) too.
 mimalloc = { version = "=3.7.3", features = [
     "local_dynamic_tls",
+    "override",
 ], optional = true }
 image = "0.25" # For loading/saving/verification
 
