@@ -447,6 +447,27 @@ def build_sweep(format: ImageFormat, dataset: str, args: RunArgs) -> BenchList:
     return benches
 
 
+def _usual_label(schema: TunableSchema) -> str:
+    """Label of an encoder's usual setting."""
+    if schema.quality_axis is None:
+        return LOSSLESS_LABEL if schema.lossless else "perf"
+    return quality_label(schema.quality_axis, schema.perf_preset[schema.quality_axis])
+
+
+def _decode_points(
+    schema: TunableSchema, steps: Optional[int]
+) -> list[tuple[Dict[str, str], str]]:
+    """Settings of the files to decode. The encoder's usual setting is always one
+    of them, because decoders are timed on that file."""
+    if schema.quality_axis is None:
+        return _encoder_points(schema, steps) or [(schema.perf_params(), "perf")]
+    usual = (schema.perf_params(), _usual_label(schema))
+    if steps == 1:
+        return [usual]
+    others = [p for p in _encoder_points(schema, steps) if p[1] != usual[1]]
+    return [*others, usual]
+
+
 def _build_decoder_sweep(
     format: ImageFormat,
     dataset: str,
@@ -512,9 +533,7 @@ def _build_decoder_sweep(
         # like PNG (whose sole reference is lossless) is not spuriously split.
         is_lossless_path = ref_name == lossless_ref
         schema = schema_for(ref_impl.name)
-        points = _encoder_points(schema, dsteps)
-        if not points:
-            points = [(schema.perf_params(), "perf")]
+        points = _decode_points(schema, dsteps)
 
         for params, label in points:
             inputs = get_decode_inputs(
@@ -1498,8 +1517,17 @@ def _select_timing_tasks(tasks: BenchList, perf: PerfMode) -> BenchList:
         by_impl.setdefault(t.impl.name, []).append(t)
     chosen: BenchList = []
     for name, impl_tasks in by_impl.items():
-        labels = {_anchor_label(name, impl_tasks)}
-        labels |= _lossless_endpoint_labels(name, impl_tasks)
+        first = impl_tasks[0].impl
+        if first.type == BenchmarkType.DECODE and first.format:
+            # Decoders have no settings; what they are given to decode matters.
+            labels = {
+                _usual_label(schema_for(references[first.format]))
+                for references in (REFERENCE_ENCODERS, LOSSLESS_REFERENCE_ENCODERS)
+                if first.format in references
+            }
+        else:
+            labels = {_anchor_label(name, impl_tasks)}
+            labels |= _lossless_endpoint_labels(name, impl_tasks)
         chosen.extend(t for t in impl_tasks if t.label in labels)
     return chosen
 
