@@ -1182,9 +1182,21 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
     print("=" * 70)
     print()
 
+    saved_path = f"{result_dir}/memory.jsonl"
+    # Failed ones are tried again.
+    done = {k: r for k, r in _saved(saved_path).items() if r["peak_rss_kb"]}
     memory_data = []
 
+    def record(row: dict) -> None:
+        memory_data.append(row)
+        with open(saved_path, "a") as f:
+            f.write("\n" + json.dumps({"command": row["name"], **row}))
+
     for cmd, name in zip(commands, command_names):
+        if name in done:
+            row = done[name]
+            memory_data.append({k: v for k, v in row.items() if k != "command"})
+            continue
         print(f"Measuring: {name}")
         # A failed measurement is left blank, so it can never read as 0 MB.
         missing = {"name": name, "peak_rss_mb": None, "peak_rss_kb": None}
@@ -1238,7 +1250,7 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
             time_cmd = ["/usr/bin/time", "-l"] + cmd.split()
         else:
             print("  Warning: Memory measurement not supported on this platform.")
-            memory_data.append(missing)
+            record(missing)
             continue
 
         try:
@@ -1247,7 +1259,7 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
             )
         except (subprocess.TimeoutExpired, OSError) as e:
             print(f"  Warning: Could not measure {name}: {e}")
-            memory_data.append(missing)
+            record(missing)
             continue
 
         # GNU time reports kilobytes; macOS reports bytes.
@@ -1258,10 +1270,10 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
         rss_match = re.search(pattern, result.stderr)
         if result.returncode != 0 or rss_match is None:
             print(f"  Warning: Could not measure {name}: exit {result.returncode}")
-            memory_data.append(missing)
+            record(missing)
             continue
         peak_rss_kb = int(rss_match.group(1)) / per_kb
-        memory_data.append(
+        record(
             {
                 "name": name,
                 "peak_rss_mb": peak_rss_kb / 1024.0,
@@ -1735,6 +1747,20 @@ def _repeats(seconds: float, most: int) -> tuple[int, int, list[str]]:
     return passes, warmup, ["--warmup", "0", "--runs", "3"]
 
 
+def _saved(path: str) -> Dict[str, dict]:
+    """Finished measurements by name. A line cut off by a crash is ignored."""
+    done: Dict[str, dict] = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                done[row["command"]] = row
+    return done
+
+
 def _time_by_cost(
     timing: BenchList,
     seconds: Dict[str, float],
@@ -1742,22 +1768,33 @@ def _time_by_cost(
     result_dir: str,
     debug: bool,
 ) -> str:
-    """Time tasks in groups that share a repeat count; returns the raw.json path."""
-    groups: Dict[tuple[str, ...], BenchList] = {}
-    for task in timing:
-        # The quality pass ran every task once, on one thread.
-        known = seconds[task.model_copy(update={"threads": 1}).name()]
-        passes, warmup, flags = _repeats(known, most)
-        task = task.model_copy(update={"iterations": passes, "warmup": warmup})
-        groups.setdefault(tuple(flags), []).append(task)
-    results: list = []
+    """Time each task, saving it at once so an interrupted run can continue.
+
+    Returns the raw.json path, with results in task order."""
+    saved_path = os.path.join(result_dir, "times.jsonl")
+    done = _saved(saved_path)
+    names = [task.name() for task in timing]
+    left = [task for task in timing if task.name() not in done]
+    if done:
+        print(f"{len(timing) - len(left)} of {len(timing)} timings already done\n")
+    with open(saved_path, "a", buffering=1) as saved:
+        # After a crash the last line may lack its line break.
+        if done:
+            saved.write("\n")
+        for task in left:
+            # The quality pass ran every task once, on one thread.
+            known = seconds[task.model_copy(update={"threads": 1}).name()]
+            passes, warmup, flags = _repeats(known, most)
+            task = task.model_copy(update={"iterations": passes, "warmup": warmup})
+            part = os.path.join(result_dir, "part.json")
+            (result,) = _run_hyperfine_chunk([task], flags, part, debug)
+            os.remove(part)
+            result = _per_operation(result, passes + warmup)
+            done[task.name()] = result
+            saved.write(json.dumps(result) + "\n")
     path = os.path.join(result_dir, "raw.json")
-    for flags, group in groups.items():
-        path = _run_hyperfine_tasks(group, result_dir, list(flags), debug)
-        with open(path) as f:
-            results.extend(json.load(f)["results"])
     with open(path, "w") as f:
-        json.dump({"results": results}, f, indent=2)
+        json.dump({"results": [done[name] for name in names]}, f, indent=2)
     return path
 
 

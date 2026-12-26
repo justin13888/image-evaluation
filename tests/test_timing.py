@@ -4,6 +4,9 @@ import csv
 import json
 import stat
 
+import pytest
+
+from bench_lib import runner
 from bench_lib.models import (
     IMPLEMENTATIONS,
     BenchmarkTask,
@@ -54,3 +57,47 @@ def test_failed_memory_measurement_is_missing_not_zero(tmp_path):
     rows = {r["name"]: r for r in csv.DictReader(open(tmp_path / "memory.csv"))}
     assert rows["fails"]["peak_rss_kb"] == ""
     assert float(rows["works"]["peak_rss_kb"]) > 0
+
+
+def test_interrupted_timings_continue_where_they_stopped(tmp_path, monkeypatch):
+    task = _sleeping_task(tmp_path, iterations=1, warmup=0)
+    tasks = [
+        task.model_copy(update={"input_path": f"{n}.ppm", "source_path": f"{n}.ppm"})
+        for n in range(3)
+    ]
+    seconds = {t.name(): 20.0 for t in tasks}  # treated as slow, so few repeats
+    timed = []
+    real = runner._run_hyperfine_chunk
+
+    def crash_on_third(chunk, *rest):
+        if len(timed) == 2:
+            raise KeyboardInterrupt
+        timed.append(chunk[0].name())
+        return real(chunk, *rest)
+
+    monkeypatch.setattr(runner, "_run_hyperfine_chunk", crash_on_third)
+    with pytest.raises(KeyboardInterrupt):
+        runner._time_by_cost(tasks, seconds, 10, str(tmp_path), False)
+    with open(tmp_path / "times.jsonl", "a") as f:
+        f.write('{"command": "cut o')
+
+    timed.clear()
+    monkeypatch.setattr(runner, "_run_hyperfine_chunk", real)
+    raw = runner._time_by_cost(tasks, seconds, 10, str(tmp_path), False)
+    results = json.load(open(raw))["results"]
+    assert [r["command"] for r in results] == [t.name() for t in tasks]
+    # A second start, after everything is done, measures nothing.
+    monkeypatch.setattr(runner, "_run_hyperfine_chunk", crash_on_third)
+    timed.extend(["x", "x"])
+    assert runner._time_by_cost(tasks, seconds, 10, str(tmp_path), False) == raw
+
+
+def test_memory_is_not_measured_twice_but_failures_are_retried(tmp_path):
+    ran = tmp_path / "ran"
+    measure_memory(str(tmp_path), [f"touch {ran}", "false"], ["works", "fails"])
+    ran.unlink()
+    measure_memory(str(tmp_path), [f"touch {ran}", "true"], ["works", "fails"])
+    assert not ran.exists()
+    rows = {r["name"]: r for r in csv.DictReader(open(tmp_path / "memory.csv"))}
+    assert float(rows["works"]["peak_rss_kb"]) > 0
+    assert float(rows["fails"]["peak_rss_kb"]) > 0
