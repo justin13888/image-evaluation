@@ -64,7 +64,7 @@ def test_a_healthy_run_has_no_findings(tmp_path):
     ("times", "expected"),
     [
         ({("jpegli-encode", 1): (0.9, 0), ("mozjpeg-encode", 1): (0.2, 0)}, "harness"),
-        ({("mozjpeg-encode", 1): (0.2, 0.04)}, "vary by 20%"),
+        ({("mozjpeg-encode", 1): (0.2, 0.04)}, "at 20%"),
         ({("a-encode", 1): (0.2, 0), ("a-encode", 0): (0.4, 0)}, "with all cores"),
         ({("null-cpp-encode", 1): (0.1, 0), ("a-encode", 1): (0.2, 0)}, "nothing"),
         ({(c, 1): (t, 0) for c, t in (("a", 1), ("b", 1), ("c", 99))}, "c: 99 times"),

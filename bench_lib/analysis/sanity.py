@@ -48,6 +48,10 @@ EXPECTATIONS = (
         1.0,
         "AV1 searches far more ways to code each block than JPEG has",
     ),
+    # A pair that caught two mistakes of ours: missing compiler flags and another
+    # memory allocator for C++ inside Rust crates.
+    Expectation("gamut-jxl-encode", "libjxl-encode", 1.25, "both run libjxl"),
+    Expectation("libjxl-encode", "gamut-jxl-encode", 1.25, "both run libjxl"),
     Expectation(
         "dav1d-decode",
         "libgav1-decode",
@@ -75,15 +79,22 @@ def check(run: str | Path) -> list[str]:
     one = {(r["codec"], r["setting"]): r for r in timed if r["threads"] == "one"}
     every = {(r["codec"], r["setting"]): r for r in timed if r["threads"] == "all"}
 
+    unsteady, held_back = [], []
     for (codec, setting), r in one.items():
         if r["spread_percent"] > MAX_SPREAD:
-            found.append(
-                f"{codec} ({setting}): timings vary by {r['spread_percent']:.0f}%; "
-                "something else may have been running"
-            )
+            unsteady.append((r["spread_percent"], f"{codec} ({setting})"))
         other = every.get((codec, setting))
         if other and other["megapixels_per_second"] < 0.8 * r["megapixels_per_second"]:
-            found.append(f"{codec} ({setting}): slower with all cores than with one")
+            held_back.append(f"{codec} ({setting})")
+    if unsteady:
+        spread, worst = max(unsteady)
+        found.append(
+            f"{len(unsteady)} of {len(one)} timings vary by more than "
+            f"{MAX_SPREAD:.0f}%, the worst being {worst} at {spread:.0f}%. Something "
+            "else may have been running, so do not trust small differences in speed"
+        )
+    if held_back:
+        found.append(f"slower with all cores than with one: {', '.join(held_back)}")
 
     empty = {
         r["operation"]: r["megapixels_per_second"]
@@ -91,18 +102,21 @@ def check(run: str | Path) -> list[str]:
         if r["codec"].startswith("null-cpp")
     }
     groups = defaultdict(dict)
+    instant = []
     for (codec, setting), r in one.items():
         if codec.startswith("null-"):
             continue
         floor = empty.get(r["operation"])
         if floor and r["megapixels_per_second"] > floor / NULL_MARGIN:
-            found.append(
-                f"{codec} ({setting}): nearly as fast as doing nothing, so its time "
-                "is mostly the harness"
-            )
+            instant.append(f"{codec} ({setting})")
         key = (r["operation"], r["format"])
         best = groups[key].get(codec, 0)
         groups[key][codec] = max(best, r["megapixels_per_second"])
+    if instant:
+        found.append(
+            "nearly as fast as doing nothing, so their time is mostly the harness: "
+            + ", ".join(instant)
+        )
     for (operation, fmt), speeds in groups.items():
         typical = median(speeds.values())
         for codec, value in speeds.items():
