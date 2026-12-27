@@ -1,6 +1,7 @@
 """A changed codec source must always be rebuilt, never silently reused."""
 
 import importlib.util
+import os
 import subprocess
 from pathlib import Path
 
@@ -27,6 +28,10 @@ def _commit(path, text):
 
 @pytest.fixture
 def vendor(tmp_path, monkeypatch):
+    # A git hook exports GIT_DIR; without this, _git would act on the repository
+    # being pushed instead of the ones made here.
+    for name in [name for name in os.environ if name.startswith("GIT_")]:
+        monkeypatch.delenv(name)
     spec = importlib.util.spec_from_file_location("build_vendor", SCRIPT)
     module = importlib.util.module_from_spec(spec)
     spec.loader.exec_module(module)
