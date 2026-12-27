@@ -1,0 +1,49 @@
+# Non-required, side-by-side trial of vibe-check v0.2.0-rc.3 next to ci.yml.
+# It mirrors what ci.yml runs; vibe-check.toml names the exceptions. The
+# replacement of the existing CI is tracked by the "Replace existing CI with
+# vibe-check" issue. Safe to delete if the trial is abandoned.
+name: vibe-check trial
+
+on:
+  pull_request:
+  push:
+    branches: [master]
+
+permissions:
+  contents: read
+
+jobs:
+  vibe-check:
+    name: vibe-check (trial)
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+
+      # Only the submodules the Rust workspace needs: jxl-rs is a path
+      # dependency, and nasm assembles rav1e's SIMD.
+      - name: Check out Rust build submodules
+        run: git submodule update --init --depth 1 vendor/jxl-rs vendor/nasm
+
+      # autoconf and automake build nasm; the Python tests call ImageMagick's
+      # `convert` and hyperfine.
+      - name: Install system packages
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y autoconf automake imagemagick hyperfine
+
+      - name: Build vendored nasm
+        run: |
+          python3 vendor/build_vendor.py nasm
+          echo "$GITHUB_WORKSPACE/vendor/install/common/bin" >> "$GITHUB_PATH"
+
+      # Install the toolchain before checks run in parallel, so they do not
+      # race rustup's first-time component install.
+      - name: Install Rust toolchain
+        run: |
+          rustup component add rustfmt clippy
+          cargo --version
+
+      - uses: getkono/vibe-check@40403e38b4d810c90c491ac21a7865d6d673ecba # v0.2.0-rc.3
