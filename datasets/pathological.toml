@@ -1,0 +1,6 @@
+id = "pathological"
+description = "4 generated stress images, 4K"
+content = "synthetic"
+kind = "fetcher"
+license = "CC0-1.0"
+publish_images = true

@@ -1,0 +1,19 @@
+[package]
+name = "bench-gamut-jpeg"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "bench-gamut-jpeg-encode"
+path = "src/encode.rs"
+
+[[bin]]
+name = "bench-gamut-jpeg-decode"
+path = "src/decode.rs"
+
+[dependencies]
+benchmark-harness = { path = "../../../harness/rust" }
+# Pure-Rust JPEG codec (MIT OR Apache-2.0).
+gamut-jpeg.workspace = true
+gamut-core.workspace = true
+anyhow = "1.0"

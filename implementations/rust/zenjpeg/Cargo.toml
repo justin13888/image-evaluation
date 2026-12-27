@@ -13,7 +13,6 @@ path = "src/decode.rs"
 
 [dependencies]
 benchmark-harness = { path = "../../../harness/rust" }
-# Pure-Rust JPEG codec ported from jpegli (AGPL-3.0). The `decoder` feature is
-# non-default and enables the prerelease `zenjpeg::decoder` module.
-zenjpeg = { version = "0.8", features = ["decoder"] }
+# Pure-Rust JPEG codec ported from jpegli (AGPL-3.0).
+zenjpeg = "0.9"
 anyhow = "1.0"

@@ -4,8 +4,12 @@ import datetime
 import glob
 import os
 import platform
+import re
+import shlex
 import subprocess
-from typing import Dict, Any, Optional
+from typing import Any, Dict, Optional
+
+from bench_lib.toolchain import compiler_env
 
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VENDOR_COMMON = os.path.join(PROJECT_ROOT, "vendor", "install", "common")
@@ -185,6 +189,58 @@ def physical_core_cpu_ids() -> list[int]:
     return list(range(get_physical_cores()))
 
 
+CPU_SYSFS = "/sys/devices/system/cpu"
+
+
+def _read(*parts: str) -> Optional[str]:
+    try:
+        with open(os.path.join(*parts)) as f:
+            return f.read().strip()
+    except OSError:
+        return None
+
+
+def fastest_core(ids: list[int]) -> int:
+    """The core to time single-threaded work on: the last of the fastest ones.
+
+    On a hybrid CPU the highest ids are efficiency cores, so the last id alone
+    would time every codec on the slowest core. Where the maximum clock is not
+    published, all cores count as equal."""
+    speeds = {
+        cpu: int(_read(CPU_SYSFS, f"cpu{cpu}", "cpufreq", "cpuinfo_max_freq") or 0)
+        for cpu in ids
+    }
+    # Preferred-core boost varies by a few percent between identical cores.
+    top = max(speeds.values())
+    return [cpu for cpu in ids if speeds[cpu] >= 0.9 * top][-1]
+
+
+def get_timing_conditions() -> Dict[str, Any]:
+    """What decides whether timings from this machine can be trusted.
+
+    ``None`` means the system does not say. In a virtual machine, other guests
+    share the hardware, and SMT siblings can look like separate cores, so pinning
+    does not isolate anything."""
+    cpuinfo = _read("/proc/cpuinfo") or ""
+    flags = re.search(r"^flags\s*:(.*)$", cpuinfo, re.MULTILINE)
+    governors = {
+        value
+        for path in glob.glob(f"{CPU_SYSFS}/cpu[0-9]*/cpufreq/scaling_governor")
+        if (value := _read(path))
+    }
+    no_turbo = _read(CPU_SYSFS, "intel_pstate", "no_turbo")
+    boost = _read(CPU_SYSFS, "cpufreq", "boost")
+    turbo = no_turbo == "0" if no_turbo else (boost == "1" if boost else None)
+    smt = _read(CPU_SYSFS, "smt", "active")
+    return {
+        "virtual_machine": "hypervisor" in flags[1].split() if flags else None,
+        "governors": sorted(governors) or None,
+        "turbo": turbo,
+        "smt_active": smt == "1" if smt else None,
+        "load_average_1m": round(os.getloadavg()[0], 2),
+    }
+
+
 def get_compiler_versions() -> Dict[str, str]:
     """Get versions of all compilers used."""
     versions = {}
@@ -196,13 +252,13 @@ def get_compiler_versions() -> Dict[str, str]:
     except Exception:
         versions["rustc"] = "not found"
 
-    try:
-        clang_out = subprocess.check_output(
-            ["clang", "--version"], stderr=subprocess.STDOUT
-        ).decode()
-        versions["clang"] = clang_out.split("\n")[0].strip()
-    except Exception:
-        versions["clang"] = "not found"
+    # The compilers the codecs are built with, which need not be clang.
+    for name, command in compiler_env().items():
+        try:
+            out = subprocess.check_output([*shlex.split(command), "--version"])
+            versions[name.lower()] = out.decode().split("\n")[0].strip()
+        except Exception:
+            versions[name.lower()] = "not found"
 
     try:
         versions["cmake"] = (
@@ -224,17 +280,23 @@ def _detect_mimalloc_version() -> str:
         with open(header) as f:
             for line in f:
                 if "MI_MALLOC_VERSION" in line and "#define" in line:
-                    # Format: #define MI_MALLOC_VERSION 217  // major + 2 digits minor
-                    parts = line.split()
-                    # parts: ['#define', 'MI_MALLOC_VERSION', '217', ...]
-                    raw = int(parts[2])
-                    major = raw // 100
-                    minor = (raw % 100) // 10
-                    patch = raw % 10
-                    return f"{major}.{minor}.{patch}"
+                    # major + 2 digits minor + 2 digits patch, e.g. 30703 = 3.7.3
+                    raw = int(line.split()[2])
+                    return f"{raw // 10000}.{raw // 100 % 100}.{raw % 100}"
     except Exception:
         pass
     return "unknown"
+
+
+def _detect_jpegli_version() -> str:
+    """jpegli publishes no releases, so identify it by its vendored commit."""
+    try:
+        sha = subprocess.check_output(
+            ["git", "-C", PROJECT_ROOT, "ls-tree", "HEAD", "vendor/jpegli"], text=True
+        ).split()[2]
+        return f"git-{sha[:12]}"
+    except Exception:
+        return "unknown"
 
 
 def _find_pc_file(prefix: str, module_name: str) -> Optional[str]:
@@ -296,8 +358,7 @@ def get_library_versions() -> Dict[str, str]:
     pc = _find_pc_file(VENDOR_MOZJPEG, "libjpeg")
     libraries["mozjpeg"] = _parse_pc_version(pc) if pc else "unknown"
 
-    # jpegli ships inside libjxl and shares its version (no separate .pc).
-    libraries["jpegli"] = libraries.get("libjxl", "unknown")
+    libraries["jpegli"] = _detect_jpegli_version()
 
     libraries["mimalloc"] = _detect_mimalloc_version()
     libraries["hyperfine"] = "unknown"

@@ -19,15 +19,27 @@ from bench_lib.models import (
     DocsArgs,
     ReportArgs,
     RunArgs,
-    SetupArgs,
+    DatasetAddArgs,
+    DatasetListArgs,
+    DatasetSetupArgs,
+    CheckArgs,
+    ExportArgs,
+    ReadyArgs,
+    TableArgs,
 )
 from bench_lib.runner import (
     run_clean,
     run_compile,
     run_docs,
     run_report,
-    run_setup,
+    run_dataset_add,
+    run_dataset_list,
+    run_dataset_setup,
     run_sweep,
+    run_check,
+    run_export,
+    run_ready,
+    run_table,
 )
 
 init(autoreset=True)
@@ -41,8 +53,26 @@ if __name__ == "__main__":
         elif isinstance(args, CompileArgs):
             run_compile(args)
 
-        elif isinstance(args, SetupArgs):
-            run_setup(args)
+        elif isinstance(args, DatasetListArgs):
+            run_dataset_list(args)
+
+        elif isinstance(args, DatasetSetupArgs):
+            run_dataset_setup(args)
+
+        elif isinstance(args, DatasetAddArgs):
+            run_dataset_add(args)
+
+        elif isinstance(args, TableArgs):
+            run_table(args)
+
+        elif isinstance(args, CheckArgs):
+            run_check(args)
+
+        elif isinstance(args, ReadyArgs):
+            run_ready(args)
+
+        elif isinstance(args, ExportArgs):
+            run_export(args)
 
         elif isinstance(args, DocsArgs):
             run_docs(args)

@@ -13,6 +13,18 @@ struct BenchContext {
     chroma_sampling: ChromaSampling,
 }
 
+/// Full-range BT.709 YCbCr. Chroma is centred on 128.
+fn ycbcr(r: f32, g: f32, b: f32) -> [f32; 3] {
+    let y = 0.2126 * r + 0.7152 * g + 0.0722 * b;
+    [y, (b - y) / 1.8556 + 128.0, (r - y) / 1.5748 + 128.0]
+}
+
+/// Nearest 8-bit code. A bare `as u8` truncates, which darkens and tints the
+/// whole image by half a level before the encoder sees it.
+fn code(value: f32) -> u8 {
+    value.round().clamp(0.0, 255.0) as u8
+}
+
 impl BenchmarkImplementation for Rav1eBench {
     fn name(&self) -> &'static str {
         "rav1e-encode"
@@ -92,8 +104,7 @@ impl BenchmarkImplementation for Rav1eBench {
                 let r = ctx.rgb_data[idx] as f32;
                 let g = ctx.rgb_data[idx + 1] as f32;
                 let b = ctx.rgb_data[idx + 2] as f32;
-                let y_val = (0.2126 * r + 0.7152 * g + 0.0722 * b) as u8;
-                frame.planes[0].data_origin_mut()[y * y_stride + x] = y_val;
+                frame.planes[0].data_origin_mut()[y * y_stride + x] = code(ycbcr(r, g, b)[0]);
             }
         }
 
@@ -123,9 +134,8 @@ impl BenchmarkImplementation for Rav1eBench {
                         let r = r_sum / count as f32;
                         let g = g_sum / count as f32;
                         let b = b_sum / count as f32;
-                        let y_val = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                        let u_val = ((b - y_val) * 0.539 + 128.0).clamp(0.0, 255.0) as u8;
-                        let v_val = ((r - y_val) * 0.635 + 128.0).clamp(0.0, 255.0) as u8;
+                        let [_, u, v] = ycbcr(r, g, b);
+                        let (u_val, v_val) = (code(u), code(v));
                         let uv_y = y / 2;
                         let uv_x = x / 2;
                         frame.planes[1].data_origin_mut()[uv_y * u_stride + uv_x] = u_val;
@@ -141,9 +151,8 @@ impl BenchmarkImplementation for Rav1eBench {
                         let r = ctx.rgb_data[idx] as f32;
                         let g = ctx.rgb_data[idx + 1] as f32;
                         let b = ctx.rgb_data[idx + 2] as f32;
-                        let y_val = 0.2126 * r + 0.7152 * g + 0.0722 * b;
-                        let u_val = ((b - y_val) * 0.539 + 128.0).clamp(0.0, 255.0) as u8;
-                        let v_val = ((r - y_val) * 0.635 + 128.0).clamp(0.0, 255.0) as u8;
+                        let [_, u, v] = ycbcr(r, g, b);
+                        let (u_val, v_val) = (code(u), code(v));
                         frame.planes[1].data_origin_mut()[y * u_stride + x] = u_val;
                         frame.planes[2].data_origin_mut()[y * v_stride + x] = v_val;
                     }
@@ -191,4 +200,34 @@ impl BenchmarkImplementation for Rav1eBench {
 
 fn main() -> Result<()> {
     benchmark_harness::main(Rav1eBench)
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn grey_stays_exact_and_neutral() {
+        for level in 0..=255u8 {
+            let v = f32::from(level);
+            assert_eq!(ycbcr(v, v, v).map(code), [level, 128, 128]);
+        }
+    }
+
+    #[test]
+    fn conversion_is_unbiased() {
+        let (mut error, mut count) = (0.0, 0.0);
+        for r in (0..256).step_by(5) {
+            for g in (0..256).step_by(5) {
+                for b in (0..256).step_by(5) {
+                    for plane in ycbcr(r as f32, g as f32, b as f32) {
+                        error += f32::from(code(plane)) - plane;
+                        count += 1.0;
+                    }
+                }
+            }
+        }
+        // Truncation gives about -0.5 here.
+        assert!((error / count).abs() < 0.02, "bias {}", error / count);
+    }
 }

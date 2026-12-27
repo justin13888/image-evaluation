@@ -1,0 +1,15 @@
+# Conventional Commits policy (https://convco.github.io/configuration/).
+# Enforced by the commit-msg hook (hk.pkl), by `mise run pre-commit` over
+# unpushed commits, and in CI.
+types:
+  - { type: feat,     section: Features }
+  - { type: fix,      section: Fixes }
+  - { type: docs,     section: Documentation }
+  - { type: perf,     section: Performance }
+  - { type: refactor, section: Refactor }
+  - { type: build, hidden: true }
+  - { type: chore, hidden: true }
+  - { type: ci,    hidden: true }
+  - { type: style, hidden: true }
+  - { type: test,  hidden: true }
+lineLength: 80

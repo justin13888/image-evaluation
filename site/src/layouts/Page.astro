@@ -1,0 +1,83 @@
+---
+import "@fontsource/geist-sans/400.css";
+import "@fontsource/geist-sans/600.css";
+import "@fontsource/geist-mono/400.css";
+import "../styles/global.css";
+import { data, REPO } from "../run.ts";
+
+interface Props {
+  title: string;
+  description: string;
+}
+const { title, description } = Astro.props;
+const { run } = data;
+const links = [
+  ["/", "Overview"],
+  ["/encoders/", "Encoders"],
+  ["/speed/", "Speed"],
+  ["/lossless/", "Lossless"],
+  ["/method/", "Method"],
+  ["/data/", "Data"],
+] as const;
+const here = Astro.url.pathname.replace(/\/?$/, "/");
+---
+
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <title>{title}</title>
+    <meta name="description" content={description} />
+    <link rel="canonical" href={new URL(here, Astro.site)} />
+  </head>
+  <body>
+    <header class="site">
+      <nav class="wrap" aria-label="Pages">
+        <a class="name" href="/">Image Evaluation</a>
+        {links.map(([href, name]) => (
+          <a href={href} aria-current={here === href ? "page" : undefined}>{name}</a>
+        ))}
+      </nav>
+    </header>
+    <main class="wrap">
+      <slot />
+    </main>
+    <footer class="site">
+      <div class="wrap">
+        Measured {run.date} from commit{" "}<a href={`${REPO}/tree/${run.commit}`}><code>{run.commit.slice(0, 8)}</code></a>.{" "}
+        <a href={REPO}>Source code</a>
+      </div>
+    </footer>
+    <script>
+      // Tooltips repeat what the CSV files say; nothing is only shown here.
+      const tip = document.createElement("div");
+      tip.id = "tip";
+      tip.hidden = true;
+      document.body.append(tip);
+      function show(mark: Element, x: number, y: number) {
+        tip.textContent = mark.getAttribute("data-tip");
+        tip.hidden = false;
+        const { width, height } = tip.getBoundingClientRect();
+        const flip = y + 16 + height > innerHeight;
+        tip.style.left = `${Math.max(8, Math.min(x + 14, innerWidth - width - 8))}px`;
+        tip.style.top = `${flip ? Math.max(8, y - height - 12) : y + 16}px`;
+      }
+      document.addEventListener("pointermove", (event) => {
+        const mark = (event.target as Element).closest?.("[data-tip]");
+        if (mark) show(mark, event.clientX, event.clientY);
+        else tip.hidden = true;
+      });
+      document.addEventListener("focusin", (event) => {
+        const mark = (event.target as Element).closest("[data-tip]");
+        if (!mark?.matches(":focus-visible")) return;
+        const box = mark.getBoundingClientRect();
+        show(mark, box.left + box.width / 2, box.bottom - 12);
+      });
+      document.addEventListener("focusout", () => { tip.hidden = true; });
+      document.addEventListener("keydown", (event) => {
+        if (event.key === "Escape") tip.hidden = true;
+      });
+    </script>
+  </body>
+</html>

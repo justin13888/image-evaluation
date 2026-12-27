@@ -1,0 +1,7 @@
+id = "clic2025"
+description = "CLIC 2025 final test: 30 photos, about 2048 px"
+content = "photo"
+kind = "fetcher"
+license = "Unsplash License"
+homepage = "https://clic2025.compression.cc/"
+publish_images = true

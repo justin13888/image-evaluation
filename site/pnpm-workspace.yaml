@@ -1,0 +1,8 @@
+packages:
+  - "."
+
+allowBuilds:
+  esbuild: false
+
+# Refuse releases younger than a day.
+minimumReleaseAge: 1440

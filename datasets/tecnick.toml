@@ -1,0 +1,7 @@
+id = "tecnick"
+description = "Tecnick TESTIMAGES SAMPLING: 24 images, 1200 x 1200"
+content = "photo"
+kind = "fetcher"
+license = "CC BY-NC-SA 4.0"
+homepage = "https://testimages.org/"
+publish_images = false

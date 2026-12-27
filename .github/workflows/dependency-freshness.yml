@@ -25,7 +25,7 @@ jobs:
     timeout-minutes: 15
     steps:
       # Submodule pins are read from HEAD's tree, so no submodule checkout.
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v7
 
       - name: Check for updates
         id: check

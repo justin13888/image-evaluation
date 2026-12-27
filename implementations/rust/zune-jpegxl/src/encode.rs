@@ -11,7 +11,6 @@ struct BenchContext {
     input_data: Vec<u8>,
     width: usize,
     height: usize,
-    quality: u8,
     effort: u8,
 }
 
@@ -27,16 +26,12 @@ impl BenchmarkImplementation for ZuneJxlBench {
         let height = h as usize;
         let input_data = rgb;
 
-        // TODO: see if zune exposes distance parameter as something not quality
-        // setting (so the JXL quality axis can be `distance` like libjxl).
-        let quality = args.param_u32("quality", 90) as u8;
-        let effort = args.param_u32("effort", 7) as u8;
+        let effort = args.param_u32("effort", 4) as u8;
 
         Ok(Box::new(BenchContext {
             input_data,
             width,
             height,
-            quality,
             effort,
         }))
     }
@@ -47,8 +42,7 @@ impl BenchmarkImplementation for ZuneJxlBench {
             .expect("Invalid context");
 
         let options = EncoderOptions::new(ctx.width, ctx.height, ColorSpace::RGB, BitDepth::Eight)
-            .set_effort(ctx.effort)
-            .set_quality(ctx.quality);
+            .set_effort(ctx.effort);
         let encoder = JxlSimpleEncoder::new(&ctx.input_data, options);
 
         // Create output buffer - estimate size needed

@@ -2,7 +2,12 @@
 """Build all vendored C/C++ libraries from source to local install prefixes."""
 
 import glob
+import hashlib
+import inspect
+import json
 import os
+import platform
+import shlex
 import shutil
 import stat
 import subprocess
@@ -13,21 +18,37 @@ SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
 PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 VENDOR_DIR = SCRIPT_DIR
 
+sys.path.insert(0, PROJECT_ROOT)
+from bench_lib.toolchain import build_jobs, compiler_env  # noqa: E402
+
 # Install prefixes
 INSTALL_COMMON = os.path.join(VENDOR_DIR, "install", "common")
 INSTALL_LIBJPEG_TURBO = os.path.join(VENDOR_DIR, "install", "libjpeg-turbo")
 INSTALL_MOZJPEG = os.path.join(VENDOR_DIR, "install", "mozjpeg")
+# jpegli bundles its own highway, which need not match libjxl's, so it gets a
+# prefix of its own instead of overwriting libhwy.a in the common one.
+INSTALL_JPEGLI = os.path.join(VENDOR_DIR, "install", "jpegli")
 
 # Vendored build tools (currently just nasm) install here. The directory is
 # prepended to PATH before any library is built so a fresh machine needs no
 # system-wide nasm — see build_nasm() and _prepend_vendor_bin_to_path().
 INSTALL_COMMON_BIN = os.path.join(INSTALL_COMMON, "bin")
 
+# One fingerprint per built library (see fingerprint()).
+STAMP_DIR = os.path.join(VENDOR_DIR, "install", "stamps")
+
 # Build directories
-BUILD_DIR = os.path.join(VENDOR_DIR, "build")
+# (VENDOR_BUILD_DIR overrides the location, e.g. to build from scratch without
+# touching an existing tree.)
+BUILD_DIR = os.environ.get("VENDOR_BUILD_DIR") or os.path.join(VENDOR_DIR, "build")
 
 # Compiler flags
 OPT_FLAGS = ["-O3", "-march=native", "-fPIC"]
+
+# `cmake --build --parallel` without a number runs `make -j`, which has no job
+# limit and can exhaust memory on the large C++ codecs. Always pass one. The
+# largest C++ files need about 0.75 GB each to compile.
+BUILD_JOBS = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or str(build_jobs(0.75))
 
 
 def run(cmd, cwd=None, env=None, label=None):
@@ -72,21 +93,17 @@ def cmake_build(
     ] + (cmake_args or [])
 
     run(configure_cmd, cwd=build_dir, env=env, label=label)
-    run(["cmake", "--build", ".", "--parallel"], cwd=build_dir, env=env, label=label)
+    run(
+        ["cmake", "--build", ".", "--parallel", BUILD_JOBS],
+        cwd=build_dir,
+        env=env,
+        label=label,
+    )
     run(["cmake", "--install", "."], cwd=build_dir, env=env, label=label)
-
-
-def is_built(sentinel_path):
-    """Check if a library has already been built."""
-    return os.path.exists(sentinel_path)
 
 
 def build_zlib():
     label = "zlib"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libz.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "zlib")
     cmake_build(
         src,
@@ -99,18 +116,6 @@ def build_zlib():
 
 def build_mimalloc():
     label = "mimalloc"
-    # mimalloc installs into a versioned subdir: lib64/mimalloc-<ver>/libmimalloc.a
-    import glob as _glob
-
-    matches = _glob.glob(
-        os.path.join(INSTALL_COMMON, "lib*", "mimalloc-*", "libmimalloc.a")
-    )
-    sentinel = (
-        matches[0] if matches else os.path.join(INSTALL_COMMON, "lib", "libmimalloc.a")
-    )
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "mimalloc")
     cmake_build(
         src,
@@ -126,12 +131,6 @@ def build_mimalloc():
 
 def build_libjpeg_turbo():
     label = "libjpeg-turbo"
-    sentinel = os.path.join(INSTALL_LIBJPEG_TURBO, "lib64", "libturbojpeg.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_LIBJPEG_TURBO, "lib", "libturbojpeg.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libjpeg-turbo")
     cmake_build(
         src,
@@ -147,12 +146,6 @@ def build_libjpeg_turbo():
 
 def build_mozjpeg():
     label = "mozjpeg"
-    sentinel = os.path.join(INSTALL_MOZJPEG, "lib64", "libturbojpeg.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_MOZJPEG, "lib", "libturbojpeg.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "mozjpeg")
     cmake_build(
         src,
@@ -174,12 +167,6 @@ def build_mozjpeg():
 
 def build_libpng():
     label = "libpng"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libpng.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libpng.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libpng")
     cmake_build(
         src,
@@ -196,12 +183,6 @@ def build_libpng():
 
 def build_spng():
     label = "spng"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libspng_static.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libspng_static.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "spng")
     cmake_build(
         src,
@@ -216,22 +197,6 @@ def build_spng():
 
 def build_dav1d():
     label = "dav1d"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libdav1d.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libdav1d.a")
-    if not is_built(sentinel):
-        # Some distros put it in lib/x86_64-linux-gnu or similar
-        import glob as _glob
-
-        matches = _glob.glob(
-            os.path.join(INSTALL_COMMON, "**", "libdav1d.a"), recursive=True
-        )
-        if matches:
-            sentinel = matches[0]
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
-
     src = os.path.join(VENDOR_DIR, "dav1d")
     build_dir = os.path.join(BUILD_DIR, "dav1d")
     os.makedirs(build_dir, exist_ok=True)
@@ -285,10 +250,6 @@ def build_nasm():
     """
     label = "nasm"
     sentinel = os.path.join(INSTALL_COMMON_BIN, "nasm")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
-
     src = os.path.join(VENDOR_DIR, "nasm")
     if not os.path.exists(os.path.join(src, "autogen.sh")):
         raise RuntimeError(
@@ -360,12 +321,6 @@ exec {nasm_real} "$@"
 
 def build_aom():
     label = "aom"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libaom.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libaom.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "aom")
     nasm_shim = _make_nasm_shim()
     cmake_build(
@@ -389,12 +344,6 @@ def build_aom():
 
 def build_svt_av1():
     label = "svt-av1"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libSvtAv1Enc.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libSvtAv1Enc.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "SVT-AV1")
     cmake_build(
         src,
@@ -412,12 +361,6 @@ def build_svt_av1():
 
 def build_libgav1():
     label = "libgav1"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libgav1.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libgav1.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libgav1")
     cmake_build(
         src,
@@ -440,10 +383,6 @@ def build_rav1d():
     target_dir = os.path.join(BUILD_DIR, "rav1d")
     binary = os.path.join(target_dir, "release", "librav1d.a")
     installed = os.path.join(INSTALL_COMMON, "lib", "librav1d.a")
-    if os.path.exists(installed):
-        print(f"  [{label}] Already built, skipping.")
-        return
-
     manifest = os.path.join(VENDOR_DIR, "rav1d", "Cargo.toml")
     os.makedirs(target_dir, exist_ok=True)
     os.makedirs(os.path.join(INSTALL_COMMON, "lib"), exist_ok=True)
@@ -472,48 +411,8 @@ def build_rav1d():
     print(f"  [{label}] Installed librav1d.a to {installed}")
 
 
-def _libavif_cache_is_current(build_dir):
-    """True iff libavif's existing CMakeCache enables all desired codecs.
-
-    Guards against a stale cache (e.g. built before SVT/libgav1 support was
-    added) silently skipping the rebuild because the sentinel library already
-    exists. Makes the AVIF_CODEC_* set below the single source of truth.
-    """
-    cache = os.path.join(build_dir, "CMakeCache.txt")
-    if not os.path.exists(cache):
-        return False
-    wanted = (
-        "AVIF_CODEC_DAV1D:STRING=SYSTEM",
-        "AVIF_CODEC_AOM:STRING=SYSTEM",
-        "AVIF_CODEC_SVT:STRING=SYSTEM",
-        "AVIF_CODEC_LIBGAV1:STRING=SYSTEM",
-    )
-    with open(cache) as f:
-        text = f.read()
-    return all(w in text for w in wanted)
-
-
 def build_libavif():
     label = "libavif"
-    build_dir = os.path.join(BUILD_DIR, "libavif")
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libavif.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libavif.a")
-    if is_built(sentinel):
-        if _libavif_cache_is_current(build_dir):
-            print(f"  [{label}] Already built, skipping.")
-            return
-        # Stale codec configuration: wipe the build dir + installed lib so the
-        # rebuild below reconfigures with the current AVIF_CODEC_* flags.
-        print(f"  [{label}] Codec flags changed; forcing reconfigure/rebuild.")
-        if os.path.isdir(build_dir):
-            shutil.rmtree(build_dir)
-        for cand in (
-            os.path.join(INSTALL_COMMON, "lib", "libavif.a"),
-            os.path.join(INSTALL_COMMON, "lib64", "libavif.a"),
-        ):
-            if os.path.exists(cand):
-                os.remove(cand)
     src = os.path.join(VENDOR_DIR, "libavif")
 
     # Build pkg-config paths to find vendored dav1d and aom
@@ -555,188 +454,111 @@ def build_libavif():
 
 def build_libjxl():
     label = "libjxl"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libjxl.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libjxl.a")
-    # jpegli ships inside libjxl. Its jpegli-static target is EXCLUDE_FROM_ALL
-    # and has no install rule, so we build it explicitly and stage it. Treat the
-    # staged jpegli archive as a second sentinel so an existing libjxl install
-    # (built before jpegli support) is upgraded.
-    jpegli_lib_dst = os.path.join(INSTALL_COMMON, "lib64", "libjpegli-static.a")
-    # jpegli's XYB path also needs jxl_extras-internal (jxl::extras::EncodeJpeg /
-    # DecodeJpeg, which apply the sRGB<->XYB color transform + ICC a raw jpegli or
-    # plain libjpeg decode cannot). Stage it as a third sentinel so an install
-    # made before XYB support gets upgraded.
-    extras_lib_dst = os.path.join(INSTALL_COMMON, "lib64", "libjxl_extras-internal.a")
-    if (
-        is_built(sentinel)
-        and is_built(jpegli_lib_dst)
-        and is_built(extras_lib_dst)
-    ):
-        print(f"  [{label}] Already built (incl. jpegli + extras), skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libjxl")
-    if not is_built(sentinel):
-        cmake_build(
-            src,
-            "libjxl",
-            INSTALL_COMMON,
-            cmake_args=[
-                "-DBUILD_TESTING=OFF",
-                "-DJPEGXL_ENABLE_TOOLS=OFF",
-                "-DJPEGXL_ENABLE_MANPAGES=OFF",
-                "-DJPEGXL_ENABLE_BENCHMARK=OFF",
-                "-DJPEGXL_ENABLE_EXAMPLES=OFF",
-                # libjxl's third_party/sjpeg requires CMake 2.8.7; CMake ≥4.x dropped compat < 3.5
-                "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
-            ],
-            label=label,
-        )
-    else:
-        # libjxl is already built; only the jpegli / extras archives still need
-        # staging in the existing, already-configured build dir.
-        print(f"  [{label}] Already built; building + staging jpegli + extras only.")
-    _build_and_stage_jpegli(label)
-    _build_and_stage_jxl_extras(label)
+    cmake_build(
+        src,
+        "libjxl",
+        INSTALL_COMMON,
+        cmake_args=[
+            "-DBUILD_TESTING=OFF",
+            "-DJPEGXL_ENABLE_TOOLS=OFF",
+            "-DJPEGXL_ENABLE_MANPAGES=OFF",
+            "-DJPEGXL_ENABLE_BENCHMARK=OFF",
+            "-DJPEGXL_ENABLE_EXAMPLES=OFF",
+            # libjxl's third_party/sjpeg requires CMake 2.8.7; CMake ≥4.x dropped compat < 3.5
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+        ],
+        label=label,
+    )
 
 
-def _build_and_stage_jpegli(label):
-    """Build the jpegli-static target and stage it into INSTALL_COMMON.
+# The jpegli archives the benchmark links, by CMake target.
+JPEGLI_ARCHIVES = {
+    "jpegli-static": "libjpegli-static.a",
+    "jpegli_extras-internal": "libjpegli_extras-internal.a",
+    "jpegli_cms": "libjpegli_cms.a",
+    "jpegli_threads": "libjpegli_threads.a",
+    "hwy": "libhwy.a",
+}
 
-    jpegli (Google's perceptually-tuned JPEG codec) lives in the libjxl source
-    tree but is an EXCLUDE_FROM_ALL target with no install() rule, so it must be
-    built explicitly and copied into the install prefix by hand (the same
-    approach used for rav1d/ssimulacra2). The generated <jpeglib.h> headers are
-    staged alongside so the jpegli benchmark can compile against the API.
+
+def build_jpegli():
+    """Build jpegli and stage it into INSTALL_JPEGLI.
+
+    jpegli (Google's perceptually-tuned JPEG codec) lived in libjxl up to v0.11
+    and is now a separate repository. The targets the benchmark needs have no
+    install rule: jpegli-static is the codec, and jpegli_extras-internal carries
+    the sRGB<->XYB transform and XYB ICC handling (jpegli::extras::EncodeJpeg /
+    DecodeJpeg) that a raw jpegli or plain libjpeg call cannot do. So only those
+    targets are built, never the tools, and copied into the prefix by hand with
+    the generated headers.
     """
-    build_dir = os.path.join(BUILD_DIR, "libjxl")
+    label = "jpegli"
+    lib_dst_dir = os.path.join(INSTALL_JPEGLI, "lib")
+    build_dir = os.path.join(BUILD_DIR, "jpegli")
+    os.makedirs(build_dir, exist_ok=True)
+    env = os.environ.copy()
+    env["CFLAGS"] = env["CXXFLAGS"] = " ".join(OPT_FLAGS)
+    run(
+        [
+            "cmake",
+            os.path.join(VENDOR_DIR, "jpegli"),
+            "-DCMAKE_BUILD_TYPE=Release",
+            "-DBUILD_SHARED_LIBS=OFF",
+            "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
+            "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+            "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
+            "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
+            "-DBUILD_TESTING=OFF",
+            # Defines the jpegli_extras targets; the tools themselves stay unbuilt.
+            "-DJPEGLI_ENABLE_TOOLS=ON",
+            "-DJPEGLI_ENABLE_JPEGLI_LIBJPEG=OFF",
+            "-DJPEGLI_ENABLE_DOXYGEN=OFF",
+            "-DJPEGLI_ENABLE_MANPAGES=OFF",
+            "-DJPEGLI_ENABLE_BENCHMARK=OFF",
+            "-DJPEGLI_ENABLE_JNI=OFF",
+            # Compiled into jpegli_cms, so no separate lcms2 archive to link.
+            "-DJPEGLI_ENABLE_SKCMS=ON",
+            # The other image codecs in extras are unused here and would add
+            # libpng/giflib/libjpeg/OpenEXR to the link; without them they
+            # compile to stubs.
+            "-DJPEGLI_ENABLE_SJPEG=OFF",
+            "-DJPEGLI_ENABLE_OPENEXR=OFF",
+            "-DJPEGLI_BUNDLE_LIBPNG=OFF",
+            "-DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON",
+            "-DCMAKE_DISABLE_FIND_PACKAGE_GIF=ON",
+            "-DCMAKE_DISABLE_FIND_PACKAGE_JPEG=ON",
+        ],
+        cwd=build_dir,
+        env=env,
+        label=label,
+    )
+    run(
+        ["cmake", "--build", ".", "--parallel", BUILD_JOBS, "--target"]
+        + list(JPEGLI_ARCHIVES),
+        cwd=build_dir,
+        env=env,
+        label=label,
+    )
 
-    def _find_jpegli_lib():
-        candidate = os.path.join(build_dir, "lib", "libjpegli-static.a")
-        if os.path.exists(candidate):
-            return candidate
-        matches = glob.glob(
-            os.path.join(build_dir, "**", "libjpegli-static.a"), recursive=True
-        )
-        return matches[0] if matches else None
-
-    # jpegli-static is EXCLUDE_FROM_ALL. On Linux the default build already
-    # produces it (the jpegli libjpeg.so target depends on it); elsewhere build
-    # it explicitly. Reuse an existing artifact rather than rebuilding so this
-    # stays idempotent even when the build dir is stale.
-    src_lib = _find_jpegli_lib()
-    if src_lib is None:
-        run(
-            ["cmake", "--build", ".", "--target", "jpegli-static", "--parallel"],
-            cwd=build_dir,
-            env=os.environ.copy(),
-            label=label,
-        )
-        src_lib = _find_jpegli_lib()
-    if src_lib is None:
-        print("ERROR: jpegli-static built but libjpegli-static.a not found")
-        sys.exit(1)
-
-    lib_dst_dir = os.path.join(INSTALL_COMMON, "lib64")
     os.makedirs(lib_dst_dir, exist_ok=True)
-    shutil.copy2(src_lib, os.path.join(lib_dst_dir, "libjpegli-static.a"))
-
-    inc_src_dir = os.path.join(build_dir, "lib", "include", "jpegli")
-    inc_dst_dir = os.path.join(INSTALL_COMMON, "include", "jpegli")
-    os.makedirs(inc_dst_dir, exist_ok=True)
-    for header in ("jconfig.h", "jpeglib.h", "jmorecfg.h"):
-        shutil.copy2(
-            os.path.join(inc_src_dir, header),
-            os.path.join(inc_dst_dir, header),
-        )
-    print(f"  [{label}] Staged jpegli-static + headers into {INSTALL_COMMON}")
-
-
-def _build_and_stage_jxl_extras(label):
-    """Build the jxl_extras-internal archive and stage it into INSTALL_COMMON.
-
-    jxl::extras::EncodeJpeg / DecodeJpeg carry the sRGB<->XYB color transform and
-    XYB ICC handling that a raw jpegli (or plain libjpeg) encode/decode cannot do,
-    so the XYB jpegli variant and its scoring decoder link against this archive.
-    It is defined in jxl_extras.cmake, which libjxl only includes when tools or
-    testing is enabled, and (like jpegli-static) it is EXCLUDE_FROM_ALL with no
-    install rule. So enable tools via a cheap reconfigure -- this only *defines*
-    the target; we build just this one archive, never the tool executables -- and
-    copy it by hand. Every other library it needs (libjxl.a, which as a static
-    archive carries all of jxl's internal symbols, plus libjxl_cms.a,
-    libjxl_threads.a, libhwy.a, libbrotli*.a, libjpegli-static.a) is already
-    installed by the main libjxl build.
-    """
-    build_dir = os.path.join(BUILD_DIR, "libjxl")
-    archive = "libjxl_extras-internal.a"
-
-    def _find_extras_lib():
-        candidate = os.path.join(build_dir, "lib", archive)
-        if os.path.exists(candidate):
-            return candidate
-        matches = glob.glob(
-            os.path.join(build_dir, "**", archive), recursive=True
-        )
-        return matches[0] if matches else None
-
-    src_lib = _find_extras_lib()
-    if src_lib is None:
-        # jxl_extras.cmake is gated behind JPEGXL_ENABLE_TOOLS OR BUILD_TESTING,
-        # both OFF in the main configure. Turn tools ON so the target exists; the
-        # tool executables stay unbuilt because we only ask for this archive.
-        # Disable the optional image codecs (APNG/GIF/EXR/system-JPEG/sjpeg): the
-        # XYB jpegli enc/dec path needs none of them, and leaving them in would
-        # make the archive depend on libpng/giflib/OpenEXR at our link step. The
-        # apng/gif/jpg codec sources compile unconditionally but only reference
-        # their libraries when find_package(PNG/GIF/JPEG) succeeds, so the lever
-        # is CMAKE_DISABLE_FIND_PACKAGE_* (they then compile as stubs).
-        run(
-            [
-                "cmake",
-                "-DJPEGXL_ENABLE_TOOLS=ON",
-                "-DCMAKE_DISABLE_FIND_PACKAGE_PNG=ON",
-                "-DCMAKE_DISABLE_FIND_PACKAGE_GIF=ON",
-                "-DCMAKE_DISABLE_FIND_PACKAGE_JPEG=ON",
-                "-DJPEGXL_ENABLE_OPENEXR=OFF",
-                "-DJPEGXL_ENABLE_SJPEG=OFF",
-                ".",
-            ],
-            cwd=build_dir,
-            env=os.environ.copy(),
-            label=label,
-        )
-        run(
-            [
-                "cmake",
-                "--build",
-                ".",
-                "--target",
-                "jxl_extras-internal",
-                "--parallel",
-            ],
-            cwd=build_dir,
-            env=os.environ.copy(),
-            label=label,
-        )
-        src_lib = _find_extras_lib()
-    if src_lib is None:
-        print(f"ERROR: jxl_extras-internal built but {archive} not found")
-        sys.exit(1)
-
-    lib_dst_dir = os.path.join(INSTALL_COMMON, "lib64")
-    os.makedirs(lib_dst_dir, exist_ok=True)
-    shutil.copy2(src_lib, os.path.join(lib_dst_dir, archive))
-    print(f"  [{label}] Staged jxl_extras-internal into {INSTALL_COMMON}")
+    for name in JPEGLI_ARCHIVES.values():
+        matches = glob.glob(os.path.join(build_dir, "**", name), recursive=True)
+        if not matches:
+            print(f"ERROR: jpegli built but {name} not found")
+            sys.exit(1)
+        shutil.copy2(matches[0], os.path.join(lib_dst_dir, name))
+    # jpegli/{jconfig,jpeglib,jmorecfg}.h and the generated export headers.
+    shutil.copytree(
+        os.path.join(build_dir, "lib", "include", "jpegli"),
+        os.path.join(INSTALL_JPEGLI, "include", "jpegli"),
+        dirs_exist_ok=True,
+    )
+    print(f"  [{label}] Staged jpegli into {INSTALL_JPEGLI}")
 
 
 def build_libwebp():
     label = "libwebp"
-    sentinel = os.path.join(INSTALL_COMMON, "lib", "libwebp.a")
-    if not is_built(sentinel):
-        sentinel = os.path.join(INSTALL_COMMON, "lib64", "libwebp.a")
-    if is_built(sentinel):
-        print(f"  [{label}] Already built, skipping.")
-        return
     src = os.path.join(VENDOR_DIR, "libwebp")
     cmake_build(
         src,
@@ -753,6 +575,144 @@ def build_libwebp():
     )
 
 
+# What each library is built from and which other steps it links or is assembled
+# by. A change to any of them rebuilds it.
+SOURCES = {
+    "nasm": "nasm",
+    "zlib": "zlib",
+    "mimalloc": "mimalloc",
+    "libpng": "libpng",
+    "libjpeg-turbo": "libjpeg-turbo",
+    "mozjpeg": "mozjpeg",
+    "spng": "spng",
+    "dav1d": "dav1d",
+    "aom": "aom",
+    "svt-av1": "SVT-AV1",
+    "libgav1": "libgav1",
+    "rav1d": "rav1d",
+    "libavif": "libavif",
+    "libjxl": "libjxl",
+    "jpegli": "jpegli",
+    "libwebp": "libwebp",
+}
+DEPENDS = {
+    "libpng": ["zlib"],
+    "libjpeg-turbo": ["nasm", "zlib"],
+    "mozjpeg": ["nasm", "zlib", "libpng"],
+    "spng": ["zlib"],
+    "dav1d": ["nasm"],
+    "aom": ["nasm"],
+    "svt-av1": ["nasm"],
+    "rav1d": ["nasm"],
+    "libavif": ["dav1d", "aom", "svt-av1", "libgav1"],
+    "libjxl": ["zlib", "libpng"],
+    "libwebp": ["zlib", "libpng"],
+}
+
+
+def _output(cmd):
+    # Inside a git hook these variables point every git command at the outer
+    # repository, whatever -C says.
+    env = {k: v for k, v in os.environ.items() if not k.startswith("GIT_")}
+    result = subprocess.run(cmd, capture_output=True, text=True, env=env)
+    if result.returncode != 0:
+        raise RuntimeError(f"{' '.join(cmd)} failed: {result.stderr.strip()}")
+    return result.stdout
+
+
+def source_state(src_dir):
+    """Identify a submodule's sources: commit, nested commits and local edits.
+
+    Refuses a nested submodule that is not on its recorded commit. A plain
+    `git pull` or checkout leaves nested submodules behind, and building that
+    mix would benchmark a codec nobody released."""
+    git = ["git", "-C", src_dir]
+    if os.path.realpath(_output([*git, "rev-parse", "--show-toplevel"]).strip()) != (
+        os.path.realpath(src_dir)
+    ):
+        raise RuntimeError(
+            f"{src_dir} is not checked out; run "
+            "`git submodule update --init --recursive`"
+        )
+    nested = _output([*git, "submodule", "status", "--recursive"])
+    missing = [line.split()[1] for line in nested.splitlines() if line[0] == "-"]
+    # A few unused ones (googletest, test data) may be left out on purpose.
+    if missing and len(missing) == len(nested.splitlines()):
+        raise RuntimeError(
+            f"{src_dir}: its nested submodules are not checked out. Run "
+            "`git submodule update --init --recursive`"
+        )
+    drifted = [line.split()[1] for line in nested.splitlines() if line[0] in "+U"]
+    if drifted:
+        raise RuntimeError(
+            f"{src_dir}: nested submodules are not on their recorded commits: "
+            f"{', '.join(drifted)}. Run `git submodule update --init --recursive`"
+        )
+    return [
+        _output([*git, "rev-parse", "HEAD"]),
+        nested,
+        _output([*git, "diff", "HEAD"]),
+    ]
+
+
+def machine_state():
+    """Compilers and CPU: every library is built with -march=native."""
+    state = [platform.machine()]
+    for tool in (*compiler_env().values(), "rustc"):
+        state.append(_output([*shlex.split(tool), "--version"]))
+    try:
+        with open("/proc/cpuinfo") as f:
+            lines = f.read().splitlines()
+        for field in ("model name", "flags", "Features"):
+            state += [line for line in lines if line.startswith(field)][:1]
+    except OSError:
+        state.append(platform.processor())
+    return state
+
+
+def fingerprint(name, build_fn, machine, fingerprints):
+    """Hash of everything that decides what a library's build produces."""
+    parts = {
+        "source": source_state(os.path.join(VENDOR_DIR, SOURCES[name])),
+        "recipe": inspect.getsource(build_fn) + inspect.getsource(cmake_build),
+        "flags": OPT_FLAGS,
+        "machine": machine,
+        "depends": {dep: fingerprints[dep] for dep in DEPENDS.get(name, [])},
+    }
+    return hashlib.sha256(json.dumps(parts, sort_keys=True).encode()).hexdigest()
+
+
+def _stamp_path(name):
+    return os.path.join(STAMP_DIR, name)
+
+
+def is_current(name, wanted):
+    try:
+        with open(_stamp_path(name)) as f:
+            return f.read().strip() == wanted
+    except FileNotFoundError:
+        return False
+
+
+def remove_previous(name):
+    """Remove a library's old build tree and the files it installed, so a rebuild
+    can neither reuse stale objects nor leave a versioned old copy to be found."""
+    if os.path.exists(_stamp_path(name)):
+        os.remove(_stamp_path(name))
+    build_dir = os.path.join(BUILD_DIR, name)
+    install_root = os.path.join(VENDOR_DIR, "install") + os.sep
+    for log in ("install_manifest.txt", "meson-logs/install-log.txt"):
+        path = os.path.join(build_dir, log)
+        if not os.path.exists(path):
+            continue
+        with open(path) as f:
+            installed = [line.strip() for line in f if not line.startswith("#")]
+        for file in installed:
+            if file.startswith(install_root) and os.path.isfile(file):
+                os.remove(file)
+    shutil.rmtree(build_dir, ignore_errors=True)
+
+
 def main(targets=None):
     print("=" * 70)
     print("BUILDING VENDORED DEPENDENCIES")
@@ -761,8 +721,9 @@ def main(targets=None):
     # nasm is built first; prepend its install dir to PATH so every later step
     # (and any tool they spawn) resolves the vendored assembler.
     _prepend_vendor_bin_to_path()
+    os.environ.update(compiler_env())
 
-    steps = [
+    all_steps = [
         # nasm must precede every library that assembles x86-64 SIMD kernels.
         ("nasm", build_nasm),
         ("zlib", build_zlib),
@@ -778,6 +739,7 @@ def main(targets=None):
         ("rav1d", build_rav1d),
         ("libavif", build_libavif),
         ("libjxl", build_libjxl),
+        ("jpegli", build_jpegli),
         ("libwebp", build_libwebp),
         # Image-quality metrics come from the published iqa-cli binary, installed
         # from crates.io via `cargo install` (see bench_lib/build.install_iqa_cli);
@@ -788,20 +750,38 @@ def main(targets=None):
     # preserved). The Rust lint/test tasks only need `nasm` to compile rav1e's
     # SIMD; building the full C/C++ stack for them would be wasteful.
     if targets:
-        known = {name for name, _ in steps}
+        known = {name for name, _ in all_steps}
         unknown = [t for t in targets if t not in known]
         if unknown:
             print(
                 f"\nERROR: unknown build target(s): {', '.join(unknown)}\n"
-                f"Available: {', '.join(name for name, _ in steps)}"
+                f"Available: {', '.join(name for name, _ in all_steps)}"
             )
             sys.exit(2)
-        wanted = set(targets)
-        steps = [(name, fn) for name, fn in steps if name in wanted]
+    # A target also needs whatever it depends on.
+    needed = set()
+    pending = list(targets or [name for name, _ in all_steps])
+    while pending:
+        name = pending.pop()
+        if name not in needed:
+            needed.add(name)
+            pending += DEPENDS.get(name, [])
 
-    for name, fn in steps:
+    machine = machine_state()
+    fingerprints = {}
+    for name, fn in all_steps:
+        if name not in needed:
+            continue
         print(f"\n[{name}]")
+        fingerprints[name] = fingerprint(name, fn, machine, fingerprints)
+        if is_current(name, fingerprints[name]):
+            print("  Up to date.")
+            continue
+        remove_previous(name)
         fn()
+        os.makedirs(STAMP_DIR, exist_ok=True)
+        with open(_stamp_path(name), "w") as f:
+            f.write(fingerprints[name] + "\n")
 
     print("\n" + "=" * 70)
     if targets:

@@ -6,6 +6,7 @@ import errno
 import glob
 import hashlib
 import json
+import math
 import os
 import platform
 import queue
@@ -30,9 +31,18 @@ from bench_lib.build import build_project, build_projects
 from bench_lib.imageprep import codec_timeout as _codec_timeout
 from bench_lib.imageprep import set_codec_timeout
 from bench_lib.imageprep import single_thread_env as _single_thread_env
-from bench_lib.imageprep import to_canonical_ppm, to_viewable_png
+from bench_lib import host
+from bench_lib.analysis import export, sanity, tables
+from bench_lib.datasets import registry
+from bench_lib.imageprep import (
+    cached_encode,
+    cached_ppm,
+    file_digest,
+    image_pixels,
+    to_viewable_png,
+)
+from bench_lib.rundir import RunDir, in_shard, index_tasks, parse_shard
 from bench_lib.models import (
-    DATASETS,
     FORMAT_EXT_MAP,
     IMPLEMENTATIONS,
     NULL_IMPLEMENTATIONS,
@@ -46,7 +56,6 @@ from bench_lib.models import (
     BenchmarkType,
     CleanArgs,
     CompileArgs,
-    DatasetId,
     DocsArgs,
     ImageFormat,
     ImageFormats,
@@ -57,7 +66,13 @@ from bench_lib.models import (
     PPMImageFormat,
     ReportArgs,
     RunArgs,
-    SetupArgs,
+    DatasetAddArgs,
+    DatasetListArgs,
+    DatasetSetupArgs,
+    CheckArgs,
+    ExportArgs,
+    ReadyArgs,
+    TableArgs,
     TunableSchema,
     find_implementation_by_name,
     quality_label,
@@ -82,11 +97,13 @@ from bench_lib.scaling import (
 from bench_lib.summary import generate_summary
 from bench_lib.system_info import (
     _detect_mimalloc_version,
+    fastest_core,
     get_compiler_versions,
     get_git_info,
     get_library_versions,
     get_physical_cores,
     get_system_info,
+    get_timing_conditions,
     physical_core_cpu_ids,
 )
 
@@ -98,11 +115,9 @@ PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 # source.
 IQA_CLI_BIN = os.path.join(PROJECT_ROOT, "target", "bin", "iqa-cli")
 
-DATASET_FILES_CHECKED: Set[str] = set()
-
 # Cache input file list for re-use
 INPUT_FILES_CACHE: Dict[
-    tuple[DatasetId, ImageFormats, Optional[int]],
+    tuple[str, ImageFormats, Optional[int]],
     Sequence[tuple[str, str]],
 ] = {}
 
@@ -134,26 +149,8 @@ def _generate_intermediates_parallel(
     return results
 
 
-def get_dataset_files(dataset_name: DatasetId) -> list[str]:
-    """
-    Get list of files for a given dataset.
-
-    Automatically ensures the dataset is ready (downloads/generates if needed).
-    """
-    if dataset_name not in DATASETS:
-        raise ValueError(f"Unknown dataset: {dataset_name}")
-
-    if dataset_name not in DATASET_FILES_CHECKED:
-        from bench_lib.data_setup import ensure_dataset
-
-        ensure_dataset(dataset_name)
-        DATASET_FILES_CHECKED.add(dataset_name)
-
-    return DATASETS[dataset_name].files
-
-
 def get_input_files(
-    dataset_name: DatasetId,
+    dataset_name: str,
     format: ImageFormats,
     limit: Optional[int] = None,
 ) -> Sequence[tuple[str, str]]:
@@ -162,7 +159,9 @@ def get_input_files(
 
     Returns a sequence of (input_path, source_path) tuples, where:
     - input_path: Path to the input file for the benchmark.
-    - source_path: Path to the original source file (for quality comparison).
+    - source_path: Path to the canonical PPM, which quality is measured against.
+      Not the original file: its colour profile and orientation have been applied
+      to the PPM, and the metrics tool would ignore them.
 
     Pre-generates input files for benchmark type if necessary. Decode inputs are
     produced by encoding each source with the format's reference encoder at that
@@ -173,7 +172,7 @@ def get_input_files(
         return INPUT_FILES_CACHE[(dataset_name, format, limit)]
 
     # Get all files for the dataset
-    dataset_files = get_dataset_files(dataset_name)
+    dataset_files = registry.files(dataset_name)
 
     # Sample files if limit is requested
     if limit is not None and limit < len(dataset_files):
@@ -207,52 +206,12 @@ def get_input_files(
         if f.lower().endswith(f".{target_ext}"):
             # Dataset file already in required format.
             return (f, f)
-        # A single reference preset is used per format, so one encoded file per
-        # source suffices (no quality suffix).
-        base_path = os.path.splitext(f)[0]
-        target_file = f"{base_path}.{target_ext}"
-        if os.path.exists(target_file):
-            return (target_file, f)
-
-        print(f"Generating {target_file} from {f}...")
-        # 1. Convert to 8-bit P6 PPM (forced 8-bit: not all impls handle 16-bit).
-        intermediate_ppm = _source_to_ppm(f)
-        # If the requested format is PPM itself, the converted P6 intermediate IS
-        # the target. Running the reference "encoder" (null-cpp-encode) over it
-        # would overwrite the valid P6 file with headerless raw RGB (it writes
-        # img.data, not a PPM), so skip the encode step entirely.
-        if format == PPMImageFormat.PPM:
-            return (intermediate_ppm, f)
-
-        # 2. Encode at the reference encoder's fixed preset (--param k=v).
-        # Single-threaded (see _generate_intermediates_parallel): this output is
-        # never timed and decode inputs are scored vs the golden decoder of the
-        # same file, so the thread count cannot change any reported metric.
-        assert ref_impl is not None  # guaranteed: format != PPM resolved one above
-        ref_cmd = [
-            ref_impl.bin,
-            "--input",
-            intermediate_ppm,
-            "--output",
-            target_file,
-            "--iterations",
-            "1",
-            "--warmup",
-            "0",
-            "--threads",
-            "1",
-        ]
-        for key, value in sorted(schema_for(ref_impl.name).perf_params().items()):
-            ref_cmd += ["--param", f"{key}={value}"]
-        subprocess.run(
-            ref_cmd,
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.PIPE,  # Capture stderr to avoid spam, unless error
-            env=_single_thread_env(),
-            timeout=_codec_timeout(),
-        )
-        return (target_file, f)
+        ppm = _source_to_ppm(f)
+        if ref_impl is None:
+            return (ppm, ppm)
+        name = f"{os.path.splitext(os.path.basename(f))[0]}.{target_ext}"
+        params = schema_for(ref_impl.name).perf_params()
+        return (cached_encode(ref_impl.bin, ppm, params, name), ppm)
 
     input_files = _generate_intermediates_parallel(_prepare, dataset_files)
 
@@ -268,27 +227,24 @@ def get_input_files(
 
 
 def _source_to_ppm(f: str) -> str:
-    """Return an 8-bit P6 PPM path for source `f` (no resize), generating it via
-    the shared canonicalizer if `f` is not already a PPM. The full-resolution
-    counterpart of the scaling/effort downscale, routed through the same
-    :func:`to_canonical_ppm` so every sweep prepares inputs identically."""
+    """The canonical full-resolution PPM for source `f`."""
     if f.lower().endswith(".ppm"):
         return f
-    ppm = f"{os.path.splitext(f)[0]}.ppm"
-    to_canonical_ppm(f, ppm)
+    ppm = cached_ppm(f)
+    assert ppm is not None  # only a downscale can fail this way
     return ppm
 
 
 # Decode inputs are reference-encoded once per (dataset, format, reference encoder,
 # operating point).
 DECODE_INPUTS_CACHE: Dict[
-    tuple[DatasetId, ImageFormats, str, str, Optional[int]],
+    tuple[str, ImageFormats, str, str, Optional[int]],
     Sequence[tuple[str, str]],
 ] = {}
 
 
 def get_decode_inputs(
-    dataset_name: DatasetId,
+    dataset_name: str,
     format: ImageFormat,
     ref_name: str,
     label: str,
@@ -313,7 +269,7 @@ def get_decode_inputs(
     if key in DECODE_INPUTS_CACHE:
         return DECODE_INPUTS_CACHE[key]
 
-    dataset_files = get_dataset_files(dataset_name)
+    dataset_files = registry.files(dataset_name)
     if limit is not None and limit < len(dataset_files):
         # Same seed as get_input_files so decode sources track encode sources.
         rnd = random.Random(f"{dataset_name}_{limit}")
@@ -336,34 +292,8 @@ def get_decode_inputs(
         are scored vs the golden decode of the same file, so the thread count
         cannot move any reported metric (see _generate_intermediates_parallel)."""
         ppm = _source_to_ppm(f)
-        base = os.path.splitext(f)[0]
-        target = f"{base}.{label}.{ext}"
-        if not os.path.exists(target):
-            print(f"Generating decode input {target} from {f}...")
-            cmd = [
-                ref_impl.bin,
-                "--input",
-                ppm,
-                "--output",
-                target,
-                "--iterations",
-                "1",
-                "--warmup",
-                "0",
-                "--threads",
-                "1",
-            ]
-            for k, v in sorted(params.items()):
-                cmd += ["--param", f"{k}={v}"]
-            subprocess.run(
-                cmd,
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                env=_single_thread_env(),
-                timeout=_codec_timeout(),
-            )
-        return (target, ppm)
+        name = f"{os.path.splitext(os.path.basename(f))[0]}.{label}.{ext}"
+        return (cached_encode(ref_impl.bin, ppm, params, name), ppm)
 
     inputs = _generate_intermediates_parallel(_prepare, dataset_files)
 
@@ -385,22 +315,34 @@ def _require_bin(impl: Implementation) -> None:
         raise RuntimeError(f"Error: Binary not found: {impl.bin}")
 
 
+def _usual_label(schema: TunableSchema) -> str:
+    """Label of an encoder's usual setting."""
+    if schema.quality_axis is None:
+        return LOSSLESS_LABEL if schema.lossless else "perf"
+    return quality_label(schema.quality_axis, schema.perf_preset[schema.quality_axis])
+
+
 def _encoder_points(
     schema: TunableSchema, steps: Optional[int]
 ) -> list[tuple[Dict[str, str], str]]:
-    """Operating points ``(params, label)`` for one encoder.
+    """Settings ``(params, label)`` to measure for one encoder: ``steps`` values of
+    its quality or effort knob, plus its usual setting, which is the one timed.
 
-    Lossy → one point per swept quality value (rate-distortion). Lossless with an
-    effort knob → one point per swept effort value (size-vs-effort, issue #26).
-    Knob-less lossless → a single point. Knob-less lossy → no curve (skipped)."""
-    if schema.quality_axis is None:
-        if schema.lossless:
-            return [(schema.perf_params(), LOSSLESS_LABEL)]
-        return []
-    return [
-        (schema.quality_params(value), quality_label(schema.quality_axis, value))
-        for value in select_sweep(schema.quality_sweep, steps)
-    ]
+    A lossless encoder without a knob has one setting. A lossy one without a knob
+    has no curve to draw and is skipped."""
+    axis = schema.quality_axis
+    if axis is None:
+        return [(schema.perf_params(), LOSSLESS_LABEL)] if schema.lossless else []
+    values = select_sweep(schema.quality_sweep, steps)
+    usual = schema.perf_preset[axis]
+    if _usual_label(schema) not in {quality_label(axis, v) for v in values}:
+        # In order, so curves and tables read from one end to the other.
+        if usual in schema.quality_sweep:
+            values = [v for v in schema.quality_sweep if v in {*values, usual}]
+        else:
+            falling = float(values[0]) > float(values[-1])
+            values = sorted([*values, usual], key=float, reverse=falling)
+    return [(schema.quality_params(v), quality_label(axis, v)) for v in values]
 
 
 def _encoders_for(format: ImageFormat, params_mode: str) -> list[Implementation]:
@@ -425,7 +367,7 @@ def _encoders_for(format: ImageFormat, params_mode: str) -> list[Implementation]
     ]
 
 
-def build_sweep(format: ImageFormat, dataset: DatasetId, args: RunArgs) -> BenchList:
+def build_sweep(format: ImageFormat, dataset: str, args: RunArgs) -> BenchList:
     """Construct the unified operating-point sweep for one format.
 
     Every task is built once with ``threads=1`` and ``discard_output=False`` so the
@@ -519,7 +461,7 @@ def build_sweep(format: ImageFormat, dataset: DatasetId, args: RunArgs) -> Bench
 
 def _build_decoder_sweep(
     format: ImageFormat,
-    dataset: DatasetId,
+    dataset: str,
     args: RunArgs,
     steps: Optional[int],
     emit: Callable[..., None],
@@ -583,8 +525,9 @@ def _build_decoder_sweep(
         is_lossless_path = ref_name == lossless_ref
         schema = schema_for(ref_impl.name)
         points = _encoder_points(schema, dsteps)
-        if not points:
-            points = [(schema.perf_params(), "perf")]
+        if args.quick:
+            points = [p for p in points if p[1] == _usual_label(schema)]
+        points = points or [(schema.perf_params(), "perf")]
 
         for params, label in points:
             inputs = get_decode_inputs(
@@ -714,45 +657,33 @@ def _golden_reference_ppm(
     return canonical
 
 
+IQA_METRICS = ("ssimulacra2", "iw-ssim", "butteraugli", "psnr")
+
+
 def _run_iqa(
-    reference_path: str,
-    distorted_path: str,
-    env: Optional[Dict[str, str]] = None,
-) -> tuple[float, Optional[float], Optional[float], Optional[float]]:
-    """Run iqa-cli on two images, returning (ssimulacra2, psnr, ssim, butteraugli).
-    SSIMULACRA2 is -1.0 if missing; the rest are None when non-finite/unavailable.
-    SSIM and Butteraugli are higher/lower-is-better respectively (1.0 / 0.0 =
-    identical). `env` (when set) is passed through to cap iqa-cli's rayon threads
-    under the parallel pool."""
+    reference_path: str, distorted_path: str, env: Optional[Dict[str, str]] = None
+) -> Dict[str, Optional[float]]:
+    """Score two images with iqa-cli. Keys use underscores (``iw_ssim``).
+
+    PSNR is None for identical images, where it is infinite. Any other missing
+    score is an error: a placeholder number could be mistaken for a result."""
     res = subprocess.run(
-        [
-            IQA_CLI_BIN,
-            "--reference",
-            reference_path,
-            "--distorted",
-            distorted_path,
-            "--metric",
-            "ssimulacra2,psnr,ssim,butteraugli",
-            "--format",
-            "json",
-        ],
+        [IQA_CLI_BIN, "--reference", reference_path, "--distorted", distorted_path]
+        + ["--metric", ",".join(IQA_METRICS), "--format", "json"],
         capture_output=True,
         text=True,
         check=True,
         env=env,
         timeout=_codec_timeout(),
     )
-    data = json.loads(res.stdout.strip())
-    ss = data.get("ssimulacra2")
-    psnr = data.get("psnr")
-    ssim = data.get("ssim")
-    butteraugli = data.get("butteraugli")
-    return (
-        float(ss) if ss is not None else -1.0,
-        float(psnr) if psnr is not None else None,
-        float(ssim) if ssim is not None else None,
-        float(butteraugli) if butteraugli is not None else None,
-    )
+    data = json.loads(res.stdout)
+    scores: Dict[str, Optional[float]] = {}
+    for name in IQA_METRICS:
+        value = data.get(name)
+        if value is None and name != "psnr":
+            raise RuntimeError(f"iqa-cli returned no {name} score")
+        scores[name.replace("-", "_")] = None if value is None else float(value)
+    return scores
 
 
 def _decode_input_is_lossless(task: BenchmarkTask) -> bool:
@@ -895,7 +826,7 @@ def _measure_one(
         # discard=False so the binary writes a real file even though timing runs
         # are always compute-only (--discard). Output is captured (not inherited)
         # so concurrent encoders don't interleave on the console.
-        start_time = time.time()
+        start_time = time.perf_counter()
         subprocess.run(
             shlex.split(task.cmd(output_path, iterations=1, warmup=0, discard=False)),
             check=True,
@@ -904,7 +835,7 @@ def _measure_one(
             env=env,
             timeout=_codec_timeout(),
         )
-        elapsed_time = time.time() - start_time
+        elapsed_time = time.perf_counter() - start_time
 
         # Verify implementation generated output
         if not os.path.exists(output_path):
@@ -920,13 +851,11 @@ def _measure_one(
         size_path = (
             output_path if task.impl.type == BenchmarkType.ENCODE else task.input_path
         )
-        try:
-            filesize = os.path.getsize(size_path)
-        except Exception:
-            filesize = 0
+        filesize = os.path.getsize(size_path)
+        if filesize == 0:
+            raise RuntimeError(f"{size_path} is empty")
 
-        # 2. Compute IQA via iqa-cli (SSIMULACRA2 + PSNR + SSIM + Butteraugli, from
-        # the iqa crate, which consumes raw pixels). The reference each row is
+        # 2. Compute IQA via iqa-cli (from the iqa crate, which consumes raw pixels). The reference each row is
         # scored against:
         #   - Encoders: decode the encoded output with the format's reference
         #     decoder and score against the original source ("source" basis).
@@ -944,9 +873,9 @@ def _measure_one(
             temp_files.append(distorted_ppm)
             # Time this single reference-decode: a real, drift-free decode cost for
             # this exact encoded output (relative/single-pass, like time_s).
-            decode_start = time.time()
+            decode_start = time.perf_counter()
             _decode_to_ppm(task, output_path, distorted_ppm, env=env)
-            decode_time_s = time.time() - decode_start
+            decode_time_s = time.perf_counter() - decode_start
             reference_ppm = task.source_path
             metric_basis = "source"
         else:
@@ -963,7 +892,7 @@ def _measure_one(
                     task, golden_cache, env, identifier
                 )
                 metric_basis = "golden"
-        score, psnr, ssim, butteraugli = _run_iqa(reference_ppm, distorted_ppm, env=env)
+        scores = _run_iqa(reference_ppm, distorted_ppm, env=env)
 
         # Definitive bit-exactness (independent of PSNR): a byte compare of the
         # produced raster against the reference it was scored against. Meaningful
@@ -979,23 +908,13 @@ def _measure_one(
             )
 
         # 3. Get image dimensions from source file
-        width, height, megapixels, bpp = 0, 0, 0.0, 0.0
-        dim_warning = ""
-        try:
-            with PILImage.open(task.source_path) as img:
-                width, height = img.size
-                megapixels = (width * height) / 1_000_000
-                if width > 0 and height > 0 and filesize > 0:
-                    bpp = (filesize * 8) / (width * height)
-        except Exception as img_err:
-            dim_warning = (
-                f"\n  {Fore.YELLOW}Warning: Could not get dimensions: "
-                f"{img_err}{Style.RESET_ALL}"
-            )
+        with PILImage.open(task.source_path) as img:
+            width, height = img.size
+        megapixels = (width * height) / 1_000_000
+        bpp = (filesize * 8) / (width * height)
 
-        psnr_str = f"{psnr:.2f}" if psnr is not None else "∞/NA"
-        ssim_str = f"{ssim:.4f}" if ssim is not None else "NA"
-        ba_str = f"{butteraugli:.3f}" if butteraugli is not None else "NA"
+        psnr = scores["psnr"]
+        psnr_str = f"{psnr:.2f}" if psnr is not None else "identical"
         # Surface a genuinely non-bit-exact lossless path right in the sweep log so
         # it's caught while running (drives the per-codec deep-fix), against the
         # basis it was scored on (source for lossless, golden for lossy decode).
@@ -1008,9 +927,10 @@ def _measure_one(
         status = (
             f"{Fore.GREEN}✓{Style.RESET_ALL} {task.name()} — "
             f"Size: {humanize.naturalsize(filesize, binary=True)}, "
-            f"SSIMULACRA2: {score:.2f}, PSNR: {psnr_str}, SSIM: {ssim_str}, "
-            f"Butteraugli: {ba_str}, bpp: {bpp:.3f} "
-            f"(took {elapsed_time:.1f} s){be_str}{dim_warning}"
+            f"SSIMULACRA2: {scores['ssimulacra2']:.2f}, "
+            f"IW-SSIM: {scores['iw_ssim']:.4f}, PSNR: {psnr_str}, "
+            f"Butteraugli: {scores['butteraugli']:.3f}, bpp: {bpp:.3f} "
+            f"(took {elapsed_time:.1f} s){be_str}"
         )
 
         # Publish this row's gallery assets (best-effort: a copy/convert failure
@@ -1042,10 +962,10 @@ def _measure_one(
             input_path=task.input_path,
             source_path=task.source_path,
             filesize=filesize,
-            ssimulacra2=score,
+            ssimulacra2=scores["ssimulacra2"],
+            iw_ssim=scores["iw_ssim"],
             psnr=psnr,
-            ssim=ssim,
-            butteraugli=butteraugli,
+            butteraugli=scores["butteraugli"],
             error=None,
             type=task.impl.type.value,
             format=task.impl.format.value,
@@ -1102,8 +1022,8 @@ def _measure_one(
             source_path=task.source_path,
             filesize=0,
             ssimulacra2=-1.0,
+            iw_ssim=None,
             psnr=None,
-            ssim=None,
             butteraugli=None,
             error=str(e),
             type=task.impl.type.value,
@@ -1150,13 +1070,17 @@ def _ensure_reference_decoders(benches: BenchList) -> None:
     for task in benches:
         if task.impl.format is None:
             continue
-        ref_name = REFERENCE_DECODERS.get(task.impl.format)
-        if not ref_name or ref_name in seen:
-            continue
-        seen.add(ref_name)
-        ref_dec = find_implementation_by_name(ref_name)
-        if ref_dec and not os.path.exists(ref_dec.bin):
-            build_project(ref_dec)
+        # Some variants can only be scored by a decoder of their own (XYB JPEG).
+        for ref_name in (
+            REFERENCE_DECODERS.get(task.impl.format),
+            task.impl.scoring_decoder,
+        ):
+            if not ref_name or ref_name in seen:
+                continue
+            seen.add(ref_name)
+            ref_dec = find_implementation_by_name(ref_name)
+            if ref_dec and not os.path.exists(ref_dec.bin):
+                build_project(ref_dec)
 
 
 def generate_metrics(
@@ -1167,6 +1091,7 @@ def generate_metrics(
     bundle_dir: Optional[str] = None,
     capture: bool = False,
     pin_cpus: Optional[list[int]] = None,
+    on_row: Optional[Callable[[BenchmarkTask, BenchmarkMetrics], None]] = None,
 ) -> list[BenchmarkMetrics]:
     """Generate file size and visual quality metrics, encoding tasks in parallel.
 
@@ -1175,6 +1100,8 @@ def generate_metrics(
     saturates the CPU without oversubscribing (issue #23). Tasks are dispatched
     in binary-sorted order so an encoder's runs cluster in time, keeping its
     binary + shared libs hot in cache.
+
+    `on_row` sees each result as soon as it exists, so a caller can save it.
 
     By default each task's temp files are deleted as soon as it's scored, so peak
     disk use stays bounded on large sweeps; `keep_temp` keeps every intermediate
@@ -1228,7 +1155,7 @@ def generate_metrics(
     total = len(ordered)
     try:
         with ThreadPoolExecutor(max_workers=max_workers, **pool_kwargs) as executor:
-            futures = [
+            futures = {
                 executor.submit(
                     _measure_one,
                     task,
@@ -1238,14 +1165,16 @@ def generate_metrics(
                     keep_temp,
                     bundle_dir,
                     capture,
-                )
+                ): task
                 for task in ordered
-            ]
+            }
             for done, future in enumerate(as_completed(futures), start=1):
                 metric, status = future.result()
                 print(f"[{done}/{total}] {status}")
                 if metric is not None:
                     metrics.append(metric)
+                    if on_row:
+                        on_row(futures[future], metric)
     finally:
         # Default: drop the now-empty staging dir (plus any error-path stragglers
         # the per-task cleanup couldn't write). With --keep-temp, leave everything
@@ -1266,10 +1195,24 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
     print("=" * 70)
     print()
 
+    saved_path = f"{result_dir}/memory.jsonl"
+    # Failed ones are tried again.
+    done = {k: r for k, r in _saved(saved_path).items() if r["peak_rss_kb"]}
     memory_data = []
 
+    def record(row: dict) -> None:
+        memory_data.append(row)
+        with open(saved_path, "a") as f:
+            f.write("\n" + json.dumps({"command": row["name"], **row}))
+
     for cmd, name in zip(commands, command_names):
+        if name in done:
+            row = done[name]
+            memory_data.append({k: v for k, v in row.items() if k != "command"})
+            continue
         print(f"Measuring: {name}")
+        # A failed measurement is left blank, so it can never read as 0 MB.
+        missing = {"name": name, "peak_rss_mb": None, "peak_rss_kb": None}
 
         # Remove any core pinning wrapper for clean memory measurement
         cmd_parts = cmd.split()
@@ -1320,40 +1263,36 @@ def measure_memory(result_dir: str, commands: list[str], command_names: list[str
             time_cmd = ["/usr/bin/time", "-l"] + cmd.split()
         else:
             print("  Warning: Memory measurement not supported on this platform.")
-            memory_data.append({"name": name, "peak_rss_mb": 0, "peak_rss_kb": 0})
+            record(missing)
             continue
 
         try:
             result = subprocess.run(
-                time_cmd, capture_output=True, text=True, timeout=120
+                time_cmd, capture_output=True, text=True, timeout=_codec_timeout()
             )
-            stderr = result.stderr
-            # Linux: Parse 'Maximum resident set size (kbytes): NNNN'
-            if system == "Linux":
-                rss_match = re.search(
-                    r"Maximum resident set size \(kbytes\): (\d+)", stderr
-                )
-                peak_rss_kb = int(rss_match.group(1)) if rss_match else 0
-                peak_rss_mb = peak_rss_kb / 1024.0
-            # macOS: Parse 'maximum resident set size' (bytes)
-            elif system == "Darwin":
-                rss_match = re.search(r"maximum resident set size\s+(\d+)", stderr)
-                peak_rss_kb = int(rss_match.group(1)) / 1024.0 if rss_match else 0
-                peak_rss_mb = peak_rss_kb / 1024.0
-            else:
-                peak_rss_kb = 0
-                peak_rss_mb = 0
+        except (subprocess.TimeoutExpired, OSError) as e:
+            print(f"  Warning: Could not measure {name}: {e}")
+            record(missing)
+            continue
 
-            memory_data.append(
-                {"name": name, "peak_rss_mb": peak_rss_mb, "peak_rss_kb": peak_rss_kb}
-            )
-
-        except subprocess.TimeoutExpired:
-            print(f"  Warning: Timeout measuring {name}")
-            memory_data.append({"name": name, "peak_rss_mb": 0, "peak_rss_kb": 0})
-        except Exception as e:
-            print(f"  Warning: Error measuring {name}: {e}")
-            memory_data.append({"name": name, "peak_rss_mb": 0, "peak_rss_kb": 0})
+        # GNU time reports kilobytes; macOS reports bytes.
+        if system == "Linux":
+            pattern, per_kb = r"Maximum resident set size \(kbytes\): (\d+)", 1
+        else:
+            pattern, per_kb = r"(\d+)\s+maximum resident set size", 1024
+        rss_match = re.search(pattern, result.stderr)
+        if result.returncode != 0 or rss_match is None:
+            print(f"  Warning: Could not measure {name}: exit {result.returncode}")
+            record(missing)
+            continue
+        peak_rss_kb = int(rss_match.group(1)) / per_kb
+        record(
+            {
+                "name": name,
+                "peak_rss_mb": peak_rss_kb / 1024.0,
+                "peak_rss_kb": peak_rss_kb,
+            }
+        )
 
     # Write CSV
     csv_path = f"{result_dir}/memory.csv"
@@ -1380,6 +1319,7 @@ def _base_manifest() -> dict:
         **get_system_info(),
         "git": get_git_info(),
         "compiler": get_compiler_versions(),
+        "timing_conditions": get_timing_conditions(),
         "libraries": get_library_versions(),
         "allocator": f"mimalloc {_detect_mimalloc_version()}",
     }
@@ -1390,28 +1330,52 @@ def _dataset_manifest(args: RunArgs) -> dict:
     description, the canonical homepage (None for generated datasets), and the
     sample cap. Lets the report describe *what* was benchmarked and link to it
     without re-importing the dataset registry."""
-    # DATASETS is keyed by the dataset's string value; the str-Enum member hashes
-    # and compares equal to it, so look it up directly (str() would yield the
-    # "DatasetId.X" repr and miss).
-    ds = DATASETS.get(args.dataset)
+    dataset = registry.get(args.dataset)
     return {
         "dataset": args.dataset,
-        "dataset_description": ds.description if ds else None,
-        "dataset_homepage": ds.homepage if ds else None,
+        "dataset_description": dataset.description,
+        "dataset_homepage": dataset.manifest.homepage,
+        "dataset_license": dataset.manifest.license,
+        "dataset_content": dataset.manifest.content,
+        "publish_images": dataset.manifest.publish_images,
+        "image_facets": dataset.facets(),
         "sample": args.sample,
     }
 
 
-def _resolve_jobs(jobs: Optional[int], task_count: int) -> int:
-    """Parallel scoring workers: physical cores − 1 by default (one single-threaded
-    task per worked core, leaving one core free for the OS/IO so measurements
-    aren't perturbed), capped at the task count and overridable via --jobs. A
-    non-positive --jobs falls back to that default."""
-    requested = jobs if (jobs and jobs > 0) else max(1, get_physical_cores() - 1)
-    return max(1, min(requested, max(1, task_count)))
+# Peak memory of one worker, measured with iqa-cli 1.2.1: scoring dominates.
+_WORKER_BYTES_PER_PIXEL = 280
 
 
-_AFFINITY_WARNED = False
+def _available_memory() -> Optional[int]:
+    try:
+        with open("/proc/meminfo") as f:
+            for line in f:
+                if line.startswith("MemAvailable:"):
+                    return int(line.split()[1]) * 1024
+    except OSError:
+        pass
+    return None
+
+
+def _resolve_jobs(jobs: Optional[int], task_count: int, pixels: int = 0) -> int:
+    """How many workers to run: ``jobs`` if given, else one per physical core, but
+    never more than memory allows for images of this size. Swapping would slow
+    every codec down by an amount that has nothing to do with the codec."""
+    if jobs is not None:
+        return max(1, min(jobs, task_count))
+    workers = max(1, get_physical_cores() - 1)
+    available = _available_memory()
+    if available and pixels:
+        fits = int(0.85 * available // (pixels * _WORKER_BYTES_PER_PIXEL))
+        if fits < 1:
+            need = pixels * _WORKER_BYTES_PER_PIXEL / 1e9
+            print(
+                f"Warning: scoring a {pixels / 1e6:.0f} MP image needs about "
+                f"{need:.0f} GB, more than is free. Expect swapping."
+            )
+        workers = min(workers, max(1, fits))
+    return max(1, min(workers, task_count))
 
 
 def _affinity_plan(pin_cores: bool) -> Optional[Dict[str, object]]:
@@ -1421,7 +1385,7 @@ def _affinity_plan(pin_cores: bool) -> Optional[Dict[str, object]]:
     ``pool`` is the physical cores minus core 0 (reserved for the OS/IO), one
     logical CPU id per physical core; the parallel pool pins one worker per pool
     core, and the rigorous single-threaded timing is fixed to ``timing_core`` (the
-    pool's top core, farthest from CPU0's interrupt load). None when pinning is
+    last of the pool's fastest cores, away from CPU0's interrupt load). None when pinning is
     off, the platform lacks ``sched_setaffinity``/``taskset``, or there are too
     few cores to reserve one (a single warning is printed once per process)."""
     global _AFFINITY_WARNED
@@ -1444,7 +1408,7 @@ def _affinity_plan(pin_cores: bool) -> Optional[Dict[str, object]]:
     if len(ids) < 2:
         return None  # need one core to reserve plus at least one to work on
     pool = ids[1:]  # reserve core 0 for the OS/IO
-    return {"pool": pool, "timing_core": pool[-1], "reserved": ids[0]}
+    return {"pool": pool, "timing_core": fastest_core(pool), "reserved": ids[0]}
 
 
 # Each metric-pass worker thread pins itself (and thus every child harness it
@@ -1458,7 +1422,7 @@ def _pin_worker(assign: "queue.Queue[int]") -> None:
         return
     try:
         os.sched_setaffinity(0, {cpu})
-    except (AttributeError, OSError):
+    except AttributeError, OSError:
         pass
 
 
@@ -1503,7 +1467,7 @@ def _anchor_label(impl_name: str, tasks: BenchList) -> str:
         raw = t.params.get(axis)
         try:
             numeric.append((t.label, float(raw)))  # type: ignore[arg-type]
-        except (TypeError, ValueError):
+        except TypeError, ValueError:
             continue
     if not numeric:
         return labels[0]
@@ -1547,22 +1511,35 @@ def _select_timing_tasks(tasks: BenchList, perf: PerfMode) -> BenchList:
         by_impl.setdefault(t.impl.name, []).append(t)
     chosen: BenchList = []
     for name, impl_tasks in by_impl.items():
-        labels = {_anchor_label(name, impl_tasks)}
-        labels |= _lossless_endpoint_labels(name, impl_tasks)
+        first = impl_tasks[0].impl
+        if first.type == BenchmarkType.DECODE and first.format:
+            # Decoders have no settings; what they are given to decode matters.
+            labels = {
+                _usual_label(schema_for(references[first.format]))
+                for references in (REFERENCE_ENCODERS, LOSSLESS_REFERENCE_ENCODERS)
+                if first.format in references
+            }
+        else:
+            labels = {_anchor_label(name, impl_tasks)}
+            labels |= _lossless_endpoint_labels(name, impl_tasks)
         chosen.extend(t for t in impl_tasks if t.label in labels)
     return chosen
 
 
-def _run_metric_pass(args: RunArgs, tasks: BenchList, result_dir: str) -> list[str]:
+def _run_metric_pass(
+    args: RunArgs, tasks: BenchList, run: RunDir, shard: tuple[int, int]
+) -> Optional[list[str]]:
     """Quality + relative-timing pass over every scorable task (null skipped).
 
     Runs each task once (encoders: IQA vs source; decoders: PSNR vs the golden
     decoder) and records its single-pass wall-clock as a relative time (issue
     #29). Writes metrics.json, a manifest, and the per-pass summary.
 
-    Returns the names of any runs that failed (empty if all succeeded). On failure
-    the summary is skipped — the sweep has holes — and the caller aborts without
-    finalizing the bundle."""
+    Runs only what this shard owns and has not finished yet, saving every row as
+    it completes. Returns the names of runs that failed, or None if other shards
+    still have work to do."""
+    result_dir = os.path.join(run.path, "quality")
+    os.makedirs(result_dir, exist_ok=True)
     print("=" * 70)
     print("QUALITY SWEEP (metric pass)")
     print("=" * 70)
@@ -1582,7 +1559,11 @@ def _run_metric_pass(args: RunArgs, tasks: BenchList, result_dir: str) -> list[s
         if value and value not in sweeps[task.impl.name]:
             sweeps[task.impl.name].append(value)
 
-    max_workers = _resolve_jobs(args.jobs, len(metric_tasks))
+    indexed = index_tasks(metric_tasks)
+    run.agree_on_plan(_plan(args, indexed))
+    mine = {i: t for i, t in run.unfinished(indexed).items() if in_shard(i, shard)}
+    largest = max(image_pixels(t.source_path) for t in metric_tasks)
+    max_workers = _resolve_jobs(args.jobs, len(mine), largest)
     plan = _affinity_plan(args.pin_cores)
     pin_cpus = plan["pool"] if plan else None
 
@@ -1603,30 +1584,55 @@ def _run_metric_pass(args: RunArgs, tasks: BenchList, result_dir: str) -> list[s
     with open(f"{result_dir}/manifest.json", "w") as f:
         json.dump(manifest, f, indent=2)
     print(f"\n✓ Manifest written to {result_dir}/manifest.json")
-    print(f"\n✓ {len(metric_tasks)} quality measurement(s) across the sweep\n")
+    total = len(indexed)
+    print(f"\n✓ {total} measurement(s) in the sweep, {len(mine)} to do here\n")
 
-    # Persist each result's image under <bundle>/assets (report.html lives at the
-    # bundle root, so the rows' relative `assets/...` paths resolve from it).
-    metrics = generate_metrics(
-        metric_tasks,
-        result_dir,
-        max_workers,
-        args.keep_temp,
-        bundle_dir=os.path.dirname(result_dir),
-        capture=args.report_images,
-        pin_cpus=pin_cpus,
-    )
+    if mine:
+        ids = {id(task): identifier for identifier, task in mine.items()}
+        with run.writer(shard) as rows:
+
+            def save(task: BenchmarkTask, metric: BenchmarkMetrics) -> None:
+                rows.write(json.dumps({"task_id": ids[id(task)], **metric}) + "\n")
+
+            generate_metrics(
+                list(mine.values()),
+                result_dir,
+                max_workers,
+                args.keep_temp,
+                bundle_dir=str(run.path),
+                capture=args.report_images,
+                pin_cpus=pin_cpus,
+                on_row=save,
+            )
+
+    rows_by_id = run.rows()
+    if indexed.keys() - rows_by_id.keys():
+        return None
+    # Sweep order, so the merged file does not depend on who finished first.
+    metrics = [rows_by_id[i] for i in indexed]
     metrics_path = f"{result_dir}/metrics.json"
     with open(metrics_path, "w") as f:
         json.dump(metrics, f, indent=2)
     print(f"\n✓ Metrics saved to {metrics_path}")
 
     failures = [m["name"] for m in metrics if m["error"] is not None]
-    if failures:
-        return failures
+    if not failures:
+        generate_summary(result_dir, None, metrics)
+    return failures
 
-    generate_summary(result_dir, None, metrics)
-    return []
+
+def _plan(args: RunArgs, indexed: Dict[str, BenchmarkTask]) -> Dict[str, object]:
+    """What every process working on one run must have in common."""
+    ids = hashlib.sha256("".join(sorted(indexed)).encode()).hexdigest()
+    binaries = {t.impl.bin: file_digest(t.impl.bin) for t in indexed.values()}
+    return {
+        "measurements": len(indexed),
+        "sweep": ids,
+        "dataset": args.dataset,
+        "commit": get_git_info().get("commit"),
+        "binaries": binaries,
+        "cpu": get_system_info()["cpu"],
+    }
 
 
 def _run_hyperfine_chunk(
@@ -1680,11 +1686,27 @@ def _run_hyperfine_chunk(
         return json.load(f).get("results", [])
 
 
+def _per_operation(result: dict, passes: int) -> dict:
+    """Convert one hyperfine result from process time to time per operation.
+
+    hyperfine times the whole process, which runs the codec ``passes`` times
+    (warmup + iterations). Process start-up and the one input read stay in the
+    figure, spread over the passes; the null baseline shows how large they are."""
+    if passes < 1:
+        raise ValueError(f"a timed task must run at least once, got {passes} passes")
+    out = {**result, "passes": passes}
+    for key in ("mean", "stddev", "median", "user", "system", "min", "max"):
+        if isinstance(out.get(key), (int, float)):
+            out[key] = out[key] / passes
+    out["times"] = [t / passes for t in out.get("times") or []]
+    return out
+
+
 def _run_hyperfine_tasks(
     timing: BenchList, result_dir: str, base_flags: list[str], debug: bool
 ) -> str:
     """Time fully-configured tasks under hyperfine; return the merged ``raw.json``
-    path written in ``result_dir``.
+    path written in ``result_dir``. Times in it are per operation.
 
     Each task must already carry its real threads/iterations/warmup + discard
     policy (so ``cmd()``/``name()`` reflect the timed run). hyperfine takes every
@@ -1718,23 +1740,97 @@ def _run_hyperfine_tasks(
 
     merged_results: list = []
     for idx, chunk in enumerate(chunks):
-        single = len(chunks) == 1
-        # Single chunk writes straight to raw.json (hyperfine's native export);
-        # multi-chunk runs go to part files that are merged and then removed.
-        part_path = json_output if single else f"{result_dir}/raw.part{idx}.json"
+        part_path = f"{result_dir}/raw.part{idx}.json"
         results = _run_hyperfine_chunk(chunk, base_flags, part_path, debug)
-        if not single:
-            merged_results.extend(results)
-            os.remove(part_path)
+        os.remove(part_path)
+        # hyperfine reports results in argv order, one per task.
+        merged_results.extend(
+            _per_operation(result, task.iterations + task.warmup)
+            for task, result in zip(chunk, results, strict=True)
+        )
 
-    # Stitch the per-chunk exports back into the single raw.json the summary reads.
-    if len(chunks) > 1:
-        with open(json_output, "w") as f:
-            json.dump({"results": merged_results}, f, indent=2)
+    with open(json_output, "w") as f:
+        json.dump({"results": merged_results}, f, indent=2)
     return json_output
 
 
-def _run_timing_overlay(args: RunArgs, tasks: BenchList, result_dir: str) -> None:
+def _repeats(seconds: float, most: int) -> tuple[int, int, list[str]]:
+    """Passes per process, warm-up passes, and hyperfine flags for one task.
+
+    Process start-up is a few milliseconds, so fast codecs need many passes to
+    hide it. A codec that runs for seconds does not, and repeating it 150 times
+    would take hours without making the answer better."""
+    passes = max(1, min(most, math.ceil(0.5 / max(seconds, 1e-3))))
+    warmup = 2 if passes > 2 else 0
+    if seconds < 1:
+        return passes, warmup, ["--warmup", "1", "--runs", "10"]
+    if seconds < 10:
+        return passes, warmup, ["--warmup", "1", "--runs", "5"]
+    # Two are the fewest that still show whether a timing is stable.
+    runs = "3" if seconds < 60 else "2"
+    return passes, warmup, ["--warmup", "0", "--runs", runs]
+
+
+def _saved(path: str) -> Dict[str, dict]:
+    """Finished measurements by name. A line cut off by a crash is ignored."""
+    done: Dict[str, dict] = {}
+    if os.path.exists(path):
+        with open(path) as f:
+            for line in f:
+                try:
+                    row = json.loads(line)
+                except json.JSONDecodeError:
+                    continue
+                done[row["command"]] = row
+    return done
+
+
+def _time_by_cost(
+    timing: BenchList,
+    seconds: Dict[str, float],
+    most: int,
+    result_dir: str,
+    debug: bool,
+) -> str:
+    """Time each task, saving it at once so an interrupted run can continue.
+
+    Returns the raw.json path, with results in task order."""
+    saved_path = os.path.join(result_dir, "times.jsonl")
+    done = _saved(saved_path)
+    names = [task.name() for task in timing]
+    # The quality pass ran every task once, on one thread.
+    known = {
+        t.name(): seconds[t.model_copy(update={"threads": 1}).name()] for t in timing
+    }
+    # Slowest last, so that stopping early loses the least.
+    left = sorted(
+        (task for task in timing if task.name() not in done),
+        key=lambda task: known[task.name()],
+    )
+    if done:
+        print(f"{len(timing) - len(left)} of {len(timing)} timings already done\n")
+    with open(saved_path, "a", buffering=1) as saved:
+        # After a crash the last line may lack its line break.
+        if done:
+            saved.write("\n")
+        for task in left:
+            passes, warmup, flags = _repeats(known[task.name()], most)
+            task = task.model_copy(update={"iterations": passes, "warmup": warmup})
+            part = os.path.join(result_dir, "part.json")
+            (result,) = _run_hyperfine_chunk([task], flags, part, debug)
+            os.remove(part)
+            result = _per_operation(result, passes + warmup)
+            done[task.name()] = result
+            saved.write(json.dumps(result) + "\n")
+    path = os.path.join(result_dir, "raw.json")
+    with open(path, "w") as f:
+        json.dump({"results": [done[name] for name in names]}, f, indent=2)
+    return path
+
+
+def _run_timing_overlay(
+    args: RunArgs, tasks: BenchList, result_dir: str, seconds: Dict[str, float]
+) -> None:
     """Rigorous (hyperfine) timing overlay over the selected subset of the sweep.
 
     Always compute-only (``--discard``): discarding output removes filesystem-write
@@ -1778,7 +1874,6 @@ def _run_timing_overlay(args: RunArgs, tasks: BenchList, result_dir: str) -> Non
                     update={
                         "threads": threads,
                         "iterations": args.iterations,
-                        "warmup": args.warmup,
                         "discard_output": True,
                         "measure_memory": args.measure_memory,
                         "pin_cores": args.pin_cores,
@@ -1804,7 +1899,6 @@ def _run_timing_overlay(args: RunArgs, tasks: BenchList, result_dir: str) -> Non
             "thread_modes": thread_modes,
             "discard_output": True,
             "iterations": args.iterations,
-            "warmup": args.warmup,
             "quick": args.quick,
             **_affinity_manifest(plan),
         },
@@ -1819,20 +1913,23 @@ def _run_timing_overlay(args: RunArgs, tasks: BenchList, result_dir: str) -> Non
 
     print(f"\n✓ {len(timing)} timing benchmark(s) ready to run\n")
 
-    base_flags = (
-        ["--warmup", "3", "--min-runs", "10"]
-        if not args.quick
-        else ["--warmup", "0", "--min-runs", "1", "--max-runs", "1"]
-    )
-    json_output = _run_hyperfine_tasks(timing, result_dir, base_flags, args.debug)
+    if args.quick:
+        once = ["--warmup", "0", "--runs", "1"]
+        json_output = _run_hyperfine_tasks(timing, result_dir, once, args.debug)
+    else:
+        json_output = _time_by_cost(
+            timing, seconds, args.iterations, result_dir, args.debug
+        )
 
     generate_summary(result_dir, json_output, None)
 
     if args.measure_memory:
         mem_commands = [
-            task.cmd("/dev/null", iterations=1, warmup=0) for task in timing
+            task.cmd("/dev/null", iterations=1, warmup=0)
+            for task in timing
+            if task.threads == 1
         ]
-        mem_names = [task.name() for task in timing]
+        mem_names = [task.name() for task in timing if task.threads == 1]
         measure_memory(result_dir, mem_commands, mem_names)
 
 
@@ -1882,14 +1979,12 @@ def _run_scaling_suite(args: RunArgs, bundle_dir: str) -> bool:
     print("SCALING SUITE (time vs pixel count)")
     print("=" * 70)
 
-    sources = select_scaling_sources(
-        get_dataset_files(args.dataset), args.scaling_images
-    )
+    sources = select_scaling_sources(registry.files(args.dataset), args.scaling_images)
     if not sources:
         print("\nNo source images available for the scaling suite; skipping.")
         return False
     ladder = args.scaling_ladder or SCALING_LADDER_MP
-    rungs = generate_ladder(args.dataset, sources, ladder)
+    rungs = generate_ladder(sources, ladder)
     if not rungs:
         print("\nNo downscaled rungs generated (sources too small?); skipping.")
         return False
@@ -1947,10 +2042,8 @@ def _run_effort_suite(args: RunArgs, bundle_dir: str) -> bool:
     print("EFFORT / SPEED SUITE (time vs quality vs size)")
     print("=" * 70)
 
-    sources = select_scaling_sources(
-        get_dataset_files(args.dataset), args.effort_images
-    )
-    image_ppms = prepare_effort_images(args.dataset, sources)
+    sources = select_scaling_sources(registry.files(args.dataset), args.effort_images)
+    image_ppms = prepare_effort_images(sources)
     if not image_ppms:
         print("\nNo images available for the effort suite; skipping.")
         return False
@@ -2008,7 +2101,11 @@ def run_sweep(args: RunArgs) -> None:
     else:
         print("Skipping build step (--skip-build)...")
 
-    bundle = _new_result_dir()
+    shard = parse_shard(args.shard)
+    if shard[1] > 1 and not args.output:
+        raise ValueError("--shard needs --output, so all parts share a directory")
+    bundle = args.output or _new_result_dir()
+    run = RunDir(bundle)
 
     tasks: BenchList = []
     for fmt in args.formats:
@@ -2019,8 +2116,15 @@ def run_sweep(args: RunArgs) -> None:
 
     # 1. Metric pass (always): quality + relative timing for every scorable task.
     qual_dir = os.path.join(bundle, "quality")
-    os.makedirs(qual_dir, exist_ok=True)
-    failures = _run_metric_pass(args, tasks, qual_dir)
+    failures = _run_metric_pass(args, tasks, run, shard)
+    if failures is None:
+        print(f"\n✓ This part is done; {bundle} still waits for others. When all")
+        print("  are finished, run the same command without --shard to combine them.")
+        return
+    if shard[1] > 1:
+        # Timing needs a machine to itself, so it is never part of a shard.
+        print("\n✓ Every part is done. Run this without --shard to finish.")
+        return
     if failures:
         _abort_on_quality_failures(failures, bundle)
     suites = ["quality"]
@@ -2029,7 +2133,12 @@ def run_sweep(args: RunArgs) -> None:
     if args.perf != "off":
         perf_dir = os.path.join(bundle, "performance")
         os.makedirs(perf_dir, exist_ok=True)
-        _run_timing_overlay(args, tasks, perf_dir)
+        with open(os.path.join(qual_dir, "metrics.json")) as f:
+            seconds = {m["name"]: m["time_s"] for m in json.load(f)}
+        # The null baselines are not scored, so they have no time yet. They are
+        # the fastest of all.
+        seconds |= {t.name(): 0.0 for t in tasks if t.impl.format is None}
+        _run_timing_overlay(args, tasks, perf_dir, seconds)
         _merge_rigorous_timing(perf_dir, qual_dir)
         suites.append("performance")
 
@@ -2225,24 +2334,69 @@ def run_compile(args: CompileArgs):
     pass
 
 
-def run_setup(args: SetupArgs) -> None:
-    """Run dataset setup or verification."""
-    from bench_lib.data_setup import ensure_all_datasets, ensure_dataset, verify_dataset
-
-    if args.verify_only:
-        if args.dataset is not None:
-            ok = verify_dataset(args.dataset)
-            if not ok:
-                sys.exit(1)
-        else:
-            all_ok = all(verify_dataset(d) for d in DatasetId)
-            if not all_ok:
-                sys.exit(1)
+def run_table(args: TableArgs) -> None:
+    rows = tables.load(args.run)
+    if args.table == "sizes":
+        against = None if args.against == "format" else args.against
+        table = tables.sizes(rows, reference=against)
+    elif args.table == "speed":
+        table = tables.speed(args.run)
+    elif args.table == "lossless":
+        table = tables.lossless(rows)
     else:
-        if args.dataset is not None:
-            ensure_dataset(args.dataset, force=args.force)
-        else:
-            ensure_all_datasets(force=args.force)
+        table = tables.results(rows)
+    print(tables.render(table, args.style))
+
+
+def run_check(args: CheckArgs) -> None:
+    findings = sanity.check(args.run)
+    if findings:
+        print(f"{len(findings)} thing(s) to look at in {args.run}:")
+        for finding in findings:
+            print(f"  - {finding}")
+        sys.exit(1)
+    host.record_pass(args.run)
+    print(f"✓ Nothing in {args.run} looks wrong")
+
+
+def run_ready(args: ReadyArgs) -> None:
+    problems = host.problems()
+    if problems:
+        print("Not ready for a canonical run:")
+        for problem in problems:
+            print(f"  - {problem}")
+        sys.exit(1)
+    print("✓ Ready for a canonical run")
+
+
+def run_export(args: ExportArgs) -> None:
+    export.write(args.run, args.site)
+    print(f"✓ {args.run} written into {args.site}")
+
+
+def run_dataset_list(_args: DatasetListArgs) -> None:
+    for name, dataset in registry.datasets().items():
+        manifest = dataset.manifest
+        images = (
+            "images may be published" if manifest.publish_images else "numbers only"
+        )
+        print(f"{name}\n    {dataset.description}\n    {manifest.license}; {images}")
+
+
+def run_dataset_setup(args: DatasetSetupArgs) -> None:
+    for name in args.names:
+        print(f"✓ {name}: {registry.setup(name, args.force)} images ready")
+
+
+def run_dataset_add(args: DatasetAddArgs) -> None:
+    from bench_lib.datasets.add import add_dataset
+
+    path, skipped = add_dataset(
+        args.folder, args.name, args.publish_images, args.license
+    )
+    for reason in skipped:
+        print(f"  Skipped {reason}")
+    print(f"✓ Wrote {path}. Use it with: ./bench run -d {args.name}")
 
 
 def run_docs(args: DocsArgs) -> None:

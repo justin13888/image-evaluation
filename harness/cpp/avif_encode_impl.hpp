@@ -4,6 +4,7 @@
 
 #include <avif/avif.h>
 
+#include <map>
 #include <stdexcept>
 #include <string>
 #include <vector>
@@ -28,7 +29,7 @@ class AvifEncodeBenchBase : public BenchmarkImplementation {
                      : AVIF_PIXEL_FORMAT_YUV420;
     // libaom `--tune` (iq, ssim, ssimulacra2, psnr, ...). Empty = libavif's
     // default, which for a lossy YUV still on libaom >= 3.13 is already `iq`.
-    // Only the aom backend understands it; other backends ignore the knob.
+    // For SVT-AV1: psnr, ssim, iq or ms-ssim. Empty = its default, psnr.
     tune = param_str(args, "tune", "");
   }
 
@@ -63,11 +64,22 @@ class AvifEncodeBenchBase : public BenchmarkImplementation {
     if (args.threads > 0) {
       encoder->maxThreads = args.threads;
     }
-    if (!tune.empty() && codec_ == AVIF_CODEC_CHOICE_AOM) {
+    std::string tune_value = tune;
+    if (!tune.empty() && codec_ == AVIF_CODEC_CHOICE_SVT) {
+      // SVT-AV1 numbers its tunes (Docs/Parameters.md, --tune).
+      static const std::map<std::string, std::string> numbers = {
+          {"psnr", "1"}, {"ssim", "2"}, {"iq", "3"}, {"ms-ssim", "4"}};
+      auto found = numbers.find(tune);
+      if (found == numbers.end()) {
+        throw std::runtime_error("Unknown SVT-AV1 tune: " + tune);
+      }
+      tune_value = found->second;
+    }
+    if (!tune_value.empty()) {
       // Forwarded to aom_codec_set_option(); an unknown value fails the
       // avifEncoderWrite below rather than silently encoding with the default.
-      if (avifEncoderSetCodecSpecificOption(encoder, "tune", tune.c_str()) !=
-          AVIF_RESULT_OK) {
+      if (avifEncoderSetCodecSpecificOption(
+              encoder, "tune", tune_value.c_str()) != AVIF_RESULT_OK) {
         avifEncoderDestroy(encoder);
         avifImageDestroy(image);
         throw std::runtime_error("avifEncoderSetCodecSpecificOption failed");

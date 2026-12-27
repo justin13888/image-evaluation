@@ -1,0 +1,7 @@
+id = "kodak"
+description = "KODAK PhotoCD set: 24 photos, 0.4 MP, scanned film"
+content = "photo"
+kind = "fetcher"
+license = "Released by Kodak for unrestricted use"
+homepage = "https://r0k.us/graphics/kodak/"
+publish_images = true

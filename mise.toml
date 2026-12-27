@@ -1,18 +1,23 @@
 [tools]
 # hk powers the git hooks (see hk.pkl); the postinstall hook wires them up.
-hk = "1.48.0"
+hk = "2.18.0"
 # uv manages the Python toolchain/venv used by ./bench and the lint/format tasks.
-uv = "0.11.21"
+uv = "0.14.0"
 # node + wrangler provide the Cloudflare Pages deploy (see tasks.deploy-report).
-node = "22"
-"npm:wrangler" = "4"
-meson = "latest"
+node = "26"
+pnpm = "12"
+"npm:wrangler" = "4.177.0"
+meson = "1.13.1"
 # clang-format backs the fmt-cpp / check-fmt-cpp tasks. Pinned exactly: the
 # formatter's output drifts between major releases, so an unpinned version would
 # reformat the tree (and fail CI) purely by upgrading. Provisioning it here keeps
 # local and CI formatting on the same version, the way nasm is vendored rather
 # than assumed present.
-"clang-format" = "23.1.0"
+"clang-format" = "23.1.7"
+
+# convco enforces Conventional Commits (policy in .convco). Built from source:
+# its release assets are named in a way the prebuilt backends cannot match.
+"cargo:convco" = "0.7.2"
 
 [hooks]
 # Wire the git hooks (hk.pkl) automatically after `mise install`.
@@ -53,8 +58,8 @@ depends = ["clean", "clean-vendor"]
 
 [tasks.build-nasm]
 description = "Build the vendored NASM assembler (needed to compile rav1e in clippy/tests)"
-# Idempotent: build_vendor.py skips the build when vendor/install/common/bin/nasm
-# already exists. The Rust lint/test tasks depend on this so a fresh checkout (or
+# Idempotent: build_vendor.py skips the build when nothing it depends on changed.
+# The Rust lint/test tasks depend on this so a fresh checkout (or
 # CI runner) needs no system-wide nasm — the binary lands on PATH via [env].
 run = "python3 vendor/build_vendor.py nasm"
 
@@ -142,6 +147,26 @@ run = "cargo clippy -- -D warnings"
 description = "Lint Python and Rust without fixing"
 depends = ["check-lint-python", "check-lint-rust"]
 
+[tasks.check-commits]
+description = "Check that unpushed commits follow Conventional Commits"
+# The commit-msg hook checks each message as it is written; this also catches
+# commits made with --no-verify or before the hook was installed. Older history
+# predates the policy, so only commits missing from the base are checked.
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+base="${COMMIT_BASE:-origin/master}"
+if ! git rev-parse --verify --quiet "$base^{commit}" >/dev/null; then
+    echo "ERROR: base '$base' not found; fetch it or set COMMIT_BASE." >&2
+    exit 1
+fi
+if [ -z "$(git rev-list "$base..HEAD")" ]; then
+    echo "No commits after $base to check."
+    exit 0
+fi
+convco check "$base..HEAD"
+'''
+
 [tasks.check]
 description = "All read-only format and lint checks (used in CI)"
 depends = ["check-fmt", "check-lint"]
@@ -154,11 +179,8 @@ depends = ["build-nasm"]
 run = "cargo test"
 
 [tasks.test-python]
-description = "Run the Python plot-generation and dependency-freshness tests"
-run = [
-    "uv run python scripts/test_plot_generation.py",
-    "uv run python scripts/test_check_updates.py",
-]
+description = "Run the Python tests"
+run = "uv run pytest -q"
 
 [tasks.test]
 description = "Run all tests"
@@ -172,7 +194,71 @@ description = "Report vendored submodules and crates.io deps with a newer upstre
 # monthly by .github/workflows/dependency-freshness.yml.
 run = "python3 scripts/check_updates.py"
 
+[tasks.bump-gamut]
+description = "Move every gamut crate to a commit (default: the tip of its default branch)"
+usage = 'arg "[commit]" help="Full commit hash"'
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+url=https://github.com/visualcommons/gamut
+rev="${usage_commit:-$(git ls-remote "$url" HEAD | cut -f1)}"
+if ! [[ "$rev" =~ ^[0-9a-f]{40}$ ]]; then
+    echo "ERROR: expected a full 40-character commit hash, got '$rev'" >&2
+    exit 1
+fi
+sed -i.bak -E "s|(git = \"$url\", rev = \")[0-9a-f]{40}|\1$rev|" Cargo.toml
+rm Cargo.toml.bak
+cargo fetch
+echo "gamut is now at $rev"
+'''
+
 # --- Deploy task ---
+
+[tasks.setup]
+description = "Get a fresh checkout ready: tools, vendored codecs, everything compiled"
+run = "scripts/setup.sh"
+
+[tasks.preview]
+description = "Small run that checks this machine and our harness, before a canonical run"
+depends = ["setup"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+out="results/preview-$(uname -n)-$(git rev-parse --short=8 HEAD)"
+./bench run --skip-build --dataset mirrorless-raw-2048 --sample 3 --quality-steps 4 --perf-images 1 --no-report-images --output "$out"
+./bench check "$out"
+"""
+
+[tasks.canonical]
+description = "The full run, for publishing. Refuses if the machine is not ready"
+usage = 'arg "[dataset]" default="mirrorless-raw-2048"'
+depends = ["setup"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+out="results/canonical-$usage_dataset-$(git rev-parse --short=8 HEAD)"
+./bench ready
+./bench run --skip-build --dataset "$usage_dataset" --no-report-images --output "$out"
+./bench check "$out"
+"""
+
+[tasks.site-dev]
+description = "Live preview of the site for a run: mise run site-dev results/<run>"
+usage = 'arg "<run>" help="Run directory"'
+run = '''
+./bench export "$usage_run"
+pnpm --dir site install --frozen-lockfile
+pnpm --dir site dev
+'''
+
+[tasks.site-build]
+description = "Build the site for a run into site/dist: mise run site-build results/<run>"
+usage = 'arg "<run>" help="Run directory"'
+run = '''
+./bench export "$usage_run"
+pnpm --dir site install --frozen-lockfile
+pnpm --dir site build
+'''
 
 [tasks.deploy-report]
 description = "Deploy a report bundle to Cloudflare Pages (default: newest under results/)"
@@ -181,10 +267,15 @@ run = "scripts/deploy_report.sh"
 # --- Pre-commit hook task (invoked by hk; see hk.pkl) ---
 
 [tasks.pre-commit]
-description = "Format + lint and verify nothing was left unstaged (git pre-commit hook)"
+description = "Check commit messages, format, lint, and verify nothing was left unstaged (git pre-commit hook)"
 run = '''
 #!/usr/bin/env bash
 set -euo pipefail
+
+# The message of the commit being made does not exist yet at this point; the
+# commit-msg hook checks that one.
+echo "Checking unpushed commit messages..."
+mise run check-commits
 
 echo "Running formatters..."
 mise run fmt

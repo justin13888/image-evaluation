@@ -363,7 +363,7 @@ def generate_summary(
                 "isolated, compute-only timing see the performance suite.\n\n"
             )
             buffer.write(
-                "| Implementation | Lang | Build | Op | Params | Input File | File Size | bpp | SSIMULACRA 2 | PSNR (dB) | SSIM | Butteraugli | Wall s (1-pass+I/O) | Status |\n"
+                "| Implementation | Lang | Build | Op | Params | Input File | File Size | bpp | SSIMULACRA 2 | PSNR (dB) | IW-SSIM | Butteraugli | Wall s (1-pass+I/O) | Status |\n"
             )
             buffer.write(
                 "|----------------|------|-------|----|--------|------------|-----------|-----|--------------|-----------|------|-------------|---------------------|--------|\n"
@@ -384,7 +384,7 @@ def generate_summary(
                 ssim_score = m["ssimulacra2"]
                 psnr_val = m.get("psnr")
                 psnr_str = f"{psnr_val:.2f}" if psnr_val is not None else "∞/NA"
-                ssim_val = m.get("ssim")
+                ssim_val = m.get("iw_ssim")
                 ssim_str = f"{ssim_val:.4f}" if ssim_val is not None else "NA"
                 ba_val = m.get("butteraugli")
                 ba_str = f"{ba_val:.3f}" if ba_val is not None else "NA"

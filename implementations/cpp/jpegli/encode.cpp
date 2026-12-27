@@ -7,11 +7,10 @@
 // types come from jpegli's bundled <jpeglib.h> (pulled in transitively).
 #include "lib/jpegli/encode.h"
 // XYB mode needs the sRGB->linear color transform and the XYB ICC profile,
-// which live in libjxl's color-management library, not in jpegli-static.
-// jxl::extras:: EncodeJpeg (the exact path cjpegli --xyb uses) wraps all of it,
-// so the XYB variant routes through it instead of the raw C API below.
-#include <jxl/encode.h>  // JxlColorEncodingSetToSRGB
-
+// which are not part of the C API. jpegli::extras::EncodeJpeg (the exact path
+// cjpegli
+// --xyb uses) wraps all of it, so the XYB variant routes through it.
+#include "lib/cms/color_encoding_internal.h"
 #include "lib/extras/enc/jpegli.h"
 #include "lib/extras/packed_image.h"
 
@@ -129,33 +128,34 @@ class JpegliEncodeBench : public BenchmarkImplementation {
     return output;
   }
 
-  // XYB perceptual colorspace via jxl::extras::EncodeJpeg. Feeds the 8-bit sRGB
-  // input as a PackedPixelFile; EncodeJpeg converts sRGB->linear->XYB,
+  // XYB perceptual colorspace via jpegli::extras::EncodeJpeg. Feeds the 8-bit
+  // sRGB input as a PackedPixelFile; EncodeJpeg converts sRGB->linear->XYB,
   // quantizes to the distance derived from `quality`, and embeds the APP2 XYB
   // ICC profile so an XYB-aware decoder (bench-jpegli-decode) can recover sRGB.
   std::vector<uint8_t> run_xyb() {
-    jxl::extras::PackedPixelFile ppf;
+    jpegli::extras::PackedPixelFile ppf;
     ppf.info.xsize = static_cast<uint32_t>(width);
     ppf.info.ysize = static_cast<uint32_t>(height);
     ppf.info.bits_per_sample = 8;
     ppf.info.exponent_bits_per_sample = 0;
     ppf.info.num_color_channels = 3;
     ppf.info.alpha_bits = 0;
-    JxlColorEncodingSetToSRGB(&ppf.color_encoding, /*is_gray=*/JXL_FALSE);
+    ppf.color_encoding =
+        jpegli::ColorEncoding::SRGB(/*is_gray=*/false).ToExternal();
     ppf.primary_color_representation =
-        jxl::extras::PackedPixelFile::kColorEncodingIsPrimary;
+        jpegli::extras::PackedPixelFile::kColorEncodingIsPrimary;
 
-    JxlPixelFormat format = {/*num_channels=*/3, JXL_TYPE_UINT8,
-                             JXL_NATIVE_ENDIAN, /*align=*/0};
-    auto image_or = jxl::extras::PackedImage::Create(width, height, format);
+    JpegliPixelFormat format = {/*num_channels=*/3, JPEGLI_TYPE_UINT8,
+                                JPEGLI_NATIVE_ENDIAN, /*align=*/0};
+    auto image_or = jpegli::extras::PackedImage::Create(width, height, format);
     if (!image_or.ok()) {
       throw std::runtime_error("jpegli xyb: PackedImage::Create failed");
     }
-    jxl::extras::PackedImage image = std::move(image_or).value_();
+    jpegli::extras::PackedImage image = std::move(image_or).value_();
     std::memcpy(image.pixels(), input_data.data(), input_data.size());
     ppf.frames.emplace_back(std::move(image));
 
-    jxl::extras::JpegSettings settings;
+    jpegli::extras::JpegSettings settings;
     settings.xyb = true;
     // quality>0 makes EncodeJpeg pick distance = jpegli_quality_to_distance(q),
     // so the XYB curve is swept over the same quality axis as the other series.
@@ -166,7 +166,7 @@ class JpegliEncodeBench : public BenchmarkImplementation {
     // (B channel subsampled), matching zenjpeg's XybSubsampling::BQuarter.
 
     std::vector<uint8_t> compressed;
-    if (!jxl::extras::EncodeJpeg(ppf, settings, nullptr, &compressed)) {
+    if (!jpegli::extras::EncodeJpeg(ppf, settings, nullptr, &compressed)) {
       throw std::runtime_error("jpegli xyb: EncodeJpeg failed");
     }
     return compressed;

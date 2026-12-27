@@ -41,6 +41,10 @@ BETA_TAG_RULES: dict[str, Callable[[tuple[int, ...]], bool]] = {
     "vendor/libjpeg-turbo": lambda v: len(v) >= 3 and v[2] >= 90,
 }
 
+# Submodules whose upstream publishes no release tags. They are pinned to a commit
+# and compared with the tip of the upstream default branch instead.
+UNTAGGED_SUBMODULES = {"vendor/jpegli"}
+
 # The crates.io codecs each Rust implementation benchmarks. A bare name is a
 # dependency of the implementation crate itself; `parent/name` is the version of
 # `name` that `parent` resolves to (image's codec backends). Helper crates
@@ -61,9 +65,17 @@ BENCHMARKED_CRATES: dict[str, list[str]] = {
     "zune-jpegxl": ["zune-jpegxl"],
     "zune-png": ["zune-png"],
 }
-# Implementations with no crates.io codec: the null baseline, and jxl-rs, which
-# is a path dependency on the vendor/jxl-rs submodule (checked as a submodule).
-NO_CRATES_IO_CODEC = {"null", "jxl-rs"}
+# Implementations with no crates.io codec: the null baseline, jxl-rs, which is a
+# path dependency on the vendor/jxl-rs submodule (checked as a submodule), and
+# gamut, which is pinned to a commit (see check_git_dependency).
+NO_CRATES_IO_CODEC = {
+    "null",
+    "jxl-rs",
+    "gamut-jpeg",
+    "gamut-jxl",
+    "gamut-png",
+    "gamut-webp",
+}
 
 SPARSE_INDEX = "https://index.crates.io/{}"
 USER_AGENT = (
@@ -179,6 +191,9 @@ def list_submodules() -> list[tuple[str, str]]:
 def check_submodule(path: str, url: str) -> Row:
     # The gitlink in HEAD's tree, so no submodule checkout is needed.
     sha = git("ls-tree", "HEAD", path).split()[2]
+    if path in UNTAGGED_SUBMODULES:
+        head = git("ls-remote", url, "HEAD").split()[0]
+        return Row("submodule", path, sha[:12], head[:12])
     tags = parse_ls_remote(git("ls-remote", "--tags", url))
     pinned = pinned_release_tag(sha, tags)
     if pinned is None:
@@ -257,6 +272,28 @@ def collect_crate_pins() -> dict[tuple[str, str], list[str]]:
     return pins
 
 
+def git_dependencies(manifest: dict) -> dict[str, tuple[str, list[str]]]:
+    """Repository URL -> (pinned commit, crates) from [workspace.dependencies].
+
+    One repository's crates are developed together, so two commits of it is a
+    mistake rather than a choice."""
+    pins: dict[str, tuple[str, list[str]]] = {}
+    for name, spec in manifest["workspace"].get("dependencies", {}).items():
+        if not isinstance(spec, dict) or "git" not in spec:
+            continue
+        url, rev = spec["git"], spec["rev"]
+        known, crates = pins.setdefault(url, (rev, []))
+        if known != rev:
+            raise LookupError(f"{url} is pinned to both {known} and {rev}")
+        crates.append(name)
+    return pins
+
+
+def check_git_dependency(url: str, rev: str, crates: list[str]) -> Row:
+    out = git("ls-remote", url, "HEAD")
+    return Row("git", url.rsplit("/", 1)[-1], rev[:12], out.split()[0][:12], crates)
+
+
 def sparse_index_path(name: str) -> str:
     """The crate's file path in the crates.io sparse index."""
     name = name.lower()
@@ -325,6 +362,12 @@ def run_checks() -> tuple[list[Row], list[str]]:
     jobs += [
         (check_crate, (name, version, used_by))
         for (name, version), used_by in sorted(collect_crate_pins().items())
+    ]
+    with open(os.path.join(REPO_ROOT, "Cargo.toml"), "rb") as f:
+        pins = git_dependencies(tomllib.load(f))
+    jobs += [
+        (check_git_dependency, (url, rev, crates))
+        for url, (rev, crates) in sorted(pins.items())
     ]
 
     rows: list[Row] = []

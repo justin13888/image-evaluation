@@ -12,6 +12,7 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 |---|---|---|---|---|---|
 | `jpeg-encoder-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `progressive-false` | `progressive`=true, `subsampling`=420 |
 | `image-jpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | — | — |
+| `gamut-jpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | `trellis`, `xyb` | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-off` | `progressive`=true, `subsampling`=420, `quantization`=jpegli, `color`=ycbcr |
 | `zenjpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-false` | `progressive`=true, `subsampling`=420 |
 | `libjpeg-turbo-encode` | c | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `progressive-off` | `progressive`=true, `subsampling`=420 |
 | `mozjpeg-encode` | c | `quality` — 10→95 (11 pts, quality) | `trellis-off` | `subsampling-444`, `progressive-off` | `progressive`=true, `subsampling`=420, `trellis`=true |
@@ -23,6 +24,7 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 |---|---|---|---|---|---|
 | `image-png-encode` | rust | `compression` — fast→best (3 pts, effort, lossless) | — | `filter-none`, `filter-sub`, `filter-up`, `filter-avg`, `filter-paeth` | `filter`=adaptive |
 | `zune-png-encode` | rust | — (single lossless point) | — | — | — |
+| `gamut-png-encode` | rust | `effort` — 0→3 (4 pts, effort, lossless) | — | — | — |
 | `zenpng-encode` | rust | `effort` — 0→24 (9 pts, effort, lossless) | — | — | — |
 | `oxipng-encode` | rust | `level` — 0→max (5 pts, effort, lossless) | — | `zopfli`, `interlace-true` | `deflate`=libdeflate, `interlace`=false |
 | `libpng-encode` | c | `compression` — 0→9 (10 pts, effort, lossless) | — | — | — |
@@ -33,25 +35,29 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
 | `image-webp-encode` | rust | — (single lossless point) | — | — | — |
-| `zenwebp-encode` | rust | `quality` — 10→95 (10 pts, quality) | — | — | `method`=4 |
+| `gamut-webp-encode` | rust | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4 |
+| `gamut-webp-lossless-encode` | rust | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100 |
+| `zenwebp-encode` | rust | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4 |
 | `zenwebp-lossless-encode` | rust | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100 |
-| `libwebp-encode` | c | `quality` — 10→95 (10 pts, quality) | — | — | `method`=4†, `lossless`=false† |
+| `libwebp-encode` | c | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4†, `lossless`=false† |
 | `libwebp-lossless-encode` | c | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100, `lossless`=true† |
 
 ### AVIF
 
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
-| `rav1e-encode` | rust | `quality` — 20→90 (8 pts, quality) | — | `chroma-444` | `speed`=6†, `chroma`=420 |
-| `libavif-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-ssim` | `yuv-444`, `tune-ssimulacra2`, `tune-psnr` | `speed`=6†, `yuv`=420, `tune`=iq |
-| `svt-av1-encode` | c | `quality` — 20→90 (8 pts, quality) | — | — | `speed`=6†, `yuv`=420 |
+| `rav1e-encode` | rust | `quality` — 20→90 (8 pts, quality) | `speed-9`, `speed-3` | `chroma-444` | `speed`=6†, `chroma`=420 |
+| `libavif-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-ssim`, `speed-9`, `speed-3` | `yuv-444`, `tune-ssimulacra2`, `tune-psnr` | `speed`=6†, `yuv`=420, `tune`=iq |
+| `svt-av1-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-iq`, `speed-9`, `speed-3` | `tune-ssim`, `tune-ms-ssim` | `speed`=6†, `yuv`=420, `tune`=psnr |
 
 ### JXL
 
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
-| `zune-jpegxl-encode` | rust | `quality` — 40→100 (8 pts, quality) | — | — | `effort`=7 |
-| `libjxl-encode` | c++ | `distance` — 15.0→0.1 (15 pts, quality) | `modular-on` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
+| `gamut-jxl-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | `effort-4`, `effort-9` | — | `effort`=7, `modular`=-1† |
+| `gamut-jxl-lossless-encode` | rust | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
+| `zune-jpegxl-encode` | rust | `effort` — 0→127 (5 pts, effort, lossless) | — | — | — |
+| `libjxl-encode` | c++ | `distance` — 15.0→0.1 (15 pts, quality) | `modular-on`, `effort-4`, `effort-9` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
 | `libjxl-lossless-encode` | c++ | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
 
 ## Intentionally not swept (documented as irrelevant / deferred)
@@ -79,9 +85,10 @@ Knobs the implementation *reads* but is deliberately pinned (`pinned`), plus lib
 | `libavif-encode` | `min/maxQuantizer` | not wired | deprecated by libavif in favour of `quality` |
 | `libavif-encode` | `tune (vmaf*/butteraugli)` | not wired | unavailable: needs libaom built with CONFIG_TUNE_VMAF / CONFIG_TUNE_BUTTERAUGLI plus external libvmaf / libjxl |
 | `svt-av1-encode` | `speed` | pinned (wired) | speed is a quality/throughput trade — covered by the performance overlay, not a default RD series |
-| `svt-av1-encode` | `codec-specific-options` | not wired | deferred: aom/svt keys (tune/aq-mode/sharpness/denoise) via avifEncoderSetCodecSpecificOption are backend- and version-specific; tracked for follow-up |
+| `svt-av1-encode` | `codec-specific-options` | not wired | deferred: aom/svt keys (aq-mode/sharpness/denoise) via avifEncoderSetCodecSpecificOption are backend- and version-specific; tracked for follow-up |
 | `svt-av1-encode` | `tiling` | not wired | irrelevant: tileRowsLog2/tileColsLog2 affect parallelism, not RD |
 | `svt-av1-encode` | `min/maxQuantizer` | not wired | deprecated by libavif in favour of `quality` |
+| `gamut-jxl-encode` | `modular` | pinned (wired) | same libjxl knob as libjxl-encode, which carries the modular series |
 | `libjxl-encode` | `responsive` | pinned (wired) | irrelevant: modular-mode progressive; not RD-relevant for VarDCT photos |
 | `libjxl-encode` | `progressive_dc` | pinned (wired) | irrelevant: low-res DC passes barely move final size |
 | `libjxl-encode` | `decoding_speed` | pinned (wired) | irrelevant: trades density for decode speed, scored on the encode side here |
@@ -97,16 +104,19 @@ Decoders take no tunables here — they consume the bitstream as-is and are scor
 |---|---|---|---|
 | `jpeg-decoder-decode` | jpeg | rust | — |
 | `zune-jpeg-decode` | jpeg | rust | — |
+| `gamut-jpeg-decode` | jpeg | rust | — |
 | `zenjpeg-decode` | jpeg | rust | — |
 | `libjpeg-turbo-decode` | jpeg | c | dct_method / fancy_upsampling (output forced to 8-bit RGB; scored vs golden) |
 | `mozjpeg-decode` | jpeg | c | — |
 | `jpegli-decode` | jpeg | c++ | — |
 | `image-png-decode` | png | rust | — |
 | `zune-png-decode` | png | rust | — |
+| `gamut-png-decode` | png | rust | — |
 | `zenpng-decode` | png | rust | — |
 | `libpng-decode` | png | c | — |
 | `spng-decode` | png | c | — |
 | `image-webp-decode` | webp | rust | — |
+| `gamut-webp-decode` | webp | rust | — |
 | `zenwebp-decode` | webp | rust | — |
 | `libwebp-decode` | webp | c | no_fancy_upsampling / dithering (post-processing, not core decode fidelity) |
 | `libavif-decode` | avif | c | — |

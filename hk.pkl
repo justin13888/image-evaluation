@@ -1,4 +1,4 @@
-amends "package://github.com/jdx/hk/releases/download/v1.48.0/hk@1.48.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
 
 // Git hooks for this repo. Equivalent to the previous lefthook.yaml: the actual
 // format/lint/test logic lives in mise tasks (see mise.toml) so there is a single
@@ -10,6 +10,14 @@ hooks {
             ["pre-commit"] {
                 check = "mise run pre-commit"
                 exclusive = true
+            }
+        }
+    }
+    // The message only exists at this stage, so a bad one is rejected here.
+    ["commit-msg"] {
+        steps {
+            ["convco"] {
+                check = "convco check --from-stdin --strip < {{commit_msg_file}}"
             }
         }
     }

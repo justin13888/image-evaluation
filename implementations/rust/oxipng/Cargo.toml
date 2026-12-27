@@ -14,5 +14,5 @@ benchmark-harness = { path = "../../../harness/rust" }
 # optimization is deterministically single-threaded -- matching the issue's single-core
 # fairness requirement -- while `zopfli` keeps the Zopfli DEFLATE backend available for the
 # `--full` deflate variant.
-oxipng = { version = "10.1.1", default-features = false, features = ["zopfli"] }
+oxipng = { version = "10.2.1", default-features = false, features = ["zopfli"] }
 anyhow = "1.0"

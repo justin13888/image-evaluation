@@ -9,7 +9,6 @@ from enum import Enum
 from itertools import chain
 from typing import (
     Annotated,
-    Callable,
     Dict,
     Literal,
     NotRequired,
@@ -74,123 +73,6 @@ class BenchmarkMode(str, Enum):
     ENCODE = "encode"
     DECODE = "decode"
     BOTH = "both"
-
-
-class DatasetId(str, Enum):
-    TEST = "test"
-    KODAK = "kodak"
-    DIV2K = "div2k"
-    PATHOLOGICAL = "pathological"
-    CLIC2025 = "clic2025"
-    CID22 = "cid22"
-    SCREEN = "screen"
-    TECNICK = "tecnick"
-
-
-class Dataset:
-    def __init__(
-        self,
-        description: str,
-        files: Union[list[str], Callable[[], list[str]]],
-        homepage: Optional[str] = None,
-    ):
-        self.description = description
-        self._files = files
-        # Canonical public page for the dataset (provenance / "where it came
-        # from"); surfaced in the report. None for locally generated datasets.
-        self.homepage = homepage
-
-    @property
-    def files(self) -> list[str]:
-        if callable(self._files):
-            return self._files()
-        return self._files
-
-
-def _get_div2k_files() -> list[str]:
-    p = Path("data/div2k/selected.txt")
-    if p.exists():
-        lines = p.read_text().splitlines()
-        return [f"data/div2k/DIV2K_train_HR/{name}" for name in lines if name.strip()]
-    return []
-
-
-def _corpus_sources(directory: str, ext: str = "png") -> list[str]:
-    """Sorted original images in a corpus directory, excluding generated files.
-
-    The benchmark caches reference-encoded decode inputs (``<stem>.<label>.<ext>``)
-    and PPM/format intermediates next to the originals for reuse across runs.
-    Corpus originals have a single-component stem (a content hash or numeric id),
-    so any file whose stem already contains a '.' is a generated intermediate and
-    must be excluded from the source list. Otherwise it is re-discovered as a
-    source and re-encoded, chaining suffixes combinatorially
-    (e.g. ``X.compression-0.compression-1.png``) until the disk fills.
-    """
-    from glob import glob
-
-    sources = []
-    for path in glob(os.path.join(directory, f"*.{ext}")):
-        stem = os.path.splitext(os.path.basename(path))[0]
-        if "." in stem:
-            continue  # generated intermediate (e.g. X.compression-0.png), not an original
-        sources.append(path)
-    return sorted(sources)
-
-
-def _get_tecnick_files() -> list[str]:
-    # selected.txt holds repo-relative-to-data/tecnick paths (one per line).
-    p = Path("data/tecnick/selected.txt")
-    if p.exists():
-        lines = p.read_text().splitlines()
-        return [f"data/tecnick/{name}" for name in lines if name.strip()]
-    return []
-
-
-DATASETS: Dict[str, Dataset] = {
-    "test": Dataset(
-        description="Single test file (legacy)",
-        files=["data/test.ppm"],
-    ),
-    "kodak": Dataset(
-        description="KODAK PhotoCD dataset (24 images, ~0.4MP)",
-        files=lambda: [f"data/kodak/kodim{i:02d}.png" for i in range(1, 25)],
-        homepage="https://r0k.us/graphics/kodak/",
-    ),
-    "div2k": Dataset(
-        description="DIV2K selected subset (20 diverse high-res images)",
-        files=_get_div2k_files,
-        homepage="https://data.vision.ee.ethz.ch/cvl/DIV2K/",
-    ),
-    "pathological": Dataset(
-        description="Pathological test cases (4 synthetic images)",
-        files=[
-            "data/pathological/solid_4k.png",
-            "data/pathological/noise_4k.png",
-            "data/pathological/screenshot_4k.png",
-            "data/pathological/alpha_gradient_4k.png",
-        ],
-    ),
-    "clic2025": Dataset(
-        description="CLIC 2025 final-test (30 modern high-res photos, ~2048px)",
-        files=lambda: _corpus_sources("vendor/codec-corpus/clic2025/final-test"),
-        homepage="https://clic2025.compression.cc/",
-    ),
-    "cid22": Dataset(
-        description="CID22 validation references (41 images, 512px; SSIMULACRA2 set)",
-        files=lambda: _corpus_sources("vendor/codec-corpus/CID22/CID22-512/validation"),
-        homepage="https://cloudinary.com/labs/cid22",
-    ),
-    "screen": Dataset(
-        description="GB82-SC real screen content (10 UI/text/graphics images)",
-        files=lambda: _corpus_sources("vendor/codec-corpus/gb82-sc"),
-        homepage="https://github.com/imazen/codec-corpus",
-    ),
-    "tecnick": Dataset(
-        description="Tecnick TESTIMAGES SAMPLING (24 diverse 1200x1200 images)",
-        files=_get_tecnick_files,
-        homepage="https://testimages.org/",
-    ),
-}
 
 
 class BenchmarkType(str, Enum):
@@ -404,6 +286,23 @@ IMPLEMENTATIONS: list[Implementation] = [
         type=BenchmarkType.ENCODE,
         format=ImageFormat.JPEG,
     ),
+    # gamut-jpeg: pure-Rust JPEG codec (visualcommons/gamut).
+    Implementation(
+        name="gamut-jpeg-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-jpeg-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.JPEG,
+    ),
+    Implementation(
+        name="gamut-jpeg-decode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-jpeg-decode",
+        type=BenchmarkType.DECODE,
+        format=ImageFormat.JPEG,
+    ),
     # zenjpeg: pure-Rust jpegli port (AGPL-3.0, imazen/zenjpeg).
     Implementation(
         name="zenjpeg-encode",
@@ -506,6 +405,23 @@ IMPLEMENTATIONS: list[Implementation] = [
         type=BenchmarkType.ENCODE,
         format=ImageFormat.PNG,
     ),
+    # gamut-png: pure-Rust lossless PNG codec (visualcommons/gamut).
+    Implementation(
+        name="gamut-png-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-png-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.PNG,
+    ),
+    Implementation(
+        name="gamut-png-decode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-png-decode",
+        type=BenchmarkType.DECODE,
+        format=ImageFormat.PNG,
+    ),
     # zenpng: pure-Rust lossless PNG codec (AGPL-3.0, imazen/zenpng).
     Implementation(
         name="zenpng-encode",
@@ -582,6 +498,32 @@ IMPLEMENTATIONS: list[Implementation] = [
         lang="rust",
         bin="target/release/bench-image-webp-encode",
         type=BenchmarkType.ENCODE,
+        format=ImageFormat.WEBP,
+    ),
+    # gamut-webp: pure-Rust WebP codec (visualcommons/gamut). Lossy VP8 + lossless
+    # VP8L as separate encode series, plus a decoder.
+    Implementation(
+        name="gamut-webp-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-webp-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.WEBP,
+    ),
+    Implementation(
+        name="gamut-webp-lossless-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-webp-lossless-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.WEBP,
+    ),
+    Implementation(
+        name="gamut-webp-decode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-webp-decode",
+        type=BenchmarkType.DECODE,
         format=ImageFormat.WEBP,
     ),
     # zenwebp: pure-Rust WebP codec (AGPL-3.0, imazen/zenwebp). Lossy VP8 +
@@ -711,6 +653,24 @@ IMPLEMENTATIONS: list[Implementation] = [
         lang="rust",
         bin="target/release/bench-jxl-rs-decode",
         type=BenchmarkType.DECODE,
+        format=ImageFormat.JXL,
+    ),
+    # gamut-jxl: gamut's libjxl-backed encoder (visualcommons/gamut). Lossy and
+    # lossless share a binary. No decoder series: it wraps jxl-rs, already covered.
+    Implementation(
+        name="gamut-jxl-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-jxl-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.JXL,
+    ),
+    Implementation(
+        name="gamut-jxl-lossless-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-jxl-encode",
+        type=BenchmarkType.ENCODE,
         format=ImageFormat.JXL,
     ),
     Implementation(
@@ -1096,8 +1056,62 @@ def _zenjpeg_schema() -> "TunableSchema":
     return schema
 
 
+def _gamut_jpeg_schema() -> "TunableSchema":
+    """gamut-jpeg exposes the shared JPEG knobs across all four chroma modes, plus
+    two of its own, each a default-on curated variant:
+      quantization=trellis -> its other quantization pipeline: libjpeg's quality
+                   scale with adaptive trellis, against the jpegli distance tables
+                   and adaptive quantization of the base series.
+      color=xyb -> XYB perceptual colorspace, scored via jpegli-decode like
+                   jpegli's own XYB series. gamut has no adaptive quantization in
+                   this mode, which jpegli-encode does use."""
+    schema = _jpeg_full_schema(
+        variants=[
+            _JPEG_444_VARIANT,
+            _JPEG_422_VARIANT,
+            _JPEG_440_VARIANT,
+            _JPEG_SEQUENTIAL_VARIANT,
+            Variant(
+                tag="trellis",
+                overrides={"quantization": "trellis"},
+                description="libjpeg quality scale + adaptive trellis vs the "
+                "jpegli-style base",
+            ),
+            Variant(
+                tag="xyb",
+                overrides={"color": "xyb"},
+                description="XYB perceptual colorspace, without adaptive quantization",
+                scoring_decoder="jpegli-decode",
+            ),
+        ]
+    )
+    for t in schema.params:
+        if t.name == "subsampling":
+            t.choices = ["420", "444", "422", "440"]
+    schema.params += [
+        Tunable(
+            name="quantization",
+            kind="enum",
+            default="jpegli",
+            choices=["jpegli", "trellis"],
+            description="jpegli distance tables + adaptive quantization (base) vs "
+            "libjpeg quality scale + adaptive trellis",
+        ),
+        Tunable(
+            name="color",
+            kind="enum",
+            default="ycbcr",
+            choices=["ycbcr", "xyb"],
+            description="Colorspace: YCbCr vs XYB perceptual",
+        ),
+    ]
+    schema.perf_preset["quantization"] = "jpegli"
+    schema.perf_preset["color"] = "ycbcr"
+    return schema
+
+
 def _avif_schema(
-    support_444: bool = True, support_tune: bool = False
+    support_444: bool = True, support_tune: bool = False, svt_tune: bool = False
 ) -> "TunableSchema":
     """AVIF encoders via libavif (libavif, svt-av1) share a 0-100 quality knob plus
     a speed preset and chroma format. `speed` is a quality/throughput trade left to
@@ -1156,8 +1170,7 @@ def _avif_schema(
         (
             "codec-specific-options",
             "deferred: aom/svt keys ("
-            + ("" if support_tune else "tune/")
-            + "aq-mode/sharpness/denoise) via "
+            "aq-mode/sharpness/denoise) via "
             "avifEncoderSetCodecSpecificOption are backend- and "
             "version-specific; tracked for follow-up",
         ),
@@ -1167,6 +1180,25 @@ def _avif_schema(
         ),
         ("min/maxQuantizer", "deprecated by libavif in favour of `quality`"),
     ]
+    if svt_tune:
+        params.append(
+            Tunable(
+                name="tune",
+                kind="enum",
+                default="psnr",
+                choices=["psnr", "ssim", "iq", "ms-ssim"],
+                description="SVT-AV1 tuning (--tune)",
+            )
+        )
+        perf_preset["tune"] = "psnr"
+        variants.append(
+            Variant(
+                tag="tune-iq",
+                overrides={"tune": "iq"},
+                description="SVT-AV1's still-image tune vs its default, psnr",
+                default_on=True,
+            )
+        )
     if support_tune:
         params.append(
             Tunable(
@@ -1236,6 +1268,7 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
         quality_sweep=_JPEG_QUALITY_SWEEP,
         perf_preset={"quality": "80"},
     ),
+    "gamut-jpeg-encode": _gamut_jpeg_schema(),
     # zenjpeg exposes quality + progressive + chroma subsampling, like the other
     # full-featured JPEG encoders.
     "zenjpeg-encode": _zenjpeg_schema(),
@@ -1275,6 +1308,28 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
     # knob, so it has no rate-distortion curve. Flagged lossless (issue #26) so it
     # contributes one operating point to the lossless compression-efficiency view.
     "image-webp-encode": TunableSchema(lossless=True),
+    # gamut-webp lossy VP8: quality (0-100) + libwebp's effort method (0-6).
+    "gamut-webp-encode": TunableSchema(
+        params=[
+            Tunable(name="quality", kind="int", default="75", min=0, max=100),
+            Tunable(name="method", kind="int", default="4", min=0, max=6),
+        ],
+        quality_axis="quality",
+        quality_sweep=_WEBP_QUALITY_SWEEP,
+        perf_preset={"quality": "75", "method": "4"},
+    ),
+    # gamut-webp lossless VP8L: quality is the search budget, pinned to its maximum;
+    # the swept axis is the encoder `method` (effort).
+    "gamut-webp-lossless-encode": TunableSchema(
+        params=[
+            Tunable(name="quality", kind="int", default="100", min=0, max=100),
+            Tunable(name="method", kind="int", default="4", min=0, max=6),
+        ],
+        quality_axis="method",
+        quality_sweep=_WEBP_METHOD_SWEEP,
+        perf_preset={"quality": "100", "method": "4"},
+        lossless=True,
+    ),
     # zenwebp lossy VP8: quality (0-100) + speed/quality method (0-6).
     "zenwebp-encode": TunableSchema(
         params=[
@@ -1367,8 +1422,10 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
     # libaom backend: exposes --tune (iq base + ssim/ssimulacra2/psnr series).
     "libavif-encode": _avif_schema(support_tune=True),
     # SVT-AV1 only encodes YUV 4:2:0 ("Svt[error]: Only support 420 now"), so it
-    # gets the AVIF schema without the 4:4:4 chroma series.
-    "svt-av1-encode": _avif_schema(support_444=False),
+    # gets the AVIF schema without the 4:4:4 chroma series. It stays on its own
+    # default tune, with its still-image mode as a second series: libavif already
+    # picks the still-image mode for libaom, so showing only this one would be unfair.
+    "svt-av1-encode": _avif_schema(support_444=False, svt_tune=True),
     # --- JXL ---
     # Issue #4 explicitly calls out JXL "progressive decoding and various quality
     # constraint settings". libjxl-encode wires the encode-side levers
@@ -1481,14 +1538,50 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
             )
         ],
     ),
-    "zune-jpegxl-encode": TunableSchema(
+    # gamut-jxl wraps the same libjxl release as vendor/libjxl, so its series shows
+    # what the binding costs or changes, not a different encoder.
+    "gamut-jxl-encode": TunableSchema(
         params=[
-            Tunable(name="quality", kind="int", default="90", min=0, max=100),
-            Tunable(name="effort", kind="int", default="7", min=1, max=9),
+            Tunable(name="distance", kind="float", default="1.0", min=0.0, max=25.0),
+            Tunable(name="effort", kind="int", default="7", min=1, max=10),
+            Tunable(
+                name="modular",
+                kind="enum",
+                default="-1",
+                choices=["-1", "0", "1"],
+                skip_reason="same libjxl knob as libjxl-encode, which carries the "
+                "modular series",
+            ),
         ],
-        quality_axis="quality",
-        quality_sweep=["40", "50", "60", "70", "80", "90", "95", "100"],
-        perf_preset={"quality": "90", "effort": "7"},
+        quality_axis="distance",
+        quality_sweep=_JXL_DISTANCE_SWEEP,
+        perf_preset={"distance": "1.0", "effort": "7"},
+    ),
+    "gamut-jxl-lossless-encode": TunableSchema(
+        params=[
+            Tunable(
+                name="distance",
+                kind="float",
+                default="0.0",
+                min=0.0,
+                max=0.0,
+                description="Butteraugli distance pinned to 0 (lossless)",
+            ),
+            Tunable(name="effort", kind="int", default="7", min=1, max=10),
+        ],
+        quality_axis="effort",
+        quality_sweep=_JXL_EFFORT_SWEEP,
+        perf_preset={"distance": "0.0", "effort": "7"},
+        lossless=True,
+    ),
+    "zune-jpegxl-encode": TunableSchema(
+        # Lossless only: the crate ignores EncoderOptions' quality. Its effort runs
+        # 0-127, unlike libjxl's 1-9.
+        params=[Tunable(name="effort", kind="int", default="4", min=0, max=127)],
+        quality_axis="effort",
+        quality_sweep=["0", "4", "16", "64", "127"],
+        perf_preset={"effort": "4"},
+        lossless=True,
     ),
     # --- PNG (lossless: the swept axis is compression *effort*, not quality;
     # rows feed the lossless compression-efficiency view, issue #26) ---
@@ -1524,6 +1617,23 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
     # (no compression impl yet) and ignores effort, so there is no compression-efficiency
     # sweep -- it contributes one honest lossless operating point (~24 bpp). See issue #26.
     "zune-png-encode": TunableSchema(lossless=True),
+    # gamut-png: lossless; the swept axis is its 0-3 effort preset (default 1).
+    "gamut-png-encode": TunableSchema(
+        params=[
+            Tunable(
+                name="effort",
+                kind="int",
+                default="1",
+                min=0,
+                max=3,
+                description="gamut-png effort preset (0 fast .. 3 smallest)",
+            )
+        ],
+        quality_axis="effort",
+        quality_sweep=["0", "1", "2", "3"],
+        perf_preset={"effort": "1"},
+        lossless=True,
+    ),
     # zenpng: lossless; the swept axis is its 0-200 compression effort. Default 13
     # is the `Balanced` preset. Filter selection is automatic (no knob).
     "zenpng-encode": TunableSchema(
@@ -1694,6 +1804,46 @@ def _derive_variant(
     )
 
 
+# A faster and a slower setting for every lossy encoder that has a speed knob; its
+# usual setting is the base series. Each is a full series, so speed is compared
+# at equal quality instead of at an equal quality *number*.
+EFFORT_LEVELS: Dict[str, Tuple[str, Tuple[str, str]]] = {
+    "libavif-encode": ("speed", ("9", "3")),
+    "svt-av1-encode": ("speed", ("9", "3")),
+    "rav1e-encode": ("speed", ("9", "3")),
+    "libjxl-encode": ("effort", ("4", "9")),
+    "gamut-jxl-encode": ("effort", ("4", "9")),
+    "libwebp-encode": ("method", ("1", "6")),
+    "gamut-webp-encode": ("method", ("1", "6")),
+    "zenwebp-encode": ("method", ("1", "6")),
+}
+
+for _name, (_knob, _levels) in EFFORT_LEVELS.items():
+    _schema = TUNABLE_SCHEMAS[_name]
+    TUNABLE_SCHEMAS[_name] = _schema.model_copy(
+        update={
+            "variants": [
+                *_schema.variants,
+                *(
+                    Variant(
+                        tag=f"{_knob}-{level}",
+                        overrides={_knob: level},
+                        description=f"{'faster' if level == _levels[0] else 'slower'} "
+                        f"than the usual {_knob} {_schema.perf_preset[_knob]}",
+                    )
+                    for level in _levels
+                ),
+            ]
+        }
+    )
+
+
+def is_effort_series(name: str) -> bool:
+    """Whether a series only differs from its base encoder in speed."""
+    base, _, tag = name.partition("@")
+    return base in EFFORT_LEVELS and tag.rpartition("-")[0] == EFFORT_LEVELS[base][0]
+
+
 def _expand_variants() -> None:
     """Append derived secondary-knob series to IMPLEMENTATIONS + TUNABLE_SCHEMAS.
 
@@ -1851,11 +2001,10 @@ class BaseArgs(BaseModel):
         Field(description="List of formats to test."),
     ] = list(ImageFormat)
     dataset: Annotated[
-        DatasetId,
-        tyro.conf.EnumChoicesFromValues,
+        str,
         tyro.conf.arg(aliases=["-d"]),
-        Field(description="Dataset to benchmark"),
-    ] = DatasetId.TEST
+        Field(description="Dataset to benchmark (see `./bench dataset list`)"),
+    ] = "test"
     sample: Annotated[
         Optional[int],
         Field(
@@ -1957,13 +2106,8 @@ class RunArgs(BaseArgs):
     iterations: Annotated[
         int,
         tyro.conf.arg(aliases=["-i"]),
-        Field(description="Iterations per rigorous (hyperfine) timing benchmark"),
+        Field(description="Most passes per timed process; slow codecs get fewer"),
     ] = 10
-    warmup: Annotated[
-        int,
-        tyro.conf.arg(aliases=["-w"]),
-        Field(description="Warmup iterations for rigorous timing"),
-    ] = 2
     jobs: Annotated[
         Optional[int],
         tyro.conf.arg(aliases=["-j"]),
@@ -1972,6 +2116,20 @@ class RunArgs(BaseArgs):
             "encode/decode runs single-threaded; peak memory scales with this."
         ),
     ] = None
+    output: Annotated[
+        Optional[str],
+        Field(
+            description="Run directory. Give one that exists to continue it: "
+            "finished measurements are kept. Default: a new one in results/."
+        ),
+    ] = None
+    shard: Annotated[
+        str,
+        Field(
+            description="Do only part of the quality sweep, e.g. 2/8. Start all "
+            "parts with the same options and --output."
+        ),
+    ] = "1/1"
     keep_temp: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,
@@ -2003,9 +2161,8 @@ class RunArgs(BaseArgs):
     ] = True
     measure_memory: Annotated[
         bool,
-        tyro.conf.FlagCreatePairsOff,
-        Field(description="Measure peak memory usage (rigorous timing overlay)"),
-    ] = False
+        Field(description="Also measure peak memory of everything that is timed"),
+    ] = True
     scaling: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,
@@ -2108,24 +2265,38 @@ class CompileArgs(BaseModel):
     ] = None
 
 
-class SetupArgs(BaseModel):
-    """Download and verify benchmark datasets."""
+class DatasetListArgs(BaseModel):
+    """List every dataset: what it is, its license, and whether images may be published."""
 
-    dataset: Annotated[
-        Optional[DatasetId],
-        tyro.conf.EnumChoicesFromValues,
-        tyro.conf.arg(aliases=["-d"]),
-        Field(description="Dataset to set up (default: all)"),
-    ] = None
+
+class DatasetSetupArgs(BaseModel):
+    """Download, verify and prepare datasets. A run does this by itself too."""
+
+    names: Annotated[
+        tyro.conf.Positional[list[str]],
+        Field(description="Datasets to prepare"),
+    ]
     force: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,
-        Field(description="Force re-download/regenerate even if already present"),
+        Field(description="Fetch or generate again even if already present"),
     ] = False
-    verify_only: Annotated[
+
+
+class DatasetAddArgs(BaseModel):
+    """Make a dataset from a folder of your own photos (RAW, or PNG/TIFF/JPEG).
+
+    It stays on this machine. Results name images by a hash, GPS and other
+    personal metadata are never read, and the pictures themselves are kept out of
+    published reports unless you pass --publish-images."""
+
+    folder: tyro.conf.Positional[Path]
+    name: Annotated[str, Field(description="Lowercase name for the dataset")]
+    license: Annotated[str, Field(description="Shown with the results")] = "Private"
+    publish_images: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,
-        Field(description="Only verify integrity, do not download or regenerate"),
+        Field(description="Allow these pictures in published reports"),
     ] = False
 
 
@@ -2171,12 +2342,67 @@ class ReportArgs(BaseModel):
     ] = False
 
 
+class TableArgs(BaseModel):
+    """Print results as a table, for a spreadsheet, a script or an LLM.
+
+    sizes: how much smaller each lossy encoder is at equal quality.
+    lossless: total size of each lossless setting.
+    speed: speed and peak memory of each codec.
+    results: one line per encode."""
+
+    run: Annotated[tyro.conf.Positional[str], Field(description="Run directory")]
+    table: Annotated[
+        tyro.conf.Positional[Literal["sizes", "lossless", "speed", "results"]],
+        Field(description="Which table"),
+    ] = "sizes"
+    style: Annotated[
+        Literal["md", "csv", "json"], Field(description="Output format")
+    ] = "md"
+    against: Annotated[
+        str,
+        Field(
+            description="For sizes: the encoder to compare with, or 'format' for "
+            "the usual encoder of each format."
+        ),
+    ] = "libjpeg-turbo-encode"
+
+
+class CheckArgs(BaseModel):
+    """Look for signs that a run measured something other than the codecs.
+
+    Prints what looks wrong and why, and fails if anything does."""
+
+    run: Annotated[tyro.conf.Positional[str], Field(description="Run directory")]
+
+
+class ReadyArgs(BaseModel):
+    """Check whether this machine is ready for a canonical run, and say why not."""
+
+
+class ExportArgs(BaseModel):
+    """Write a run's tables into the site, ready to build."""
+
+    run: Annotated[tyro.conf.Positional[str], Field(description="Run directory")]
+    site: Annotated[str, Field(description="Site directory")] = "site"
+
+
 CliEntry = Union[
     Annotated[RunArgs, tyro.conf.subcommand(name="run")],
     Annotated[ReportArgs, tyro.conf.subcommand(name="report")],
+    Annotated[TableArgs, tyro.conf.subcommand(name="table")],
+    Annotated[ExportArgs, tyro.conf.subcommand(name="export")],
+    Annotated[CheckArgs, tyro.conf.subcommand(name="check")],
+    Annotated[ReadyArgs, tyro.conf.subcommand(name="ready")],
     Annotated[CleanArgs, tyro.conf.subcommand(name="clean")],
     Annotated[CompileArgs, tyro.conf.subcommand(name="compile")],
-    Annotated[SetupArgs, tyro.conf.subcommand(name="setup")],
+    Annotated[
+        Union[
+            Annotated[DatasetListArgs, tyro.conf.subcommand(name="list")],
+            Annotated[DatasetSetupArgs, tyro.conf.subcommand(name="setup")],
+            Annotated[DatasetAddArgs, tyro.conf.subcommand(name="add")],
+        ],
+        tyro.conf.subcommand(name="dataset"),
+    ],
     Annotated[DocsArgs, tyro.conf.subcommand(name="docs")],
 ]
 
@@ -2384,10 +2610,10 @@ class BenchmarkMetrics(TypedDict):
     # 100 = identical, -1.0 on error. psnr in dB; None when non-finite
     # (pixel-identical -> +inf) or unavailable. ssim: 0..1, 1.0 = identical
     # (higher is better). butteraugli: >=0, 0.0 = identical (lower is better).
-    # ssim/butteraugli are None when unavailable.
+    # All but ssimulacra2 are None on error.
     ssimulacra2: float
+    iw_ssim: Optional[float]
     psnr: Optional[float]
-    ssim: Optional[float]
     butteraugli: Optional[float]
     # What the IQA scores above are measured against: "source" for encoders (vs the
     # original image) or "golden" for decoders (vs the format's reference decoder on

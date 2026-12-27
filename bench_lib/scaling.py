@@ -27,7 +27,7 @@ from typing import Dict, List, Optional, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 
-from bench_lib.imageprep import image_pixels, single_thread_env, to_canonical_ppm
+from bench_lib.imageprep import cached_encode, cached_ppm, image_pixels
 from bench_lib.models import (
     FORMAT_EXT_MAP,
     IMPLEMENTATIONS,
@@ -35,7 +35,6 @@ from bench_lib.models import (
     BenchList,
     BenchmarkTask,
     BenchmarkType,
-    DatasetId,
     ImageFormat,
     find_implementation_by_name,
     schema_for,
@@ -51,8 +50,6 @@ SCALING_LADDER_MP: List[float] = [0.25, 0.5, 1.0, 2.0]
 # a rough mean per rung, so a handful of runs suffices (and keeps the suite cheap
 # even where a 2 MP AVIF encode takes seconds).
 SCALING_HYPERFINE_FLAGS: List[str] = ["--warmup", "1", "--min-runs", "3"]
-
-_CACHE_ROOT = os.path.join("data", ".scaling_cache")
 
 
 def scaling_label(target_mp: float) -> str:
@@ -99,26 +96,21 @@ def select_representative_sources(files: List[str], n: int) -> List[str]:
 Rung = Dict[str, object]  # {"ppm": str, "pixels": int, "target_mp": float}
 
 
-def generate_ladder(
-    dataset: DatasetId, sources: List[str], ladder_mp: List[float]
-) -> List[Rung]:
-    """Materialise the downscale-only ladder for ``sources``, caching PPMs under
-    ``data/.scaling_cache/<dataset>/``. A rung is emitted only when its target is
+def generate_ladder(sources: List[str], ladder_mp: List[float]) -> List[Rung]:
+    """Materialise the downscale-only ladder for ``sources``. A rung is emitted only when its target is
     strictly smaller than the source (no upscaling); each carries the *actual*
     pixel count of the generated PPM."""
-    cache_dir = os.path.join(_CACHE_ROOT, dataset.value)
     rungs: List[Rung] = []
     for src in sources:
         src_px = image_pixels(src)
         if src_px <= 0:
             continue
-        stem = os.path.splitext(os.path.basename(src))[0]
         for mp in sorted(ladder_mp):
             target_px = int(mp * 1_000_000)
             if target_px >= src_px:
                 continue  # downscale-only
-            out_ppm = os.path.join(cache_dir, f"{stem}.{scaling_label(mp)}.ppm")
-            if not to_canonical_ppm(src, out_ppm, target_px):
+            out_ppm = cached_ppm(src, target_px, f".{scaling_label(mp)}")
+            if out_ppm is None:
                 continue
             rungs.append(
                 {"ppm": out_ppm, "pixels": image_pixels(out_ppm), "target_mp": mp}
@@ -147,40 +139,18 @@ def _timing_task(
 
 def _reference_encode_rung(ref_impl, fmt: ImageFormat, rung: Rung) -> Optional[str]:
     """Encode a rung's PPM with the format's reference encoder at its preset, for
-    use as a decoder input. Cached next to the PPM as ``<ppm-stem>.<ext>``; None
+    use as a decoder input. None
     if the reference binary is unavailable or the encode fails."""
     if not os.path.exists(ref_impl.bin):
         return None
     ppm = str(rung["ppm"])
-    ext = FORMAT_EXT_MAP[fmt]
-    target = f"{os.path.splitext(ppm)[0]}.{ext}"
-    if not os.path.exists(target):
-        cmd = [
-            ref_impl.bin,
-            "--input",
-            ppm,
-            "--output",
-            target,
-            "--iterations",
-            "1",
-            "--warmup",
-            "0",
-            "--threads",
-            "1",
-        ]
-        for k, v in sorted(schema_for(ref_impl.name).perf_params().items()):
-            cmd += ["--param", f"{k}={v}"]
-        try:
-            subprocess.run(
-                cmd,
-                check=True,
-                stdout=subprocess.DEVNULL,
-                stderr=subprocess.PIPE,
-                env=single_thread_env(),
-            )
-        except subprocess.CalledProcessError:
-            return None
-    return target if os.path.exists(target) else None
+    stem = os.path.splitext(os.path.basename(ppm))[0]
+    params = schema_for(ref_impl.name).perf_params()
+    try:
+        return cached_encode(ref_impl.bin, ppm, params, f"{stem}.{FORMAT_EXT_MAP[fmt]}")
+    except subprocess.SubprocessError as e:
+        print(f"  Warning: {ref_impl.name} could not encode {ppm}: {e}")
+        return None
 
 
 def build_scaling_tasks(

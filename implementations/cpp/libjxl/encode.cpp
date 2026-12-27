@@ -13,11 +13,15 @@ class LibJxlEncodeBench : public BenchmarkImplementation {
   std::string name() const override { return "libjxl-encode"; }
 
   void prepare(const Args &args) override {
-    // Initialize thread pool once
-    runner = JxlThreadParallelRunnerMake(
-        nullptr, args.threads > 0
-                     ? args.threads
-                     : JxlThreadParallelRunnerDefaultNumWorkerThreads());
+    // Initialize thread pool once. One thread means the calling thread, as in
+    // the other codecs: a pool of one would still work on a second thread,
+    // whose memory glibc reuses between passes instead of returning it.
+    if (args.threads != 1) {
+      runner = JxlThreadParallelRunnerMake(
+          nullptr, args.threads > 0
+                       ? args.threads
+                       : JxlThreadParallelRunnerDefaultNumWorkerThreads());
+    }
 
     // Load and parse PPM input via the shared harness helper (8-bit pipeline)
     RGBImage img = decode_ppm_rgb8(args.input);
@@ -43,9 +47,9 @@ class LibJxlEncodeBench : public BenchmarkImplementation {
   std::vector<uint8_t> run(const Args &args) override {
     auto enc = JxlEncoderMake(nullptr);
 
-    if (JXL_ENC_SUCCESS != JxlEncoderSetParallelRunner(enc.get(),
-                                                       JxlThreadParallelRunner,
-                                                       runner.get())) {
+    if (runner && JXL_ENC_SUCCESS !=
+                      JxlEncoderSetParallelRunner(
+                          enc.get(), JxlThreadParallelRunner, runner.get())) {
       throw std::runtime_error("JxlEncoderSetParallelRunner failed");
     }
 

@@ -22,13 +22,12 @@ from typing import Dict, List, Tuple
 
 import matplotlib.pyplot as plt
 
-from bench_lib.imageprep import image_pixels, to_canonical_ppm
+from bench_lib.imageprep import cached_ppm, image_pixels
 from bench_lib.models import (
     BenchList,
     BenchmarkMetrics,
     BenchmarkTask,
     BenchmarkType,
-    DatasetId,
     ImageFormat,
     find_implementation_by_name,
     quality_label,
@@ -47,29 +46,27 @@ EFFORT_AXES: Dict[str, Tuple[str, List[str]]] = {
     "libavif-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
     "svt-av1-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
     "rav1e-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
-    # libjxl / zune-jpegxl effort: 1 = fastest, 9 = slowest/best.
+    # libjxl / gamut-jxl effort: 1 = fastest, 9 = slowest/best.
     "libjxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
-    "zune-jpegxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
-    # libwebp / zenwebp method: 0 = fastest, 6 = slowest/best.
+    "gamut-jxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
+    # libwebp / gamut-webp / zenwebp method: 0 = fastest, 6 = slowest/best.
     "libwebp-encode": ("method", ["0", "2", "4", "6"]),
+    "gamut-webp-encode": ("method", ["0", "2", "4", "6"]),
     "zenwebp-encode": ("method", ["0", "2", "4", "6"]),
 }
 
 
-def prepare_effort_images(dataset: DatasetId, sources: List[str]) -> List[str]:
+def prepare_effort_images(sources: List[str]) -> List[str]:
     """Downscale each source to ~``EFFORT_MP`` (never upscaling) as a cached 8-bit
-    PPM via the shared canonicalizer (same code path every sweep uses), reusing
-    the scaling cache directory. Returns the PPM paths."""
-    cache_dir = os.path.join("data", ".scaling_cache", dataset.value)
+    PPM. Returns the PPM paths."""
     out: List[str] = []
     for src in sources:
         src_px = image_pixels(src)
         if src_px <= 0:
             continue
         target_px = min(int(EFFORT_MP * 1_000_000), src_px)  # never upscale
-        stem = os.path.splitext(os.path.basename(src))[0]
-        ppm = os.path.join(cache_dir, f"{stem}.effort.ppm")
-        if to_canonical_ppm(src, ppm, target_px):
+        ppm = cached_ppm(src, target_px, ".effort")
+        if ppm:
             out.append(ppm)
     return out
 

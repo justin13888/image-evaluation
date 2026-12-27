@@ -1,4 +1,3 @@
-#!/usr/bin/env python3
 """
 Offline tests for scripts/check_updates.py: tag parsing and selection, semver
 ordering, sparse-index and lockfile resolution, and report rendering. No network.
@@ -6,18 +5,18 @@ ordering, sparse-index and lockfile resolution, and report rendering. No network
 
 import json
 import os
-import sys
 import tempfile
 import tomllib
 
-sys.path.insert(0, os.path.dirname(os.path.abspath(__file__)))
+import pytest
 
-import check_updates  # noqa: E402
-from check_updates import (  # noqa: E402
+import check_updates
+from check_updates import (
     BENCHMARKED_CRATES,
     BETA_TAG_RULES,
     NO_CRATES_IO_CODEC,
     Row,
+    git_dependencies,
     latest_crate_version,
     latest_release_tag,
     locked_version,
@@ -69,7 +68,6 @@ def test_release_tags():
     is_beta = BETA_TAG_RULES["vendor/libjpeg-turbo"]
     assert latest_release_tag("", turbo, is_beta) == "3.2.0"
     assert latest_release_tag("", turbo) == "3.2.91"
-    print("✓ release tags: parsing, peeling, family-scoped selection, beta rules")
 
 
 def index_line(vers, yanked=False):
@@ -104,7 +102,6 @@ def test_semver():
     assert sparse_index_path("cc") == "2/cc"
     assert sparse_index_path("png") == "3/p/png"
     assert sparse_index_path("Zune-JPEG") == "zu/ne/zune-jpeg"
-    print("✓ semver: precedence, sparse index, stable/pre-release comparison target")
 
 
 def test_lockfile_resolution():
@@ -154,7 +151,6 @@ def test_lockfile_resolution():
     expect_lookup_error(
         lambda: locked_version(lock, "bench-demo", "missing"), "an unlocked dependency"
     )
-    print("✓ lockfile: benchmarked crates resolve to their locked versions")
 
 
 def expect_lookup_error(fn, what):
@@ -176,9 +172,6 @@ def test_benchmarked_crates_cover_repo():
     crates = {name for name, _ in pins}
     assert {"png", "zune-jpeg", "image"} <= crates
     assert not {"anyhow", "bytemuck", "zune-core"} & crates, "helpers are not codecs"
-    print(
-        f"✓ BENCHMARKED_CRATES: {len(pins)} codec pins cover the Rust implementations"
-    )
 
 
 def test_incomplete_repo_is_a_failure():
@@ -200,7 +193,6 @@ def test_incomplete_repo_is_a_failure():
             )
         finally:
             check_updates.REPO_ROOT = real_root
-    print("✓ incomplete repo: missing submodules / unlisted implementation fail")
 
 
 def test_report():
@@ -217,18 +209,13 @@ def test_report():
     current = render_report([rows[1]], [])
     assert "Every checked dependency is on its latest release." in current
     assert "Lookups that failed" not in current
-    print("✓ report: outdated rows, totals, failures")
 
 
-def main():
-    test_release_tags()
-    test_semver()
-    test_lockfile_resolution()
-    test_benchmarked_crates_cover_repo()
-    test_incomplete_repo_is_a_failure()
-    test_report()
-    print("\nAll dependency freshness checks passed.")
-
-
-if __name__ == "__main__":
-    main()
+def test_git_dependencies_share_one_commit():
+    url = "https://example.invalid/codec"
+    pin = {"git": url, "rev": "abc"}
+    manifest = {"workspace": {"dependencies": {"a": pin, "b": pin, "c": "1.0"}}}
+    assert git_dependencies(manifest) == {url: ("abc", ["a", "b"])}
+    manifest["workspace"]["dependencies"]["b"] = {"git": url, "rev": "def"}
+    with pytest.raises(LookupError):
+        git_dependencies(manifest)
