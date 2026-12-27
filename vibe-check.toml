@@ -1,12 +1,21 @@
 # vibe-check configuration. Every key is documented by `vibe-check schema`.
 #
 # Side-by-side trial: this mirrors what .github/workflows/ci.yml checks today
-# (`mise run check` and `mise run test`), nothing more.
+# (`mise run check-commits`, `mise run check` and `mise run test`), with one
+# omission and one addition:
+#   - the clang-format check of the C++ sources (`mise run check-fmt-cpp`) is
+#     not run here yet; #73 adds it as a `[[repo.command]]`.
+#   - `repo.dependable` runs here although ci.yml has no equivalent.
 version = 1
+# site/ is a JavaScript package, which ci.yml does not check.
+ignore = ["js"]
 
 [rust]
-# `cargo fmt --check` and `cargo clippy -- -D warnings`.
-fmt = true
+# Off: `rust.fmt` runs `cargo fmt --all`, which also reaches the vendor/jxl-rs
+# path dependency, whose rustfmt.toml needs nightly. `repo.command.rustfmt`
+# below runs the command ci.yml runs instead.
+fmt = false
+# `cargo clippy -- -D warnings`.
 clippy = true
 # `cargo test`, default features only.
 test = "cargo"
@@ -30,23 +39,22 @@ manager = "uv"
 check = "ruff"
 # ty is a dev dependency but the existing CI does not run it.
 typecheck = "none"
-# The Python tests are plain scripts (`uv run python scripts/test_*.py`) and
-# pytest is not a dependency, so the pytest runner cannot cover them.
-test = "none"
+# `uv run pytest`.
+test = "pytest"
 
 [repo]
-# Not enforced by the existing CI or hooks.
-commits = "none"
+# Same check as ci.yml's "Commit messages" job and the commit-msg hook in
+# hk.pkl, both convco with the policy in .convco.
+commits = "conventional"
+# Not run by the existing CI.
 actions = []
 shell = []
 toml = "none"
 typos = false
-# Baselined by default: only a new advisory blocks.
+# Not in ci.yml. Baselined by default: only a new advisory blocks.
 deps = "dependable"
 
-[baseline]
-# vibe-check runs ruff 0.17.7 from its tool map, while the existing CI runs the
-# ruff 0.14.6 locked in uv.lock. The newer ruff's defaults flag code the
-# existing CI accepts, so only findings new relative to the merge base block.
-"python.format" = true
-"python.lint" = true
+# Workspace crates only, like ci.yml; see `rust.fmt` above.
+[[repo.command]]
+name = "rustfmt"
+command = ["cargo", "fmt", "--check"]
