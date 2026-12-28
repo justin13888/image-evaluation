@@ -13,6 +13,8 @@ meson = "1.13.1"
 hyperfine = "2.0.0"
 # Enforces Conventional Commits (policy in .convco).
 "github:convco/convco" = "0.7.2"
+# Signed audits of settled code (.countersign/).
+"github:getkono/countersign" = "0.1.0-rc.3"
 
 [hooks]
 # Wire the git hooks (hk.pkl) automatically after `mise install`.
@@ -152,6 +154,10 @@ if [ -z "$(git rev-list "$base..HEAD")" ]; then
 fi
 convco check "$base..HEAD"
 '''
+
+[tasks.check-audits]
+description = "List audited files that changed since a person signed them (never fails)"
+run = "countersign check --report"
 
 [tasks.check]
 description = "All read-only format and lint checks"

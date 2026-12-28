@@ -21,6 +21,15 @@ hooks {
             }
         }
     }
+    // Say so when a commit changes audited code. A missing binary must not fail a
+    // commit that has already been made.
+    ["post-commit"] {
+        steps {
+            ["audited-code"] {
+                check = "countersign notice || true"
+            }
+        }
+    }
     ["pre-push"] {
         steps {
             ["test"] {
