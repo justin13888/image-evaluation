@@ -1,32 +1,28 @@
 # vibe-check configuration. Every key is documented by `vibe-check schema`.
 #
-# Side-by-side trial: this mirrors what .github/workflows/ci.yml checks today
-# (`mise run check-commits`, `mise run check` and `mise run test`), with one
-# omission and one addition:
-#   - the clang-format check of the C++ sources (`mise run check-fmt-cpp`) is
-#     not run here yet; #73 adds it as a `[[repo.command]]`.
-#   - `repo.dependable` runs here although ci.yml has no equivalent.
+# This is what CI runs (.github/workflows/vibe-check.yml). It covers
+# `mise run check-commits`, `mise run check` and `mise run test`, and adds
+# `repo.dependable`. Keep it in step with those tasks in mise.toml.
 version = 1
-# site/ is a JavaScript package, which ci.yml does not check.
+# site/ is a JavaScript package, which CI does not check.
 ignore = ["js"]
 
 [rust]
 # Off: `rust.fmt` runs `cargo fmt --all`, which also reaches the vendor/jxl-rs
 # path dependency, whose rustfmt.toml needs nightly. `repo.command.rustfmt`
-# below runs the command ci.yml runs instead.
+# below formats the workspace crates only.
 fmt = false
 # `cargo clippy -- -D warnings`.
 clippy = true
 # `cargo test`, default features only.
 test = "cargo"
 features = "default"
-# Not run by the existing CI.
+# Not part of `mise run check`.
 docs = false
 deny = false
-# Off: the existing CI does not audit advisories, and on this repository the
-# baseline cannot apply (the merge-base checkout has no submodules, so
-# `cargo deny` cannot resolve the vendor/jxl-rs path dependency there and every
-# pre-existing advisory would block).
+# Off: the baseline cannot apply here (the merge-base checkout has no
+# submodules, so `cargo deny` cannot resolve the vendor/jxl-rs path dependency
+# there and every pre-existing advisory would block).
 advisories = false
 msrv = false
 semver = false
@@ -37,24 +33,29 @@ unused-deps = false
 manager = "uv"
 # `ruff format --check .` and `ruff check .`.
 check = "ruff"
-# ty is a dev dependency but the existing CI does not run it.
+# ty is a dev dependency but `mise run check` does not run it.
 typecheck = "none"
 # `uv run pytest`.
 test = "pytest"
 
 [repo]
-# Same check as ci.yml's "Commit messages" job and the commit-msg hook in
-# hk.pkl, both convco with the policy in .convco.
+# Same check as `mise run check-commits` and the commit-msg hook in hk.pkl,
+# all convco with the policy in .convco.
 commits = "conventional"
-# Not run by the existing CI.
+# Not part of `mise run check`.
 actions = []
 shell = []
 toml = "none"
 typos = false
-# Not in ci.yml. Baselined by default: only a new advisory blocks.
+# Not part of `mise run check`. Baselined by default: only a new advisory blocks.
 deps = "dependable"
 
-# Workspace crates only, like ci.yml; see `rust.fmt` above.
+# Workspace crates only; see `rust.fmt` above.
 [[repo.command]]
 name = "rustfmt"
 command = ["cargo", "fmt", "--check"]
+
+# clang-format over the C++ sources, at the version pinned in mise.toml.
+[[repo.command]]
+name = "clang-format"
+command = ["mise", "run", "check-fmt-cpp"]

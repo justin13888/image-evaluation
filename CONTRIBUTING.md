@@ -4,7 +4,7 @@ Corrections matter most here. If we use your codec badly, please say so: name th
 
 ## Before you commit
 
-`mise run fix` formats and lints. `mise run check` and `mise run test` are what CI runs. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/); a hook checks them.
+`mise run fix` formats and lints. `mise run check` and `mise run test` must pass. CI runs the same checks through [vibe-check](https://github.com/getkono/vibe-check), set up in `vibe-check.toml`. Commit messages follow [Conventional Commits](https://www.conventionalcommits.org/); a hook checks them.
 
 ## Add a codec
 
