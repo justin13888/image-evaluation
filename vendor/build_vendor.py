@@ -22,7 +22,7 @@ PROJECT_ROOT = os.path.dirname(SCRIPT_DIR)
 VENDOR_DIR = SCRIPT_DIR
 
 sys.path.insert(0, PROJECT_ROOT)
-from bench_lib.toolchain import build_jobs, compiler_env  # noqa: E402
+from bench_lib.toolchain import build_jobs, compiler_env, cpu_target  # noqa: E402
 
 # Install prefixes
 INSTALL_COMMON = os.path.join(VENDOR_DIR, "install", "common")
@@ -50,7 +50,7 @@ STAMP_DIR = os.path.join(VENDOR_DIR, "install", "stamps")
 BUILD_DIR = os.environ.get("VENDOR_BUILD_DIR") or os.path.join(VENDOR_DIR, "build")
 
 # Compiler flags
-OPT_FLAGS = ["-O3", "-march=native", "-fPIC"]
+OPT_FLAGS = ["-O3", f"-march={cpu_target()}", "-fPIC"]
 
 # `cmake --build --parallel` without a number runs `make -j`, which has no job
 # limit and can exhaust memory on the large C++ codecs. Always pass one. The
@@ -385,7 +385,7 @@ def build_rav1d():
     os.makedirs(os.path.join(INSTALL_COMMON, "lib"), exist_ok=True)
 
     env = os.environ.copy()
-    env["RUSTFLAGS"] = "-C target-cpu=native"
+    env["RUSTFLAGS"] = f"-C target-cpu={cpu_target()}"
 
     print(f"  [{label}] Building librav1d.a...")
     run(
@@ -652,10 +652,12 @@ def source_state(src_dir):
 
 
 def machine_state():
-    """Compilers and CPU: every library is built with -march=native."""
+    """Compilers, and the CPU when the libraries are built for it."""
     state = [platform.machine()]
     for tool in (*compiler_env().values(), "rustc"):
         state.append(_output([*shlex.split(tool), "--version"]))
+    if cpu_target() != "native":
+        return state
     try:
         with open("/proc/cpuinfo") as f:
             lines = f.read().splitlines()

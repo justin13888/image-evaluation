@@ -22,6 +22,13 @@ def compiler_env() -> dict[str, str]:
     return {"CC": compiler("CC", "cc"), "CXX": compiler("CXX", "c++")}
 
 
+def cpu_target() -> str:
+    """The processor every codec is compiled for: this one, unless ``BENCH_CPU``
+    names another. CI sets it so that builds can be reused between its machines.
+    Nothing built that way may be timed."""
+    return os.environ.get("BENCH_CPU") or "native"
+
+
 def build_jobs(gigabytes_each: float) -> int:
     """How many build jobs fit in the memory that is free, up to one per core.
 
