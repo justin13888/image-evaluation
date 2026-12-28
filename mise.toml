@@ -9,7 +9,7 @@ pnpm = "12"
 "npm:wrangler" = "4.177.0"
 # Builds dav1d.
 meson = "1.13.1"
-# Measures time and peak memory. bench_lib/runner.py reads the JSON of 2.x only.
+# Measures time and peak memory. bench_lib/execution/timing.py reads the JSON of 2.x only.
 hyperfine = "2.0.0"
 # Enforces Conventional Commits (policy in .convco).
 "github:convco/convco" = "0.7.2"

@@ -1,8 +1,8 @@
 # Implementation tunables & operating points
 
-> **Generated** by `./bench docs` from `TUNABLE_SCHEMAS` in `bench_lib/models.py`. Do not edit by hand — run `./bench docs` to regenerate, and `./bench docs --check` verifies it is in sync.
+> **Generated** by `./bench docs` from `TUNABLE_SCHEMAS` in `bench_lib/catalog/schemas.py`. Do not edit by hand — run `./bench docs` to regenerate, and `./bench docs --check` verifies it is in sync.
 
-Every encoder is swept across one **quality/effort axis** (a rate-distortion curve for lossy encoders, a size-vs-effort curve for lossless ones). Secondary knobs are tested as distinct **variant series** (`impl@knob-value`, reusing the same binary): the **curated** set runs by default (`./bench run`, i.e. `--params variants`); `--params all` additionally sweeps every remaining enum/bool knob one-at-a-time; `--params axis` restores the legacy axis-only sweep. A knob marked † (and every row in *Intentionally not swept*) is deliberately held fixed — the reason is recorded so the decision lives in code (issue #4).
+Every encoder is swept across one **quality/effort axis** (a rate-distortion curve for lossy encoders, a size-vs-effort curve for lossless ones). Secondary knobs are tested as distinct **variant series** (`impl@knob-value`, reusing the same binary): the **curated** set runs by default (`./bench run`, i.e. `--params variants`); `--params all` additionally sweeps every remaining enum/bool knob one-at-a-time; `--params axis` sweeps the axis only. A knob marked † (and every row in *Intentionally not swept*) is deliberately held fixed — the reason is recorded so the decision lives in code.
 
 ## Encoders
 

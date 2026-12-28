@@ -1,4 +1,4 @@
-from bench_lib import system_info
+from bench_lib.execution import system_info
 
 
 def _cpus(root, speeds):

@@ -6,7 +6,7 @@ import json
 import pytest
 
 from bench_lib.analysis import sanity, tables
-from bench_lib.runner import _repeats
+from bench_lib.execution.timing import _repeats
 
 
 def _write(tmp_path, times, failed=0):

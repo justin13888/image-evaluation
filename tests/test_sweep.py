@@ -2,16 +2,13 @@
 
 import pytest
 
-from bench_lib.models import (
-    IMPLEMENTATIONS,
-    LOSSLESS_REFERENCE_ENCODERS,
-    REFERENCE_ENCODERS,
-    BenchmarkTask,
-    BenchmarkType,
-    ImageFormat,
-    schema_for,
-)
-from bench_lib.runner import _encoder_points, _select_timing_tasks
+from bench_lib.catalog.model import BenchmarkType, ImageFormat
+from bench_lib.catalog.references import LOSSLESS_REFERENCE_ENCODERS, REFERENCE_ENCODERS
+from bench_lib.catalog.registry import IMPLEMENTATIONS
+from bench_lib.catalog.schemas import schema_for
+from bench_lib.execution.sweep import _encoder_points
+from bench_lib.execution.task import BenchmarkTask
+from bench_lib.execution.timing import _select_timing_tasks
 
 
 def _decode_tasks(fmt):

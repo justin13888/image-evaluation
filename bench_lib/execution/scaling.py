@@ -27,18 +27,12 @@ from typing import Dict, List, Optional, Tuple
 import matplotlib.pyplot as plt
 import numpy as np
 
+from bench_lib.catalog.model import FORMAT_EXT_MAP, BenchmarkType, ImageFormat
+from bench_lib.catalog.references import REFERENCE_ENCODERS
+from bench_lib.catalog.registry import IMPLEMENTATIONS, find_implementation_by_name
+from bench_lib.catalog.schemas import schema_for
+from bench_lib.execution.task import BenchList, BenchmarkTask
 from bench_lib.imageprep import cached_encode, cached_ppm, image_pixels
-from bench_lib.models import (
-    FORMAT_EXT_MAP,
-    IMPLEMENTATIONS,
-    REFERENCE_ENCODERS,
-    BenchList,
-    BenchmarkTask,
-    BenchmarkType,
-    ImageFormat,
-    find_implementation_by_name,
-    schema_for,
-)
 
 # Default pixel-count ladder (megapixels), downscale-only. Capped at 2 MP so it
 # stays a genuine downscale of typical ~2.8 MP photographic sources (CLIC2025);

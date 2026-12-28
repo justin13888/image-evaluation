@@ -12,33 +12,31 @@ import traceback
 import tyro
 from colorama import init
 
-from bench_lib.models import (
-    CliEntry,
+from bench_lib.cli import (
+    CheckArgs,
     CleanArgs,
+    CliEntry,
     CompileArgs,
-    DocsArgs,
-    RunArgs,
     DatasetAddArgs,
     DatasetListArgs,
     DatasetSetupArgs,
-    CheckArgs,
+    DocsArgs,
     ExportArgs,
     ReadyArgs,
     TableArgs,
-)
-from bench_lib.runner import (
+    run_check,
     run_clean,
     run_compile,
-    run_docs,
     run_dataset_add,
     run_dataset_list,
     run_dataset_setup,
-    run_sweep,
-    run_check,
+    run_docs,
     run_export,
     run_ready,
     run_table,
 )
+from bench_lib.execution.run import run_sweep
+from bench_lib.study.options import RunArgs
 
 init(autoreset=True)
 

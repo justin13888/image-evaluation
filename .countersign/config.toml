@@ -29,11 +29,9 @@ paths = [
 # What is run, with which settings, and how it is measured.
 [scope.measuring]
 paths = [
-  "bench_lib/models.py",
-  "bench_lib/runner.py",
-  "bench_lib/rundir.py",
-  "bench_lib/host.py",
-  "bench_lib/system_info.py",
+  "bench_lib/catalog/**",
+  "bench_lib/study/**",
+  "bench_lib/execution/**",
 ]
 
 # How each codec is built and called.
@@ -42,7 +40,7 @@ paths = [
   "harness/**",
   "implementations/**",
   "vendor/build_vendor.py",
-  "bench_lib/build.py",
+  "bench_lib/execution/build.py",
   "bench_lib/toolchain.py",
 ]
 ignore = ["implementations/rust/*/Cargo.toml"]

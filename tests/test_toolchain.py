@@ -1,7 +1,8 @@
 import io
+
 import pytest
 
-from bench_lib.build import rust_build_env
+from bench_lib.execution.build import rust_build_env
 from bench_lib.toolchain import build_jobs, compiler
 
 

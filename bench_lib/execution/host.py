@@ -5,7 +5,7 @@ import os
 import platform
 from pathlib import Path
 
-from bench_lib.system_info import get_git_info, get_timing_conditions
+from bench_lib.execution.system_info import get_git_info, get_timing_conditions
 
 PASSED = "check-passed.json"
 

@@ -9,7 +9,7 @@ Corrections matter most here. If we use your codec badly, please say so: name th
 ## Add a codec
 
 1. Write a binary in `implementations/cpp/<name>` or `implementations/rust/<name>`. The harness in `harness/` provides the command line, so you only write `prepare` and `run`.
-2. Add it to `IMPLEMENTATIONS` in `bench_lib/models.py`, and its settings to `TUNABLE_SCHEMAS`. Use the codec's own defaults, and say why when you do not.
+2. Add it to `bench_lib/catalog/registry.py`, and its settings to `bench_lib/catalog/schemas.py`. Use the codec's own defaults, and say why when you do not.
 3. If its authors say what they tune for, add that to `bench_lib/analysis/targets.py` with a link.
 4. Run `./bench docs`, then try it: `./bench run --formats <format> --sample 1 --quick --perf off`.
 

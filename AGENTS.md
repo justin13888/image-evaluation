@@ -29,9 +29,10 @@ When you report a result:
 
 ## Change something
 
+- `docs/architecture.md` shows the layers. Each imports only the ones before it, and `tests/test_layers.py` checks that.
 - `mise run check` and `mise run test` must pass. Commits follow Conventional Commits; hooks enforce it.
 - Numbers shown anywhere come from `bench_lib/analysis/tables.py`. Do not compute them elsewhere.
-- After changing settings in `bench_lib/models.py`, run `./bench docs`.
+- After changing settings in `bench_lib/catalog/schemas.py`, run `./bench docs`.
 - A failed measurement is recorded as failed. Never replace it with a placeholder number.
 - `mise run bump-gamut [commit]` moves gamut. `mise run check-updates` lists what is out of date.
 

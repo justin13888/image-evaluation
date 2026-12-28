@@ -91,7 +91,7 @@ class LibJxlEncodeBench : public BenchmarkImplementation {
     JxlEncoderFrameSettingsSetOption(frame_settings,
                                      JXL_ENC_FRAME_SETTING_EFFORT, effort);
 
-    // Progressive / quality-constraint knobs (issue #4). Each -1 leaves the
+    // Progressive / quality-constraint knobs. Each -1 leaves the
     // encoder default untouched; decoding_speed (0..4) is always applied (0 =
     // the libjxl default, a no-op).
     if (progressive != -1) {

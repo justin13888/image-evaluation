@@ -25,7 +25,7 @@ impl BenchmarkImplementation for ZunePngBench {
         // No tunables: zune-png's encoder (<=0.5.2, via zune-inflate <=0.2.54) writes
         // STORED/uncompressed DEFLATE blocks and ignores EncoderOptions::effort, so there
         // is no compression knob to sweep. Output is ~24 bpp (raw 8-bit RGB) and is
-        // reported as a single lossless operating point (see bench_lib/models.py).
+        // reported as a single lossless operating point.
 
         Ok(Box::new(BenchContext {
             input_data,

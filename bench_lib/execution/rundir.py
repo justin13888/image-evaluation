@@ -13,8 +13,8 @@ from collections.abc import Iterable, Mapping
 from pathlib import Path
 from typing import Any
 
+from bench_lib.execution.task import BenchmarkTask
 from bench_lib.imageprep import file_digest
-from bench_lib.models import BenchmarkTask
 
 
 def task_id(task: BenchmarkTask) -> str:

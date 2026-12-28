@@ -10,15 +10,14 @@ fails CI if the committed file no longer matches the schemas.
 
 from typing import List
 
-from bench_lib.models import (
-    DECODER_SKIP_NOTES,
-    IMPLEMENTATIONS,
+from bench_lib.catalog.model import (
     BenchmarkType,
     ImageFormat,
     Implementation,
     TunableSchema,
-    schema_for,
 )
+from bench_lib.catalog.registry import IMPLEMENTATIONS
+from bench_lib.catalog.schemas import DECODER_SKIP_NOTES, schema_for
 
 # Stable presentation order (matches the ImageFormat enum).
 _FORMAT_ORDER: List[ImageFormat] = list(ImageFormat)
@@ -138,7 +137,7 @@ def render_tunables_markdown() -> str:
     out.append("# Implementation tunables & operating points\n")
     out.append(
         "> **Generated** by `./bench docs` from `TUNABLE_SCHEMAS` in "
-        "`bench_lib/models.py`. Do not edit by hand — run `./bench docs` to "
+        "`bench_lib/catalog/schemas.py`. Do not edit by hand — run `./bench docs` to "
         "regenerate, and `./bench docs --check` verifies it is in sync.\n"
     )
     out.append(
@@ -148,9 +147,9 @@ def render_tunables_markdown() -> str:
         "(`impl@knob-value`, reusing the same binary): the **curated** set runs by "
         "default (`./bench run`, i.e. `--params variants`); `--params all` "
         "additionally sweeps every remaining enum/bool knob one-at-a-time; "
-        "`--params axis` restores the legacy axis-only sweep. A knob marked † (and "
+        "`--params axis` sweeps the axis only. A knob marked † (and "
         "every row in *Intentionally not swept*) is deliberately held fixed — the "
-        "reason is recorded so the decision lives in code (issue #4).\n"
+        "reason is recorded so the decision lives in code.\n"
     )
 
     out.append("## Encoders\n")

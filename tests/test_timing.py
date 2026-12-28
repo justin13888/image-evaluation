@@ -6,13 +6,11 @@ import stat
 
 import pytest
 
-from bench_lib import runner
-from bench_lib.models import (
-    IMPLEMENTATIONS,
-    BenchmarkTask,
-    RunArgs,
-)
-from bench_lib.runner import _run_hyperfine_tasks, measure_memory
+from bench_lib.catalog.registry import IMPLEMENTATIONS
+from bench_lib.execution import run, timing
+from bench_lib.execution.task import BenchmarkTask
+from bench_lib.execution.timing import measure_memory, run_hyperfine_tasks
+from bench_lib.study.options import RunArgs
 
 SLEEP_S = 0.05
 
@@ -45,7 +43,7 @@ def _sleeping_task(tmp_path, iterations, warmup):
 
 def test_hyperfine_time_is_per_operation(tmp_path):
     task = _sleeping_task(tmp_path, iterations=4, warmup=2)
-    raw = _run_hyperfine_tasks([task], str(tmp_path), ["-N", "--runs", "2"], False)
+    raw = run_hyperfine_tasks([task], str(tmp_path), ["-N", "--runs", "2"], False)
     result = json.load(open(raw))["results"][0]
     # Whole-process time would be 6x; the wide bound tolerates a busy machine.
     assert result["passes"] == 6
@@ -88,7 +86,7 @@ def test_interrupted_timings_continue_where_they_stopped(tmp_path, monkeypatch):
     ]
     seconds = {t.name(): 20.0 for t in tasks}  # treated as slow, so few repeats
     timed = []
-    real = runner._run_hyperfine_chunk
+    real = timing._run_hyperfine_chunk
 
     def crash_on_third(chunk, *rest):
         if len(timed) == 2:
@@ -96,21 +94,21 @@ def test_interrupted_timings_continue_where_they_stopped(tmp_path, monkeypatch):
         timed.append(chunk[0].name())
         return real(chunk, *rest)
 
-    monkeypatch.setattr(runner, "_run_hyperfine_chunk", crash_on_third)
+    monkeypatch.setattr(timing, "_run_hyperfine_chunk", crash_on_third)
     with pytest.raises(KeyboardInterrupt):
-        runner._time_by_cost(tasks, seconds, 10, str(tmp_path), False)
+        timing._time_by_cost(tasks, seconds, 10, str(tmp_path), False)
     with open(tmp_path / "times.jsonl", "a") as f:
         f.write('{"command": "cut o')
 
     timed.clear()
-    monkeypatch.setattr(runner, "_run_hyperfine_chunk", real)
-    raw = runner._time_by_cost(tasks, seconds, 10, str(tmp_path), False)
+    monkeypatch.setattr(timing, "_run_hyperfine_chunk", real)
+    raw = timing._time_by_cost(tasks, seconds, 10, str(tmp_path), False)
     results = json.load(open(raw))["results"]
     assert [r["command"] for r in results] == [t.name() for t in tasks]
     # A second start, after everything is done, measures nothing.
-    monkeypatch.setattr(runner, "_run_hyperfine_chunk", crash_on_third)
+    monkeypatch.setattr(timing, "_run_hyperfine_chunk", crash_on_third)
     timed.extend(["x", "x"])
-    assert runner._time_by_cost(tasks, seconds, 10, str(tmp_path), False) == raw
+    assert timing._time_by_cost(tasks, seconds, 10, str(tmp_path), False) == raw
 
 
 def test_memory_is_not_measured_twice_but_failures_are_retried(tmp_path):
@@ -144,8 +142,8 @@ def test_unusable_hyperfine_is_refused_before_timing(
     _put_hyperfine_on_path(tmp_path, monkeypatch, body)
     task = _sleeping_task(tmp_path, iterations=1, warmup=0)
     for time in (
-        lambda: _run_hyperfine_tasks([task], str(tmp_path), [], False),
-        lambda: runner._time_by_cost([task], {task.name(): 1}, 1, str(tmp_path), False),
+        lambda: run_hyperfine_tasks([task], str(tmp_path), [], False),
+        lambda: timing._time_by_cost([task], {task.name(): 1}, 1, str(tmp_path), False),
     ):
         with pytest.raises(SystemExit):
             time()
@@ -157,7 +155,7 @@ def test_unusable_hyperfine_is_refused_before_timing(
 def test_missing_hyperfine_is_refused(tmp_path, monkeypatch, capsys):
     monkeypatch.setenv("PATH", str(tmp_path))
     with pytest.raises(SystemExit):
-        runner._require_hyperfine()
+        timing.require_hyperfine()
     assert "'hyperfine' not found" in capsys.readouterr().out
 
 
@@ -180,6 +178,6 @@ def test_a_run_that_times_checks_hyperfine_before_building(
         raise Built
 
     _put_hyperfine_on_path(tmp_path, monkeypatch, "echo hyperfine 1.20.0")
-    monkeypatch.setattr(runner, "build_projects", build)
+    monkeypatch.setattr(run, "build_projects", build)
     with pytest.raises(SystemExit if refused else Built):
-        runner.run_sweep(RunArgs(output=str(tmp_path / "run"), **options))
+        run.run_sweep(RunArgs(output=str(tmp_path / "run"), **options))

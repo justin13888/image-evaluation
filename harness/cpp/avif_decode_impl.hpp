@@ -13,7 +13,7 @@
 #include "benchmark_harness.hpp"
 
 /// The decoded YCbCr planes, before any colour conversion, as the file
-/// `_planes_exact` in bench_lib/runner.py reads:
+/// `_planes_exact` in bench_lib/execution/score.py reads:
 /// "YCBCR <width> <height> <depth> <420|422|444|400>\n", then Y, Cb and Cr
 /// without row padding. A sample is one byte at 8 bits, else two
 /// (little-endian).

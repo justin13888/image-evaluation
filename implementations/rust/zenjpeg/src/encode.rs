@@ -18,8 +18,7 @@ struct BenchContext {
 // into this harness -- jpegli's decoder rejects zenjpeg's XYB bitstream, and
 // zenjpeg's own decoder does not invert XYB->sRGB via the buffered decode API, so
 // the scored PPM is garbage. Rather than ship an unscoreable variant, zenjpeg is
-// benchmarked in YCbCr only; jpegli carries the XYB comparison. See
-// docs/zen-integration.md.
+// benchmarked in YCbCr only; jpegli carries the XYB comparison.
 
 impl BenchmarkImplementation for ZenjpegEncodeBench {
     fn name(&self) -> &'static str {

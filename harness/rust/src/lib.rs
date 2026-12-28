@@ -32,7 +32,7 @@ pub struct Args {
 
     /// Generic encoder/decoder tunable as `key=value`. Repeatable; the last
     /// occurrence of a key wins. Which keys an implementation honours depends on
-    /// the implementation (see its schema in `bench_lib/models.py`). Unknown
+    /// the implementation (see its schema in `bench_lib/catalog/schemas.py`). Unknown
     /// keys are ignored, so the orchestrator can pass a superset safely.
     #[arg(long = "param", value_parser = parse_kv)]
     pub params: Vec<(String, String)>,

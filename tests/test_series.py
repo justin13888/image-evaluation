@@ -5,16 +5,18 @@ import sys
 
 import pytest
 
-from bench_lib import runner
+from bench_lib.execution import score
 
 
 def test_variant_series_roundtrip():
-    """Secondary-knob variants (issue #4) are distinct series: their ``base@tag``
+    """Secondary-knob variants are distinct series: their ``base@tag``
     impl name must survive the ``BenchmarkTask.name()`` -> ``_parse_command_name``
     round-trip (so report/summary recover the right series, not a corrupted base
     curve), and ``schema_for`` must resolve them with the override folded in."""
-    from bench_lib.models import IMPLEMENTATIONS, BenchmarkTask, schema_for
-    from bench_lib.scaling import _parse_command_name
+    from bench_lib.catalog.registry import IMPLEMENTATIONS
+    from bench_lib.catalog.schemas import schema_for
+    from bench_lib.execution.scaling import _parse_command_name
+    from bench_lib.execution.task import BenchmarkTask
 
     assert [i for i in IMPLEMENTATIONS if i.variant_kind == "curated"], (
         "expected curated variants from _expand_variants()"
@@ -50,7 +52,8 @@ def test_libaom_tune_series():
     """libavif-encode (libaom backend) pins tune=iq on its base series and derives
     one series per comparison tune: ssim by default, ssimulacra2/psnr only under
     --full. SVT-AV1 shares the AVIF schema but must not receive the aom-only knob."""
-    from bench_lib.models import IMPLEMENTATIONS, schema_for
+    from bench_lib.catalog.registry import IMPLEMENTATIONS
+    from bench_lib.catalog.schemas import schema_for
 
     base = schema_for("libavif-encode")
     assert base.perf_preset.get("tune") == "iq", "base series must pin tune=iq"
@@ -78,7 +81,7 @@ def test_libaom_tune_series():
 def test_tunables_doc_in_sync():
     """docs/tunables.md must match what the schemas generate — the overview is the
     single in-code source of truth, so drift fails CI (run ./bench docs to fix)."""
-    from bench_lib.tunables_doc import render_tunables_markdown
+    from bench_lib.catalog.document import render_tunables_markdown
 
     path = os.path.join(os.path.dirname(__file__), "..", "docs", "tunables.md")
     assert os.path.exists(path), "docs/tunables.md missing — run ./bench docs"
@@ -96,7 +99,7 @@ def test_planes_exact(tmp_path):
     def compare(a, b):
         (tmp_path / "a").write_bytes(a)
         (tmp_path / "b").write_bytes(b)
-        return runner._planes_exact(str(tmp_path / "a"), str(tmp_path / "b"))
+        return score._planes_exact(str(tmp_path / "a"), str(tmp_path / "b"))
 
     # 3x1 in 4:2:0: three luma samples, and two in each chroma plane.
     golden = _planes(3, 1, 8, 420, [10, 11, 12, 1, 2, 3, 4])
@@ -128,12 +131,8 @@ def test_planes_exact(tmp_path):
 def _measure_fake_avif_decoder(tmp_path, monkeypatch, rgb, planes):
     """Measure a decoder that writes ``rgb`` and ``planes`` against a golden one
     that writes a grey pixel."""
-    from bench_lib.models import (
-        BenchmarkTask,
-        BenchmarkType,
-        ImageFormat,
-        Implementation,
-    )
+    from bench_lib.catalog.model import BenchmarkType, ImageFormat, Implementation
+    from bench_lib.execution.task import BenchmarkTask
 
     def decoder(name, rgb, planes):
         path = tmp_path / name
@@ -159,9 +158,9 @@ def _measure_fake_avif_decoder(tmp_path, monkeypatch, rgb, planes):
         b"P6\n1 1\n255\n\x80\x80\x80",
         _planes(1, 1, 8, 444, [128, 128, 128]),
     )
-    monkeypatch.setattr(runner, "find_implementation_by_name", lambda name: golden)
+    monkeypatch.setattr(score, "find_implementation_by_name", lambda name: golden)
     monkeypatch.setattr(
-        runner,
+        score,
         "_run_iqa",
         lambda *a, **k: {
             "ssimulacra2": 99.0,
@@ -189,8 +188,8 @@ def _measure_fake_avif_decoder(tmp_path, monkeypatch, rgb, planes):
     )
     staging = tmp_path / "staging"
     staging.mkdir()
-    metric, status = runner._measure_one(
-        task, str(staging), dict(os.environ), runner._new_golden_cache(str(staging))
+    metric, status = score._measure_one(
+        task, str(staging), dict(os.environ), score._new_golden_cache(str(staging))
     )
     assert metric is not None and metric["error"] is None, status
     assert [p.name for p in staging.iterdir()] == ["golden"], "temp files must go"

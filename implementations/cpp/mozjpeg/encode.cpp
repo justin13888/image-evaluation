@@ -15,7 +15,7 @@ class MozjpegEncodeBench : public BenchmarkImplementation {
     input_data = std::move(img.data);
 
     // Tunables: quality (1-100), progressive scan, chroma subsampling, and
-    // mozjpeg's trellis quantization (on by default; issue #4 tests it off).
+    // mozjpeg's trellis quantization (on by default).
     quality = param_int(args, "quality", 80);
     progressive = param_bool(args, "progressive", true);
     use_444 = (param_str(args, "subsampling", "420") == "444");

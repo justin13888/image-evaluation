@@ -9,9 +9,9 @@ import shlex
 import subprocess
 from typing import Any, Dict, Optional
 
+from bench_lib.paths import PROJECT_ROOT
 from bench_lib.toolchain import compiler_env
 
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VENDOR_COMMON = os.path.join(PROJECT_ROOT, "vendor", "install", "common")
 VENDOR_MOZJPEG = os.path.join(PROJECT_ROOT, "vendor", "install", "mozjpeg")
 VENDOR_LIBJPEG_TURBO = os.path.join(PROJECT_ROOT, "vendor", "install", "libjpeg-turbo")
@@ -129,7 +129,7 @@ def get_physical_cores() -> int:
 def physical_core_cpu_ids() -> list[int]:
     """One logical-CPU id per physical core, ordered ascending.
 
-    The basis for CPU pinning (issue: rigorous-timing affinity): each returned id
+    The basis for CPU pinning: each returned id
     is a distinct physical core's representative logical CPU (the lowest-numbered
     SMT sibling), so a ``taskset -c <id>`` confines work to one physical core
     without an SMT sibling stealing the pipeline. On Linux this picks the min
@@ -273,7 +273,7 @@ def get_compiler_versions() -> Dict[str, str]:
     return versions
 
 
-def _detect_mimalloc_version() -> str:
+def detect_mimalloc_version() -> str:
     """Parse mimalloc version from the vendored header (MI_MALLOC_VERSION)."""
     header = os.path.join(PROJECT_ROOT, "vendor", "mimalloc", "include", "mimalloc.h")
     try:
@@ -360,7 +360,7 @@ def get_library_versions() -> Dict[str, str]:
 
     libraries["jpegli"] = _detect_jpegli_version()
 
-    libraries["mimalloc"] = _detect_mimalloc_version()
+    libraries["mimalloc"] = detect_mimalloc_version()
     libraries["hyperfine"] = "unknown"
 
     try:

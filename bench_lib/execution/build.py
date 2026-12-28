@@ -12,17 +12,12 @@ from typing import Literal, Optional
 
 from colorama import Fore
 
-from bench_lib.models import (
-    IMPLEMENTATIONS,
-    NULL_IMPLEMENTATIONS,
-    ImageFormat,
-    Implementation,
-    safe_print,
-)
+from bench_lib.catalog.model import ImageFormat, Implementation
+from bench_lib.catalog.registry import IMPLEMENTATIONS, NULL_IMPLEMENTATIONS
+from bench_lib.console import safe_print
+from bench_lib.paths import PROJECT_ROOT
 from bench_lib.toolchain import build_jobs, compiler_env, cpu_target
 
-# Project root (directory containing bench_lib/)
-PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
 VENDOR_DIR = os.path.join(PROJECT_ROOT, "vendor")
 VENDOR_COMMON = os.path.join(VENDOR_DIR, "install", "common")
 # Vendored build tools (nasm) install here. build_vendor.py sets this on PATH

@@ -22,17 +22,11 @@ from typing import Dict, List, Tuple
 
 import matplotlib.pyplot as plt
 
+from bench_lib.catalog.model import BenchmarkType, ImageFormat
+from bench_lib.catalog.registry import find_implementation_by_name
+from bench_lib.catalog.schemas import quality_label, schema_for
+from bench_lib.execution.task import BenchList, BenchmarkMetrics, BenchmarkTask
 from bench_lib.imageprep import cached_ppm, image_pixels
-from bench_lib.models import (
-    BenchList,
-    BenchmarkMetrics,
-    BenchmarkTask,
-    BenchmarkType,
-    ImageFormat,
-    find_implementation_by_name,
-    quality_label,
-    schema_for,
-)
 
 # Fixed resolution for the effort sweep: one downscale per source so the
 # high-effort end stays affordable and times are comparable at a common size.

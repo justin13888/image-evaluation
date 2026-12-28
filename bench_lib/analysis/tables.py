@@ -23,11 +23,8 @@ from bench_lib.analysis.bdrate import (
     verdict,
 )
 from bench_lib.analysis.targets import tuned_on
-from bench_lib.models import (
-    decode_approx_expected,
-    decode_judged_on_planes,
-    is_effort_series,
-)
+from bench_lib.catalog.references import decode_approx_expected, decode_judged_on_planes
+from bench_lib.catalog.schemas import is_effort_series
 
 Row = dict[str, Any]
 

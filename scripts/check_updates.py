@@ -2,7 +2,7 @@
 """
 Report benchmarked implementations that have a newer upstream release.
 
-Each dependency source needs its own method (issue #67):
+Each dependency source needs its own method:
   - Vendored git submodules are pinned to release tags, so the pinned commit is
     matched to its tag via `git ls-remote --tags` and compared against the newest
     stable tag sharing that tag's prefix (`v`, `nasm-`, or none).

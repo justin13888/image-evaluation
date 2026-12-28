@@ -8,9 +8,8 @@ import os
 import tempfile
 import tomllib
 
-import pytest
-
 import check_updates
+import pytest
 from check_updates import (
     BENCHMARKED_CRATES,
     BETA_TAG_RULES,

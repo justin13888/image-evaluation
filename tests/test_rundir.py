@@ -4,9 +4,10 @@ import json
 
 import pytest
 
-from bench_lib import runner
-from bench_lib.models import IMPLEMENTATIONS, BenchmarkTask
-from bench_lib.rundir import RunDir, in_shard, index_tasks, parse_shard
+from bench_lib.catalog.registry import IMPLEMENTATIONS
+from bench_lib.execution import workers
+from bench_lib.execution.rundir import RunDir, in_shard, index_tasks, parse_shard
+from bench_lib.execution.task import BenchmarkTask
 
 
 @pytest.fixture
@@ -103,8 +104,8 @@ def test_bad_shards_are_refused(text):
 
 
 def test_workers_are_limited_by_memory(monkeypatch):
-    monkeypatch.setattr(runner, "get_physical_cores", lambda: 16)
-    monkeypatch.setattr(runner, "_available_memory", lambda: 11 * 10**9)
-    assert runner._resolve_jobs(None, 999, 2_800_000) == 11
-    assert runner._resolve_jobs(None, 999, 61_000_000) == 1
-    assert runner._resolve_jobs(4, 999, 61_000_000) == 4
+    monkeypatch.setattr(workers, "get_physical_cores", lambda: 16)
+    monkeypatch.setattr(workers, "_available_memory", lambda: 11 * 10**9)
+    assert workers.resolve_jobs(None, 999, 2_800_000) == 11
+    assert workers.resolve_jobs(None, 999, 61_000_000) == 1
+    assert workers.resolve_jobs(4, 999, 61_000_000) == 4
