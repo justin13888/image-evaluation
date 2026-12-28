@@ -801,7 +801,7 @@ checksum = "77ce24cb58228fbb8aa041425bb1050850ac19177686ea6e0f41a70416f56fdb"
 [[package]]
 name = "gamut-bitstream"
 version = "0.3.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "gamut-core",
 ]
@@ -809,12 +809,12 @@ dependencies = [
 [[package]]
 name = "gamut-codec-abi"
 version = "1.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 
 [[package]]
 name = "gamut-color"
 version = "4.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "gamut-core",
  "gamut-dsp",
@@ -823,7 +823,7 @@ dependencies = [
 [[package]]
 name = "gamut-core"
 version = "4.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "thiserror 2.0.24",
 ]
@@ -831,7 +831,7 @@ dependencies = [
 [[package]]
 name = "gamut-deflate"
 version = "1.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "gamut-core",
  "miniz_oxide 0.9.1",
@@ -840,12 +840,12 @@ dependencies = [
 [[package]]
 name = "gamut-dsp"
 version = "3.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 
 [[package]]
 name = "gamut-jpeg"
 version = "1.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "gamut-bitstream",
  "gamut-codec-abi",
@@ -857,7 +857,7 @@ dependencies = [
 [[package]]
 name = "gamut-jxl"
 version = "1.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "gamut-codec-abi",
  "gamut-color",
@@ -868,7 +868,7 @@ dependencies = [
 [[package]]
 name = "gamut-jxl-sys"
 version = "0.3.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "cmake",
  "jpegxl-src",
@@ -877,7 +877,7 @@ dependencies = [
 [[package]]
 name = "gamut-png"
 version = "1.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "crc32fast",
  "gamut-codec-abi",
@@ -888,7 +888,7 @@ dependencies = [
 [[package]]
 name = "gamut-riff"
 version = "1.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "gamut-core",
 ]
@@ -896,7 +896,7 @@ dependencies = [
 [[package]]
 name = "gamut-webp"
 version = "1.0.0"
-source = "git+https://github.com/visualcommons/gamut?rev=9c4744a87c5f43570c4391414f825db4a97145a0#9c4744a87c5f43570c4391414f825db4a97145a0"
+source = "git+https://github.com/visualcommons/gamut?rev=97234fcf75ba8c576b47c45cd9e2b883866cd9a3#97234fcf75ba8c576b47c45cd9e2b883866cd9a3"
 dependencies = [
  "gamut-bitstream",
  "gamut-codec-abi",
