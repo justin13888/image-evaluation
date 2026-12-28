@@ -388,7 +388,9 @@ def _quality_section(qual_dir: str) -> Optional[dict]:
         "bit-reproducible across independent decoders, so a high <b>PSNR vs "
         "golden</b> (&asymp;&nbsp;50+&nbsp;dB) means <b>faithful, not broken</b>; "
         "AV1/AVIF and VP8/WebP use normative integer transforms, so for those "
-        "bit-exact is required.</div>"
+        "bit-exact is required. The compare is on RGB, though, so an AVIF decoder "
+        "with its own YCbCr-to-RGB conversion (<code>gamut-avif-decode</code>) can "
+        "be flagged for one-level rounding differences.</div>"
         "<div id='q-decoders'></div></div>",
         "<div class='q-panel' data-graph-group='bdrate' hidden>"
         "<p class='q-note'>Negative = fewer bits for equal quality (better). "

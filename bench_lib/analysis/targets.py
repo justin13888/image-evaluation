@@ -31,6 +31,10 @@ TARGETS = {
         "Its own psychovisual measure (its default)",
         "https://docs.rs/rav1e/0.8.1/rav1e/prelude/enum.Tune.html",
     ),
+    "gamut-avif-encode": Target(
+        "SSIMULACRA2",
+        "https://github.com/visualcommons/gamut/blob/97234fcf75ba8c576b47c45cd9e2b883866cd9a3/crates/gamut-avif/STATUS.md",
+    ),
     "mozjpeg-encode": Target("PSNR-HVS (its default)", _MOZJPEG),
     "jpegli-encode": Target("Butteraugli and SSIMULACRA", _JPEGLI),
     "libjxl-encode": Target("Butteraugli", _LIBJXL),

@@ -50,7 +50,7 @@ We call an encoder **smaller** or **larger** only when both metrics agree, both 
 
 ## What a clean run does not prove
 
-The codecs agreed on opaque 8-bit photos. These are not tested:
+The codecs agreed on opaque 8-bit photos, apart from the small decoder differences described below the list. These are not tested:
 
 - colour profiles, EXIF, and other metadata
 - transparency, animation, grayscale and palettes
@@ -59,6 +59,8 @@ The codecs agreed on opaque 8-bit photos. These are not tested:
 - a bug shared by a format's reference encoder and decoder
 
 JPEG and lossy JPEG XL allow decoders to differ slightly, so a decoder with a very high but finite PSNR is not broken. WebP and AVIF do not allow it.
+
+For AVIF, that rule covers the decoded YCbCr pixels, not the conversion to RGB that follows. We compare RGB, so a decoder that does its own conversion can be marked as not bit-exact even though it decoded correctly. `gamut-avif-decode` does this: in our check of 123 files, its YCbCr always matched libavif's, but in 53 files a few RGB samples differed by one level.
 
 ## Disclosure
 

@@ -4,6 +4,8 @@ Which image format and encoder makes the smallest photos at the same quality, an
 
 This repository measures JPEG, WebP, AVIF, JPEG XL and PNG [codecs](docs/codecs.md) written in C, C++ and Rust, and builds the site at [imageeval.justinchung.net](https://imageeval.justinchung.net). Only software codecs are covered.
 
+The `gamut` codecs are measured at the commit pinned in [`Cargo.toml`](Cargo.toml), not at a release. For `gamut-avif` that is version 3.0.0 plus later unreleased work, and its public API is not frozen yet.
+
 ## Run it
 
 You need Linux, [mise](https://mise.jdx.dev/), [Rust](https://rustup.rs/), and a C/C++ toolchain. If something is missing, the first command prints what to install.

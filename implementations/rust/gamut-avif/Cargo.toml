@@ -1,0 +1,20 @@
+[package]
+name = "bench-gamut-avif"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "bench-gamut-avif-encode"
+path = "src/encode.rs"
+
+[[bin]]
+name = "bench-gamut-avif-decode"
+path = "src/decode.rs"
+
+[dependencies]
+benchmark-harness = { path = "../../../harness/rust" }
+# Pure-Rust AVIF codec (MIT OR Apache-2.0). Its public API is not frozen yet, so
+# `mise run bump-gamut` may need changes here.
+gamut-avif.workspace = true
+gamut-core.workspace = true
+anyhow = "1.0"
