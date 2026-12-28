@@ -1,63 +1,41 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use anyhow::{Result, anyhow};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
+use std::path::Path;
 use zune_core::bit_depth::BitDepth;
 use zune_core::colorspace::ColorSpace;
 use zune_core::options::EncoderOptions;
 use zune_jpegxl::JxlSimpleEncoder;
 
-struct ZuneJxlBench;
-
-struct BenchContext {
-    input_data: Vec<u8>,
-    width: usize,
-    height: usize,
-    effort: u8,
+benchmark_harness::settings! {
+    effort: u8, "upstream:EncoderOptions::set_effort", 0..=127;
 }
 
-impl BenchmarkImplementation for ZuneJxlBench {
-    fn name(&self) -> &'static str {
-        "zune-jpegxl-encode"
+struct Encoder {
+    photo: Rgb,
+    options: EncoderOptions,
+}
+
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, threads: Threads) -> Result<Self> {
+        let photo = read_ppm(input)?;
+        let (width, height) = (photo.width as usize, photo.height as usize);
+        let options = EncoderOptions::new(width, height, ColorSpace::RGB, BitDepth::Eight)
+            .set_num_threads(u8::try_from(threads.count()).unwrap_or(u8::MAX));
+        benchmark_harness::apply!(options, settings: effort => set_effort);
+        Ok(Self { photo, options })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (w, h, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)
-            .context("Failed to decode input PPM")?;
-        let width = w as usize;
-        let height = h as usize;
-        let input_data = rgb;
-
-        let effort = args.param_u32("effort", 4) as u8;
-
-        Ok(Box::new(BenchContext {
-            input_data,
-            width,
-            height,
-            effort,
-        }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let options = EncoderOptions::new(ctx.width, ctx.height, ColorSpace::RGB, BitDepth::Eight)
-            .set_effort(ctx.effort);
-        let encoder = JxlSimpleEncoder::new(&ctx.input_data, options);
-
-        // Create output buffer - estimate size needed
-        let estimated_size = ctx.input_data.len() * 2;
-        let mut output = vec![0u8; estimated_size];
-
-        let bytes_written = encoder
-            .encode(&mut output[..])
-            .context("Failed to encode JXL")?;
-
-        output.truncate(bytes_written);
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let mut output = Vec::new();
+        JxlSimpleEncoder::new(&self.photo.pixels, self.options)
+            .encode(&mut output)
+            .map_err(|error| anyhow!("{error:?}"))?;
         Ok(output)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(ZuneJxlBench)
+    benchmark_harness::main::<Encoder>()
 }

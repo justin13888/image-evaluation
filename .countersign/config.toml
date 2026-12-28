@@ -8,7 +8,14 @@ base = "origin/master"
 warn = ["Cargo.toml", "pyproject.toml", "mise.toml", "implementations/rust/*/Cargo.toml"]
 
 # Never signed: nobody reads a lock file line by line.
-generated = ["Cargo.lock", "uv.lock", "site/pnpm-lock.yaml"]
+generated = [
+  "Cargo.lock",
+  "uv.lock",
+  "site/pnpm-lock.yaml",
+  "site/src/tables.ts",
+  "bench_lib/catalog/settings.py",
+  "implementations/*/*/settings.json",
+]
 
 # In the order to audit them. A mistake in the first scopes changes published
 # numbers without anything looking wrong.

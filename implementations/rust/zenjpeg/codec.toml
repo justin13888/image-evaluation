@@ -1,0 +1,32 @@
+format = "jpeg"
+language = "rust"
+about = "JPEG in pure Rust, with quantization like jpegli's or mozjpeg's."
+# Whether it can use more than one, at this version and as built here.
+threads = "Left out of our build"
+
+[[upstream]]
+crate = "zenjpeg"
+types = ["EncoderConfig", "DecodeConfig"]
+bodies = ["ChromaSubsampling"]
+cited = ["src/encode/encoder_types.rs"]
+
+[excluded]
+"DecodeConfig::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"EncoderConfig::{add_*,encode_record,record_history,with_segments}" = "Describes the picture."
+"EncoderConfig::{color_mode,sharp_yuv,optimize_huffman,scan_mode,scan_strategy,optimize_scans,force_baseline}" = "Another way to set color, downsampling, huffman or scans."
+"EncoderConfig::{restart_mcu_rows*,force_restart_markers}" = "Restart markers only add bytes. They help with damaged files."
+"EncoderConfig::{custom_huffman_tables,tables,quant_table_config,trellis}" = "Tables and numbers of one's own. optimization and quant_source choose them."
+"EncoderConfig::{with_internal_params,edge_padding_internal}" = "For experts only or internal, says zenjpeg."
+"EncoderConfig::{boundary_rd,parallel}" = "Needs a Cargo feature that is off unless asked."
+"EncoderConfig::tiny_file_mode" = "Only for tiny pictures."
+"EncoderConfig::aq_mode" = "Takes a type that zenjpeg does not export."
+
+[[recommended]]
+encoder = "zenjpeg-encode"
+settings = { optimization = "hybrid-progressive" }
+says = "What its middle effort, “balanced”, stands for."
+source = "zenjpeg/src/encode/encoder_types.rs"
+
+[[tuned_on]]
+metric = "Butteraugli and SSIMULACRA2"
+source = "zenjpeg/src/encode/encoder_types.rs"

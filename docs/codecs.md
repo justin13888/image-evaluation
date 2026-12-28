@@ -1,91 +1,101 @@
-# Codecs we test
+# Codecs
 
-We include modern formats and their most competitive implementations.
+<!-- Written by ./bench docs from implementations/*/*/. Do not edit. -->
 
-> **Note:** HEIF is excluded due to licensing constraints and lack of competitive open implementations.
+Every codec runs on one thread and is built from source with the same compiler options. *Threads* says whether it could use more.
 
 ## JPEG
 
-| Implementation    | Language | Notes                                                                                                                       |
-| :---------------- | :------- | :-------------------------------------------------------------------------------------------------------------------------- |
-| **libjpeg-turbo** | C        | Industry standard, SIMD-optimized                                                                                           |
-| **mozjpeg**       | C        | *Optimized for compression ratio, not speed.* Included for completeness; expect slower encode times by design.              |
-| **jpegli**        | C++      | Google's perceptually-tuned JPEG encoder from [google/jpegli](https://github.com/google/jpegli) (it left libjxl in v0.12). It has no releases, so the `vendor/jpegli` submodule is pinned to a commit. Encoder only.   |
-| **jpeg-decoder**  | Rust     | Pure Rust JPEG decoder used in [image-rs](https://github.com/image-rs/image)                                                |
-| **zune-jpeg**     | Rust     | Pure-Rust JPEG decoder used in [zune-image](https://github.com/etemesi254/zune-image)                                       |
-| **jpeg-encoder**  | Rust     | Pure-Rust JPEG encoder used in [zune-image](https://github.com/etemesi254/zune-image). AVX2 (SIMD) feature flag is enabled. |
-| **image-jpeg**    | Rust     | JPEG encoder from the `image` crate (`image::codecs::jpeg::JpegEncoder`). Encoder-only; no progressive or subsampling control. |
-| **gamut-jpeg**    | Rust     | Pure-Rust codec from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](../METHODOLOGY.md#disclosure)). Encoder with jpegli-style adaptive quantization (base), a `trellis` series and an `xyb` series; decoder. |
-| **zenjpeg**       | Rust     | Pure-Rust [jpegli](https://github.com/google/jpegli) port from [imazen/zenjpeg](https://github.com/imazen/zenjpeg). **AGPL-3.0.** Encoder (quality/progressive/subsampling) and decoder (decoder is prerelease). |
+| About | Programs | Built from | Language | Threads |
+| --- | --- | --- | --- | --- |
+| JPEG in pure Rust, with quantization like jpegli's or mozjpeg's. | `gamut-jpeg-encode`<br>`gamut-jpeg-lossless-encode`<br>`gamut-jpeg-decode` | gamut-jpeg 1.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | No |
+| The JPEG encoder of the image crate. | `image-jpeg-encode` | image 0.25.10 (MIT OR Apache-2.0) | rust | No |
+| JPEG decoder in pure Rust. | `jpeg-decoder-decode` | jpeg-decoder 0.3.2 (MIT OR Apache-2.0) | rust | Yes, with little or no gain in a quick test |
+| JPEG encoder in pure Rust. | `jpeg-encoder-encode` | jpeg-encoder 0.7.1 ((MIT OR Apache-2.0) AND IJG) | rust | No |
+| Google's JPEG encoder, tuned by perceptual metrics. It has no releases, so it is pinned to a commit. Its decoder only scores XYB files, which other decoders show in wrong colours. | `jpegli-decode`<br>`jpegli-encode` | jpegli at c7d342c25d (BSD-3-Clause) | c++ | No |
+| The JPEG library most software uses. | `libjpeg-turbo-decode` (reference)<br>`libjpeg-turbo-encode` (reference) | libjpeg-turbo 3.2.2 at 1c00544ba9 (IJG AND BSD-3-Clause) | c | No |
+| Mozilla's JPEG encoder. It trades speed for smaller files on purpose. | `mozjpeg-decode`<br>`mozjpeg-encode` | mozjpeg 4.1.5 at 6c9f0897af (IJG AND BSD-3-Clause) | c | No |
+| JPEG in pure Rust, with quantization like jpegli's or mozjpeg's. | `zenjpeg-encode`<br>`zenjpeg-decode` | zenjpeg 0.9.1 (AGPL-3.0-only OR LicenseRef-Imazen-Commercial) | rust | Left out of our build |
+| JPEG decoder in pure Rust, used by the image crate. | `zune-jpeg-decode` | zune-core 0.5.6 (MIT OR Apache-2.0 OR Zlib)<br>zune-jpeg 0.5.19 (MIT OR Apache-2.0 OR Zlib) | rust | No |
 
 ## PNG
 
-| Implementation | Language | Notes                                     |
-| :------------- | :------- | :---------------------------------------- |
-| **libpng**     | C        | Reference implementation                  |
-| **spng**       | C        | "Simple PNG", speed-optimized. *Encoder does not expose a compression-level control.* |
-| **png**        | Rust     | Standard `image-rs` crate                 |
-| **zune-png**   | Rust     | Highly optimized pure Rust implementation |
-| **gamut-png**  | Rust     | Pure-Rust lossless codec from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](../METHODOLOGY.md#disclosure)). Encoder swept over its four effort presets; decoder. |
-| **zenpng**     | Rust     | Pure-Rust lossless codec from [imazen/zenpng](https://github.com/imazen/zenpng). **AGPL-3.0.** Encoder + decoder; swept over its 0–200 compression-effort axis (`zopfli` feature off, so the multi-minute high-effort presets are excluded from the sweep). |
-| **oxipng**     | Rust     | Lossless PNG optimizer from [oxipng/oxipng](https://github.com/oxipng/oxipng) (**MIT**). Encoder-only; built single-threaded (`parallel` feature off) and encodes optimized PNGs directly from raw pixels, swept over its optimization-level axis (`-o 0..6`, `max`). Zopfli backend and Adam7 interlacing are `--full`-only variants. |
+| About | Programs | Built from | Language | Threads |
+| --- | --- | --- | --- | --- |
+| PNG in pure Rust. | `gamut-png-encode`<br>`gamut-png-decode` | gamut-png 1.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | Yes, with little or no gain in a quick test |
+| The png crate, as the image crate uses it. | `image-png-decode`<br>`image-png-encode` | image 0.25.10 (MIT OR Apache-2.0)<br>png 0.18.1 (MIT OR Apache-2.0) | rust | No |
+| The reference for PNG. | `libpng-decode` (reference)<br>`libpng-encode` (reference) | libpng 1.6.59 at cd952f49f9 (libpng-2.0) | c | No |
+| PNG optimizer. Here it writes the file straight from the pixels. | `oxipng-encode` | oxipng 10.2.1 (MIT) | rust | Left out of our build |
+| A PNG library made for speed. | `spng-decode`<br>`spng-encode` | spng 0.7.4 at fb768002d4 (BSD-2-Clause) | c | No |
+| PNG in pure Rust. | `zenpng-encode`<br>`zenpng-decode` | zenpng 0.2.1 (AGPL-3.0-only OR LicenseRef-Imazen-Commercial) | rust | Yes. In a quick test it kept 4 to 12 cores busy. |
+| PNG in pure Rust. | `zune-png-decode`<br>`zune-png-encode` | zune-core 0.5.6 (MIT OR Apache-2.0 OR Zlib)<br>zune-png 0.5.4 (MIT OR Apache-2.0 OR Zlib) | rust | No |
 
-## WEBP
+## WebP
 
-| Implementation | Language | Notes                         |
-| :------------- | :------- | :---------------------------- |
-| **libwebp**    | C        | Reference implementation      |
-| **image-webp** | Rust     | *Lossless-only (crate limitation) — no quality axis; contributes a single lossless operating point to the compression-efficiency view.* |
-| **gamut-webp** | Rust     | Pure-Rust WebP from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](../METHODOLOGY.md#disclosure)). Lossy VP8 and lossless VP8L (separate `gamut-webp-lossless` series) encoders; decoder. |
-| **zenwebp**    | Rust     | Pure-Rust WebP from [imazen/zenwebp](https://github.com/imazen/zenwebp). **AGPL-3.0.** Lossy VP8 (quality + method) and lossless VP8L (separate `zenwebp-lossless` series) encoders, plus a decoder. |
+| About | Programs | Built from | Language | Threads |
+| --- | --- | --- | --- | --- |
+| WebP in pure Rust. | `gamut-webp-encode`<br>`gamut-webp-lossless-encode`<br>`gamut-webp-decode` | gamut-webp 1.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | The lossless encoder: yes. In a quick test it kept 4 to 12 cores busy. |
+| The WebP codec of the image crate. | `image-webp-decode`<br>`image-webp-encode` | image 0.25.10 (MIT OR Apache-2.0)<br>image-webp 0.2.5 (MIT OR Apache-2.0) | rust | No |
+| The reference for WebP. | `libwebp-decode` (reference)<br>`libwebp-encode` (reference) | libwebp 1.6.0 at 4fa2191233 (BSD-3-Clause) | c | Yes, not measured |
+| WebP in pure Rust. | `zenwebp-encode`<br>`zenwebp-lossless-encode`<br>`zenwebp-decode` | zenwebp 0.5.2 ((AGPL-3.0-only OR LicenseRef-Imazen-Commercial) AND (MIT OR Apache-2.0)) | rust | No |
 
 ## AVIF
 
-| Implementation | Language | Notes                                     |
-| :------------- | :------- | :---------------------------------------- |
-| **libavif**    | C        | Reference (AOM/dav1d backend). The encoder's base series pins libaom `tune=iq` (libavif's default for lossy stills on libaom ≥ 3.13); `tune-ssim` runs by default and `tune-ssimulacra2` / `tune-psnr` under `--full`. Only `iq` uses libavif's IQ quality→QP table, so compare tunes as RD curves, not at equal `quality`. |
-| **dav1d**      | C/Asm    | Decoder via libavif (dav1d backend)       |
-| **libgav1**    | C++      | Decoder via libavif (libgav1 backend)     |
-| **SVT-AV1**    | C        | Encoder via libavif (SVT-AV1 backend). The base series uses its own default tune (PSNR); `tune-iq` is its still-image mode. |
-| **rav1e**      | Rust     | Encoder. *Film grain synthesis not yet implemented (tracked as a TODO).* |
-| **gamut-avif** | Rust     | Pure-Rust AVIF from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](../METHODOLOGY.md#disclosure)). Encoder with its own defaults (4:2:0, effort 2); decoder. Version 3.0.0 plus later unreleased work, at the commit pinned in `Cargo.toml`. *Its public API is not frozen yet.* The decoder's AV1 output matches libavif's, but its RGB conversion is its own and can differ by one level in a few samples; the report lists that difference separately. |
-| **rav1d**      | Rust     | Decoder (Rust port of dav1d). *Drop-in dav1d replacement; linked at binary level.* |
+| About | Programs | Built from | Language | Threads |
+| --- | --- | --- | --- | --- |
+| VideoLAN's AV1 decoder, called through libavif. | `dav1d-decode` | dav1d 1.5.5-137-gfea53428 at fea5342874 (BSD-2-Clause)<br>libavif 1.4.2 at c5240fc79f (BSD-2-Clause) | c | Yes, not measured |
+| AVIF in pure Rust. Its API is not frozen yet. Its conversion to RGB is its own and can differ by one level. | `gamut-avif-encode`<br>`gamut-avif-decode` | gamut-avif 3.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | Only for images split into tiles, which is off unless asked |
+| The reference for AVIF. Encodes with libaom and decodes with dav1d. | `libavif-decode` (reference)<br>`libavif-encode` (reference) | aom 3.15.3 at b141d9c45d (BSD-2-Clause)<br>libavif 1.4.2 at c5240fc79f (BSD-2-Clause) | c | Yes, not measured |
+| Google's AV1 decoder, called through libavif. | `libgav1-decode` | libavif 1.4.2 at c5240fc79f (BSD-2-Clause)<br>libgav1 0.20.0 at c05bf9be66 (Apache-2.0) | c++ | Yes, not measured |
+| A Rust port of dav1d, called through libavif. | `rav1d-decode` | libavif 1.4.2 at c5240fc79f (BSD-2-Clause)<br>rav1d 1.1.0 at 782dab2135 (BSD-2-Clause) | rust | Yes, not measured |
+| AV1 encoder in Rust. | `rav1e-encode` | rav1e 0.8.1 (BSD-2-Clause) | rust | Only for images split into tiles, which is off unless asked |
+| Intel and Netflix's AV1 encoder, called through libavif. | `svt-av1-encode` | SVT-AV1 4.3.0 at e3d63405f9 (BSD-3-Clause-Clear)<br>libavif 1.4.2 at c5240fc79f (BSD-2-Clause) | c | Yes, not measured |
 
 ## JPEG XL
 
-| Implementation  | Language | Notes                    |
-| :-------------- | :------- | :----------------------- |
-| **libjxl**      | C++      | Reference implementation |
-| **jxl-oxide**   | Rust     | Pure Rust decoder        |
-| **jxl-rs**      | Rust     | libjxl's official Rust decoder (vendored submodule) |
-| **gamut-jxl**   | Rust     | Encoder from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](../METHODOLOGY.md#disclosure)). It wraps libjxl, built from its own bundled source, so the two should tie while both use the same release. Its decoder wraps jxl-rs and is not benchmarked separately. |
-| **jixel**       | Rust     | Pure-Rust encoder from [awxkee/jixel](https://github.com/awxkee/jixel) (**BSD-3-Clause OR Apache-2.0**), which began as a port of libjxl-tiny. Lossy and lossless (separate `jixel-lossless` series), with its own defaults. `effort` numbers its named speeds from 1 (`UltraFast`) to 7 (`ExtraSlow`); the default is 3 (`Fast`). These are not libjxl's effort levels. No decoder. |
-| **zune-jpegxl** | Rust     | Lossless only: it ignores the quality setting. A port of libjxl's fast lossless mode |
+| About | Programs | Built from | Language | Threads |
+| --- | --- | --- | --- | --- |
+| Encodes with its own copy of libjxl, so the two should tie. Also has a small lossless encoder in pure Rust. Decodes with jxl-rs. | `gamut-jxl-encode`<br>`gamut-jxl-pure-encode`<br>`gamut-jxl-decode` | gamut-jxl 1.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | The libjxl encoder: yes. In a quick test it kept 4 to 12 cores busy. |
+| JPEG XL encoder in pure Rust that began as a port of libjxl-tiny. Its effort counts its named speeds from 1 (UltraFast) to 7 (ExtraSlow), which are not libjxl's. | `jixel-encode` | jixel 0.6.0 (BSD-3-Clause OR Apache-2.0) | rust | Yes, not measured |
+| JPEG XL decoder in pure Rust. | `jxl-oxide-decode` | jxl-oxide 0.12.6 (MIT OR Apache-2.0) | rust | Yes. In a quick test it kept 4 to 12 cores busy. |
+| The libjxl authors' decoder in Rust. | `jxl-rs-decode` | jxl 0.8.0 (BSD-3-Clause) | rust | No |
+| The reference for JPEG XL. | `libjxl-decode` (reference)<br>`libjxl-encode` (reference) | libjxl 0.13.0 at 5a7da83447 (BSD-3-Clause) | c++ | Yes. In a quick test it kept 4 to 12 cores busy. |
+| A port of libjxl's fast lossless encoder. | `zune-jpegxl-encode` | zune-core 0.5.6 (MIT OR Apache-2.0 OR Zlib)<br>zune-jpegxl 0.5.5 (MIT OR Apache-2.0 OR Zlib) | rust | Yes. In a quick test it kept 4 to 12 cores busy. |
 
-## Threads
+## What encoders are tuned for
 
-Everything is timed on one thread, because most codecs have no other mode and one core is the fair comparison. This table is about the versions and build options used here.
+An encoder does well on the metric it was tuned with. This is what the authors say.
 
-| Codec | More than one thread |
-| :-- | :-- |
-| libjxl, gamut-jxl (encode), jxl-oxide, gamut-webp (lossless), zenpng, zune-jpegxl | Yes. In a quick test they kept 4 to 12 cores busy. |
-| gamut-png, zenpng (decode), jpeg-decoder | Yes, but they gained little or nothing in that test. |
-| libaom, SVT-AV1, dav1d, rav1d, libgav1 (through libavif) | Supported, not measured |
-| rav1e, gamut-avif | Only for images split into tiles, which we do not do |
-| libwebp, jixel | Supported, not measured |
-| oxipng, zenjpeg | Supported, but left out of our build |
-| libjpeg-turbo, mozjpeg, jpegli, libpng, spng, png, image-webp, image-jpeg, jpeg-encoder, zune-jpeg, zune-png, zenwebp, gamut-jpeg | We know of no such mode |
+| Codec | With | Tuned for | Source |
+| --- | --- | --- | --- |
+| jpegli | always | Butteraugli and SSIMULACRA2 | <https://arxiv.org/abs/2403.18589> |
+| mozjpeg | always | PSNR-HVS | `mozjpeg/cjpeg.c` |
+| zenjpeg | always | Butteraugli and SSIMULACRA2 | `zenjpeg/src/encode/encoder_types.rs` |
+| zenwebp | always | Butteraugli and SSIMULACRA2 | `zenwebp/src/encoder/api.rs` |
+| gamut-avif | always | SSIMULACRA2 and PSNR | `gamut-avif/STATUS.md` |
+| libavif | tune=iq | SSIMULACRA2, then checked by eye | `aom/CHANGELOG` |
+| libavif | tune=ssimulacra2 | SSIMULACRA2 | `aom/CHANGELOG` |
+| libavif | tune=ssim | SSIM | `aom/aom/aomcx.h` |
+| libavif | tune=psnr | PSNR | `aom/aom/aomcx.h` |
+| rav1e | tune=psychovisual | Its own psychovisual measure | `rav1e/src/bin/common.rs` |
+| rav1e | tune=psnr | PSNR | `rav1e/src/bin/common.rs` |
+| svt-av1 | tune=iq | Still images, metric not stated | `SVT-AV1/Docs/Parameters.md` |
+| svt-av1 | tune=psnr | PSNR | `SVT-AV1/Docs/Parameters.md` |
+| gamut-jxl | always | Butteraugli, as it runs libjxl | <https://github.com/libjxl/libjxl/blob/main/doc/encode_effort.md> |
+| jixel | always | SSIMULACRA2 | `jixel/src/encode_image.rs` |
+| libjxl | always | Butteraugli | `libjxl/doc/encode_effort.md` |
 
-To try one, pass `--threads 0` (all cores) to its binary.
+## What authors recommend for photos
 
-## Notes on the "zen" codecs
+Each is measured as its own series. Encoders that are not listed recommend nothing beyond their defaults.
 
-`zenjpeg`, `zenpng` and `zenwebp` are **AGPL-3.0**. This repository is MIT, but a benchmark binary that links one of them is covered by the AGPL if you distribute it.
-
-- **zenjpeg's XYB mode is not measured.** jpegli's decoder rejects those files, and zenjpeg's own decoder does not convert them back to sRGB (0.8.4, July 2026). `jpegli-encode@xyb` covers XYB.
-- **zenavif is not included.** Its decoder, `rav1d-safe` 0.5.7, crashed in about 10% of our decodes (June 2026).
-- **zenjxl is not included.** Version 0.2.1 needed a `jxl-encoder` release that was not on crates.io (June 2026).
-
-## Every setting
-
-[`tunables.md`](tunables.md) lists each codec's settings, which ones we sweep, and why the others are left out. It is generated by `./bench docs`.
+| Encoder | Settings | They say | Source |
+| --- | --- | --- | --- |
+| jpegli-encode | subsampling=444 | What its own tool, cjpegli, does unless told otherwise. | `jpegli/tools/cjpegli.cc` |
+| zenjpeg-encode | optimization=hybrid-progressive | What its middle effort, “balanced”, stands for. | `zenjpeg/src/encode/encoder_types.rs` |
+| gamut-webp-encode | preset=photo | The preset for “an outdoor photograph with natural lighting”. | `gamut-webp/src/config/lossy_preset.rs` |
+| libwebp-encode | preset=photo | The preset for an “outdoor photograph, with natural lighting”. | `libwebp/src/webp/encode.h` |
+| libwebp-encode | method=4, quality=75.0 | Level 6 of 9, “a good default level”. | `libwebp/src/webp/encode.h` |
+| zenwebp-encode | preset=photo | “Best for landscapes, nature, and outdoor scenes.” | `zenwebp/src/encoder/api.rs` |
+| rav1e-encode | still_picture=True | Its “still picture mode”. | `rav1e/src/bin/common.rs` |
+| svt-av1-encode | tune=iq | The only tune described as “still image only”. | `SVT-AV1/Docs/Parameters.md` |

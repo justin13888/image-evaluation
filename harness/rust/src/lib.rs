@@ -1,200 +1,147 @@
+//! Everything the Rust codecs share: the command line, the timed loop, and the
+//! list of settings. A codec writes only [`Codec`] and [`settings!`].
+
+mod settings;
+
+pub use settings::{NoSettings, Setting, Settings, Value, parse_choice};
+
 use anyhow::{Context, Result};
 use clap::Parser;
 use std::fs;
-use std::path::PathBuf;
-use std::str::FromStr;
-
-#[cfg(feature = "mimalloc")]
-use mimalloc::MiMalloc;
+use std::path::{Path, PathBuf};
 
 #[cfg(feature = "mimalloc")]
 #[global_allocator]
-static GLOBAL: MiMalloc = MiMalloc;
+static GLOBAL: mimalloc::MiMalloc = mimalloc::MiMalloc;
 
-/// Parse a `--param key=value` argument. Splits on the first `=` only, so values
-/// may themselves contain `=`. The error type is `String`, which clap accepts
-/// (`String: Into<Box<dyn Error + Send + Sync>>`).
-fn parse_kv(s: &str) -> Result<(String, String), String> {
-    match s.split_once('=') {
-        Some((k, v)) if !k.is_empty() => Ok((k.to_string(), v.to_string())),
-        _ => Err(format!("invalid --param (expected key=value): {s}")),
+/// How many threads a codec may use. `--threads 0` means one per core.
+#[derive(Clone, Copy, Debug)]
+pub struct Threads(std::num::NonZeroUsize);
+
+impl Threads {
+    fn from_argument(count: usize) -> Result<Self> {
+        Ok(Self(match std::num::NonZeroUsize::new(count) {
+            Some(count) => count,
+            None => std::thread::available_parallelism()?,
+        }))
     }
+
+    pub fn count(self) -> usize {
+        self.0.get()
+    }
+
+    pub fn non_zero(self) -> std::num::NonZeroUsize {
+        self.0
+    }
+}
+
+/// One encoder or decoder. The value holds the loaded input.
+pub trait Codec: Sized {
+    type Settings: Settings;
+
+    /// Read the input and check the settings. Not repeated.
+    fn prepare(input: &Path, settings: Self::Settings, threads: Threads) -> Result<Self>;
+
+    /// Encode or decode once, and return the whole output file.
+    fn run(&mut self) -> Result<Vec<u8>>;
 }
 
 #[derive(Parser, Debug)]
-#[command(author, version, about, long_about = None)]
-pub struct Args {
+#[command(version)]
+struct Args {
     #[arg(long)]
-    pub input: PathBuf,
+    input: PathBuf,
 
     #[arg(long)]
-    pub output: PathBuf,
+    output: PathBuf,
 
-    /// Generic encoder/decoder tunable as `key=value`. Repeatable; the last
-    /// occurrence of a key wins. Which keys an implementation honours depends on
-    /// the implementation (see its schema in `bench_lib/catalog/schemas.py`). Unknown
-    /// keys are ignored, so the orchestrator can pass a superset safely.
-    #[arg(long = "param", value_parser = parse_kv)]
-    pub params: Vec<(String, String)>,
+    /// A codec setting as `key=value`. Repeatable. Unknown names and values that
+    /// do not fit are errors. A setting that is not given keeps the library's default.
+    #[arg(long = "param", value_name = "KEY=VALUE")]
+    params: Vec<String>,
 
     #[arg(long, default_value_t = 10)]
-    pub iterations: u32,
+    iterations: u32,
 
     #[arg(long, default_value_t = 2)]
-    pub warmup: u32,
+    warmup: u32,
 
     #[arg(long, default_value_t = 0)]
-    pub threads: usize,
+    threads: usize,
 
+    /// Do not write the output, only checksum it.
     #[arg(long)]
-    pub discard: bool,
+    discard: bool,
 }
 
-impl Args {
-    /// Look up a tunable by key. The last occurrence wins (last-write semantics
-    /// for a repeated `--param key=...`).
-    pub fn param(&self, key: &str) -> Option<&str> {
-        self.params
-            .iter()
-            .rev()
-            .find(|(k, _)| k == key)
-            .map(|(_, v)| v.as_str())
+/// The program of every codec. `--describe` prints its settings as JSON.
+pub fn main<C: Codec>() -> Result<()> {
+    if std::env::args().nth(1).as_deref() == Some("--describe") {
+        println!("{}", settings::describe::<C::Settings>());
+        return Ok(());
     }
-
-    /// Tunable as a string, or `default` if absent.
-    pub fn param_str(&self, key: &str, default: &str) -> String {
-        self.param(key).unwrap_or(default).to_string()
-    }
-
-    /// Tunable parsed via `FromStr`, falling back to `default` if absent or
-    /// unparseable (a warning is printed to stderr in the latter case).
-    pub fn param_parsed<T: FromStr>(&self, key: &str, default: T) -> T {
-        match self.param(key) {
-            Some(raw) => raw.parse().unwrap_or_else(|_| {
-                eprintln!("warning: could not parse --param {key}={raw}; using default");
-                default
-            }),
-            None => default,
-        }
-    }
-
-    /// Tunable as `u32`, or `default` if absent/unparseable.
-    pub fn param_u32(&self, key: &str, default: u32) -> u32 {
-        self.param_parsed(key, default)
-    }
-
-    /// Tunable as `f32`, or `default` if absent/unparseable.
-    pub fn param_f32(&self, key: &str, default: f32) -> f32 {
-        self.param_parsed(key, default)
-    }
-
-    /// Tunable as a boolean. Present-but-non-truthy values are `false`; absent
-    /// keys return `default`. Truthy values: `1`, `true`, `yes`, `on`.
-    pub fn param_bool(&self, key: &str, default: bool) -> bool {
-        match self.param(key) {
-            Some(raw) => matches!(
-                raw.to_ascii_lowercase().as_str(),
-                "1" | "true" | "yes" | "on"
-            ),
-            None => default,
-        }
-    }
-}
-
-pub trait BenchmarkImplementation {
-    fn name(&self) -> &'static str;
-
-    /// Called once before the loop to prepare any resources (e.g. loading the image/data)
-    /// Returns a context object that is passed to each iteration.
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>>;
-
-    /// The core operation to benchmark (encode or decode).
-    /// `context` is the object returned by `prepare`.
-    /// Should return the output bytes.
-    fn run(&self, args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>>;
-}
-
-pub fn main<I: BenchmarkImplementation>(impl_: I) -> Result<()> {
     let args = Args::parse();
-
-    // Set thread count environment variables before any threads are spawned.
+    let settings = settings::from_arguments::<C::Settings>(&args.params)?;
     if args.threads > 0 {
-        // SAFETY: called at program start before any threads are spawned.
+        // SAFETY: no other thread exists yet.
         unsafe {
             std::env::set_var("RAYON_NUM_THREADS", args.threads.to_string());
             std::env::set_var("OMP_NUM_THREADS", args.threads.to_string());
         }
     }
+    let threads = Threads::from_argument(args.threads)?;
+    let mut codec = C::prepare(&args.input, settings, threads).context("cannot prepare")?;
 
-    let mut context = impl_
-        .prepare(&args)
-        .context("Failed to prepare benchmark")?;
-
-    // Warmup
     for _ in 0..args.warmup {
-        let _ = impl_
-            .run(&args, context.as_mut())
-            .context("Warmup iteration failed")?;
+        codec.run().context("a warm-up pass failed")?;
     }
-
-    // Measurement loop
     for _ in 0..args.iterations {
-        let output = impl_
-            .run(&args, context.as_mut())
-            .context("Benchmark iteration failed")?;
-
+        let output = codec.run().context("a pass failed")?;
         if args.discard {
-            let mut hasher = crc32fast::Hasher::new();
-            hasher.update(&output);
-            let checksum = hasher.finalize();
-            // Prevent optimization
-            std::hint::black_box(checksum);
+            // Reading the output keeps the compiler from skipping the work.
+            std::hint::black_box(crc32fast::hash(&output));
         } else if !output.is_empty() {
-            fs::write(&args.output, &output).context("Failed to write output")?;
+            fs::write(&args.output, &output).context("cannot write the output")?;
         }
     }
-
     Ok(())
 }
 
-/// Encodes RGB pixel data as PPM P6 format (8-bit per channel).
-///
-/// # Arguments
-/// * `width` - Image width in pixels
-/// * `height` - Image height in pixels
-/// * `rgb_data` - RGB pixel data (3 bytes per pixel, row-major order)
-///
-/// # Returns
-/// A vector containing the complete PPM file (header + pixel data)
-pub fn encode_ppm_rgb8(width: u32, height: u32, rgb_data: &[u8]) -> Result<Vec<u8>> {
-    use std::io::Write;
-
-    let expected_size = (width as usize) * (height as usize) * 3;
-    if rgb_data.len() != expected_size {
-        anyhow::bail!(
-            "RGB data size mismatch: expected {} bytes, got {}",
-            expected_size,
-            rgb_data.len()
-        );
-    }
-
-    let mut output = Vec::with_capacity(20 + rgb_data.len());
-    write!(&mut output, "P6\n{} {}\n255\n", width, height)?;
-    output.write_all(rgb_data)?;
-    Ok(output)
+/// A photo as 8-bit RGB, one row after the other.
+pub struct Rgb {
+    pub width: u32,
+    pub height: u32,
+    pub pixels: Vec<u8>,
 }
 
-/// Decodes a PPM P6 file (8-bit per channel) to RGB pixel data.
-///
-/// # Arguments
-/// * `path` - Path to the PPM file
-///
-/// # Returns
-/// A tuple containing (width, height, rgb_data)
-pub fn decode_ppm_rgb8(path: &std::path::Path) -> Result<(u32, u32, Vec<u8>)> {
-    let input_data = fs::read(path).context("Failed to read input file")?;
-    let img = image::load_from_memory_with_format(&input_data, image::ImageFormat::Pnm)
-        .context("Failed to decode input PPM")?;
-    let rgb = img.to_rgb8();
-    Ok((rgb.width(), rgb.height(), rgb.to_vec()))
+/// Read a binary PPM.
+pub fn read_ppm(path: &Path) -> Result<Rgb> {
+    let file = fs::read(path).with_context(|| format!("cannot read {}", path.display()))?;
+    let image = image::load_from_memory_with_format(&file, image::ImageFormat::Pnm)
+        .context("not a PPM image")?;
+    let rgb = image.to_rgb8();
+    Ok(Rgb {
+        width: rgb.width(),
+        height: rgb.height(),
+        pixels: rgb.into_vec(),
+    })
+}
+
+/// Read an encoded file.
+pub fn read_file(path: &Path) -> Result<Vec<u8>> {
+    fs::read(path).with_context(|| format!("cannot read {}", path.display()))
+}
+
+/// 8-bit RGB as a binary PPM.
+pub fn write_ppm(width: u32, height: u32, pixels: &[u8]) -> Result<Vec<u8>> {
+    let expected = width as usize * height as usize * 3;
+    anyhow::ensure!(
+        pixels.len() == expected,
+        "{width}x{height} RGB needs {expected} bytes, got {}",
+        pixels.len()
+    );
+    let mut output = format!("P6\n{width} {height}\n255\n").into_bytes();
+    output.reserve_exact(pixels.len());
+    output.extend_from_slice(pixels);
+    Ok(output)
 }

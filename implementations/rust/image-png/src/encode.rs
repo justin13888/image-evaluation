@@ -1,74 +1,63 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use anyhow::{Result, ensure};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
 use image::codecs::png::{CompressionType, FilterType, PngEncoder};
-use image::ImageEncoder;
-use std::io::BufWriter;
+use image::{ExtendedColorType, ImageEncoder};
+use std::path::Path;
 
-struct ImagePngBench;
+benchmark_harness::settings! {
+    compression: CompressionType, "upstream:CompressionType", {
+        "uncompressed" => CompressionType::Uncompressed,
+        "fast" => CompressionType::Fast,
+        "default" => CompressionType::Default,
+        "best" => CompressionType::Best,
+    };
+    // A number instead of a word.
+    level: u8, "upstream:CompressionType", 1..=9;
+    filter: FilterType, "upstream:FilterType", {
+        "none" => FilterType::NoFilter,
+        "sub" => FilterType::Sub,
+        "up" => FilterType::Up,
+        "average" => FilterType::Avg,
+        "paeth" => FilterType::Paeth,
+        "adaptive" => FilterType::Adaptive,
+    };
+}
 
-struct BenchContext {
-    rgb_data: Vec<u8>,
-    width: u32,
-    height: u32,
+struct Encoder {
+    photo: Rgb,
     compression: CompressionType,
     filter: FilterType,
 }
 
-impl BenchmarkImplementation for ImagePngBench {
-    fn name(&self) -> &'static str {
-        "image-png-encode"
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, _: Threads) -> Result<Self> {
+        ensure!(
+            settings.compression.is_none() || settings.level.is_none(),
+            "give either compression or level"
+        );
+        let level = settings.level.map(CompressionType::Level);
+        Ok(Self {
+            photo: read_ppm(input)?,
+            compression: settings.compression.or(level).unwrap_or_default(),
+            filter: settings.filter.unwrap_or_default(),
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb_data) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-
-        // Compression effort + row filter (PNG is lossless; no quality axis).
-        let compression = match args.param_str("compression", "default").as_str() {
-            "fast" => CompressionType::Fast,
-            "best" => CompressionType::Best,
-            _ => CompressionType::Default,
-        };
-        let filter = match args.param_str("filter", "adaptive").as_str() {
-            "none" => FilterType::NoFilter,
-            "sub" => FilterType::Sub,
-            "up" => FilterType::Up,
-            "avg" => FilterType::Avg,
-            "paeth" => FilterType::Paeth,
-            _ => FilterType::Adaptive,
-        };
-
-        Ok(Box::new(BenchContext {
-            rgb_data,
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let mut output = Vec::new();
+        let encoder = PngEncoder::new_with_quality(&mut output, self.compression, self.filter);
+        let Rgb {
             width,
             height,
-            compression,
-            filter,
-        }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let mut output = Vec::with_capacity(ctx.rgb_data.len() / 2);
-        {
-            let writer = BufWriter::new(&mut output);
-            let encoder = PngEncoder::new_with_quality(writer, ctx.compression, ctx.filter);
-            encoder
-                .write_image(
-                    &ctx.rgb_data,
-                    ctx.width,
-                    ctx.height,
-                    image::ColorType::Rgb8.into(),
-                )
-                .context("Failed to encode PNG")?;
-        }
-
+            pixels,
+        } = &self.photo;
+        encoder.write_image(pixels, *width, *height, ExtendedColorType::Rgb8)?;
         Ok(output)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(ImagePngBench)
+    benchmark_harness::main::<Encoder>()
 }

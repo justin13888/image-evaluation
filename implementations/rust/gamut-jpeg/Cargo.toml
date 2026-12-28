@@ -1,11 +1,16 @@
 [package]
 name = "bench-gamut-jpeg"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-gamut-jpeg-encode"
 path = "src/encode.rs"
+
+[[bin]]
+name = "bench-gamut-jpeg-lossless-encode"
+path = "src/encode_lossless.rs"
 
 [[bin]]
 name = "bench-gamut-jpeg-decode"
@@ -17,3 +22,6 @@ benchmark-harness = { path = "../../../harness/rust" }
 gamut-jpeg.workspace = true
 gamut-core.workspace = true
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

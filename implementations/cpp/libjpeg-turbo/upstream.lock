@@ -1,0 +1,298 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+libjpeg-turbo = "1c00544ba99ec151c3f4aa3c93c099f9079950cc"
+
+[about.libjpeg-turbo]
+release = "3.2.2"
+license = "IJG AND BSD-3-Clause"
+
+[items.J_DCT_METHOD]
+code = "enum { JDCT_ISLOW, JDCT_IFAST, JDCT_FLOAT }"
+setting = false
+
+[items."jpeg_compress_struct::Ah"]
+code = "int Ss, Se, Ah, Al;"
+doc = "progressive/lossless JPEG parameters for scan"
+
+[items."jpeg_compress_struct::Al"]
+code = "int Ss, Se, Ah, Al;"
+doc = "progressive/lossless JPEG parameters for scan"
+
+[items."jpeg_compress_struct::CCIR601_sampling"]
+code = "boolean CCIR601_sampling;"
+doc = "TRUE=first samples are cosited"
+
+[items."jpeg_compress_struct::JFIF_major_version"]
+code = "UINT8 JFIF_major_version;"
+doc = "What to write for the JFIF version number"
+
+[items."jpeg_compress_struct::JFIF_minor_version"]
+code = "UINT8 JFIF_minor_version;"
+
+[items."jpeg_compress_struct::MCU_membership"]
+code = "int MCU_membership[C_MAX_BLOCKS_IN_MCU];"
+
+[items."jpeg_compress_struct::MCU_rows_in_scan"]
+code = "JDIMENSION MCU_rows_in_scan;"
+doc = "# of MCU rows in the image"
+
+[items."jpeg_compress_struct::MCUs_per_row"]
+code = "JDIMENSION MCUs_per_row;"
+doc = "# of MCUs across the image"
+
+[items."jpeg_compress_struct::Se"]
+code = "int Ss, Se, Ah, Al;"
+doc = "progressive/lossless JPEG parameters for scan"
+
+[items."jpeg_compress_struct::Ss"]
+code = "int Ss, Se, Ah, Al;"
+doc = "progressive/lossless JPEG parameters for scan"
+
+[items."jpeg_compress_struct::X_density"]
+code = "UINT16 X_density;"
+doc = "Horizontal pixel density"
+
+[items."jpeg_compress_struct::Y_density"]
+code = "UINT16 Y_density;"
+doc = "Vertical pixel density"
+
+[items."jpeg_compress_struct::ac_huff_tbl_ptrs"]
+code = "JHUFF_TBL *ac_huff_tbl_ptrs[NUM_HUFF_TBLS];"
+
+[items."jpeg_compress_struct::arith_ac_K"]
+code = "UINT8 arith_ac_K[NUM_ARITH_TBLS];"
+doc = "Kx values for AC arith-coding tables"
+
+[items."jpeg_compress_struct::arith_code"]
+code = "boolean arith_code;"
+doc = "TRUE=arithmetic coding, FALSE=Huffman"
+
+[items."jpeg_compress_struct::arith_dc_L"]
+code = "UINT8 arith_dc_L[NUM_ARITH_TBLS];"
+doc = "L values for DC arith-coding tables"
+
+[items."jpeg_compress_struct::arith_dc_U"]
+code = "UINT8 arith_dc_U[NUM_ARITH_TBLS];"
+doc = "U values for DC arith-coding tables"
+
+[items."jpeg_compress_struct::block_size"]
+code = "int block_size;"
+doc = "the basic DCT block size: 1..16"
+
+[items."jpeg_compress_struct::blocks_in_MCU"]
+code = "int blocks_in_MCU;"
+doc = "# of data units per MCU"
+
+[items."jpeg_compress_struct::cconvert"]
+code = "struct jpeg_color_converter *cconvert;"
+
+[items."jpeg_compress_struct::coef"]
+code = "struct jpeg_c_coef_controller *coef;"
+
+[items."jpeg_compress_struct::comp_info"]
+code = "jpeg_component_info *comp_info;"
+
+[items."jpeg_compress_struct::comps_in_scan"]
+code = "int comps_in_scan;"
+doc = "These fields are valid during any one scan. They describe the components and MCUs actually appearing in the scan. # of JPEG components in this scan"
+
+[items."jpeg_compress_struct::cur_comp_info"]
+code = "jpeg_component_info *cur_comp_info[MAX_COMPS_IN_SCAN];"
+
+[items."jpeg_compress_struct::data_precision"]
+code = "int data_precision;"
+doc = "bits of precision in image data"
+
+[items."jpeg_compress_struct::dc_huff_tbl_ptrs"]
+code = "JHUFF_TBL *dc_huff_tbl_ptrs[NUM_HUFF_TBLS];"
+
+[items."jpeg_compress_struct::dct_method"]
+code = "J_DCT_METHOD dct_method;"
+doc = "DCT algorithm selector"
+
+[items."jpeg_compress_struct::density_unit"]
+code = "UINT8 density_unit;"
+doc = "These three values are not used by the JPEG code, merely copied into the JFIF APP0 marker. density_unit can be 0 for unknown, 1 for dots/inch, or 2 for dots/cm. Note that the pixel aspect ratio is defined by X_density/Y_density even when density_unit=0. JFIF code for pixel size units"
+
+[items."jpeg_compress_struct::dest"]
+code = "struct jpeg_destination_mgr *dest;"
+doc = "Destination for compressed data"
+
+[items."jpeg_compress_struct::do_fancy_downsampling"]
+code = "boolean do_fancy_downsampling;"
+doc = "TRUE=apply fancy downsampling"
+
+[items."jpeg_compress_struct::downsample"]
+code = "struct jpeg_downsampler *downsample;"
+
+[items."jpeg_compress_struct::entropy"]
+code = "struct jpeg_entropy_encoder *entropy;"
+
+[items."jpeg_compress_struct::fdct"]
+code = "struct jpeg_forward_dct *fdct;"
+
+[items."jpeg_compress_struct::image_height"]
+code = "JDIMENSION image_height;"
+doc = "input image height"
+
+[items."jpeg_compress_struct::image_width"]
+code = "JDIMENSION image_width;"
+doc = "input image width"
+
+[items."jpeg_compress_struct::in_color_space"]
+code = "J_COLOR_SPACE in_color_space;"
+doc = "colorspace of input image"
+
+[items."jpeg_compress_struct::input_components"]
+code = "int input_components;"
+doc = "# of color components in input image"
+
+[items."jpeg_compress_struct::input_gamma"]
+code = "double input_gamma;"
+doc = "image gamma of input image"
+
+[items."jpeg_compress_struct::jpeg_color_space"]
+code = "J_COLOR_SPACE jpeg_color_space;"
+doc = "colorspace of JPEG image"
+
+[items."jpeg_compress_struct::jpeg_height"]
+code = "JDIMENSION jpeg_height;"
+doc = "scaled JPEG image height"
+
+[items."jpeg_compress_struct::jpeg_width"]
+code = "JDIMENSION jpeg_width;"
+doc = "scaled JPEG image width"
+
+[items."jpeg_compress_struct::lim_Se"]
+code = "int lim_Se;"
+doc = "min( Se, DCTSIZE2-1 )"
+
+[items."jpeg_compress_struct::main"]
+code = "struct jpeg_c_main_controller *main;"
+
+[items."jpeg_compress_struct::marker"]
+code = "struct jpeg_marker_writer *marker;"
+
+[items."jpeg_compress_struct::master"]
+code = "struct jpeg_comp_master *master;"
+doc = "Links to compression subobjects (methods and private variables of modules)"
+
+[items."jpeg_compress_struct::max_h_samp_factor"]
+code = "int max_h_samp_factor;"
+doc = "largest h_samp_factor"
+
+[items."jpeg_compress_struct::max_v_samp_factor"]
+code = "int max_v_samp_factor;"
+doc = "largest v_samp_factor"
+
+[items."jpeg_compress_struct::min_DCT_h_scaled_size"]
+code = "int min_DCT_h_scaled_size;"
+doc = "smallest DCT_h_scaled_size of any component"
+
+[items."jpeg_compress_struct::min_DCT_v_scaled_size"]
+code = "int min_DCT_v_scaled_size;"
+doc = "smallest DCT_v_scaled_size of any component"
+
+[items."jpeg_compress_struct::natural_order"]
+code = "const int *natural_order;"
+doc = "natural-order position array"
+
+[items."jpeg_compress_struct::next_scanline"]
+code = "JDIMENSION next_scanline;"
+doc = "0 .. image_height-1"
+
+[items."jpeg_compress_struct::num_components"]
+code = "int num_components;"
+doc = "# of color components in JPEG image"
+
+[items."jpeg_compress_struct::num_scans"]
+code = "int num_scans;"
+doc = "# of entries in scan_info array"
+
+[items."jpeg_compress_struct::optimize_coding"]
+code = "boolean optimize_coding;"
+doc = "TRUE=optimize entropy encoding parms"
+
+[items."jpeg_compress_struct::prep"]
+code = "struct jpeg_c_prep_controller *prep;"
+
+[items."jpeg_compress_struct::progressive_mode"]
+code = "boolean progressive_mode;"
+doc = "These fields are computed during compression startup TRUE if scan script uses progressive mode"
+
+[items."jpeg_compress_struct::q_scale_factor"]
+code = "int q_scale_factor[NUM_QUANT_TBLS];"
+
+[items."jpeg_compress_struct::quant_tbl_ptrs"]
+code = "JQUANT_TBL *quant_tbl_ptrs[NUM_QUANT_TBLS];"
+
+[items."jpeg_compress_struct::raw_data_in"]
+code = "boolean raw_data_in;"
+doc = "TRUE=caller supplies downsampled data"
+
+[items."jpeg_compress_struct::restart_in_rows"]
+code = "int restart_in_rows;"
+doc = "if > 0, MCU rows per restart interval"
+
+[items."jpeg_compress_struct::restart_interval"]
+code = "unsigned int restart_interval;"
+doc = "The restart interval can be specified in absolute MCUs by setting restart_interval, or in MCU rows by setting restart_in_rows (in which case the correct restart_interval will be figured for each scan). MCUs per restart, or 0 for no restart"
+
+[items."jpeg_compress_struct::scale_denom"]
+code = "unsigned int scale_num, scale_denom;"
+doc = "fraction by which to scale image"
+
+[items."jpeg_compress_struct::scale_num"]
+code = "unsigned int scale_num, scale_denom;"
+doc = "fraction by which to scale image"
+
+[items."jpeg_compress_struct::scan_info"]
+code = "const jpeg_scan_info *scan_info;"
+doc = "script for multi-scan file, or NULL"
+
+[items."jpeg_compress_struct::script_space"]
+code = "jpeg_scan_info *script_space;"
+doc = "workspace for jpeg_simple_progression"
+
+[items."jpeg_compress_struct::script_space_size"]
+code = "int script_space_size;"
+
+[items."jpeg_compress_struct::smoothing_factor"]
+code = "int smoothing_factor;"
+doc = "1..100, or 0 for no input smoothing"
+
+[items."jpeg_compress_struct::total_iMCU_rows"]
+code = "JDIMENSION total_iMCU_rows;"
+doc = "# of iMCU rows to be input to coefficient or difference controller"
+
+[items."jpeg_compress_struct::write_Adobe_marker"]
+code = "boolean write_Adobe_marker;"
+doc = "should an Adobe marker be written?"
+
+[items."jpeg_compress_struct::write_JFIF_header"]
+code = "boolean write_JFIF_header;"
+doc = "should a JFIF marker be written?"
+
+[items.jpeg_enable_lossless]
+code = "jpeg_enable_lossless(j_compress_ptr cinfo, int predictor_selection_value, int point_transform)"
+
+[items.jpeg_set_colorspace]
+code = "jpeg_set_colorspace(j_compress_ptr cinfo, J_COLOR_SPACE colorspace)"
+
+[items.jpeg_set_defaults]
+code = "jpeg_set_defaults(j_compress_ptr cinfo) { int i; if (cinfo->global_state != CSTATE_START) ERREXIT1(cinfo, JERR_BAD_STATE, cinfo->global_state); if (cinfo->comp_info == NULL) cinfo->comp_info = (jpeg_component_info *) (*cinfo->mem->alloc_small) ((j_common_ptr)cinfo, JPOOL_PERMANENT, MAX_COMPONENTS * sizeof(jpeg_component_info)); #if JPEG_LIB_VERSION >= 70 cinfo->scale_num = 1; cinfo->scale_denom = 1; #endif jpeg_set_quality(cinfo, 75, TRUE); std_huff_tables((j_common_ptr)cinfo); for (i = 0; i < NUM_ARITH_TBLS; i++) { cinfo->arith_dc_L[i] = 0; cinfo->arith_dc_U[i] = 1; cinfo->arith_ac_K[i] = 5; } cinfo->scan_info = NULL; cinfo->num_scans = 0; cinfo->master->lossless = FALSE; cinfo->raw_data_in = FALSE; cinfo->arith_code = FALSE; cinfo->optimize_coding = FALSE; if (cinfo->data_precision == 12) cinfo->optimize_coding = TRUE; cinfo->CCIR601_sampling = FALSE; #if JPEG_LIB_VERSION >= 70 cinfo->do_fancy_downsampling = TRUE; #endif cinfo->smoothing_factor = 0; cinfo->dct_method = JDCT_DEFAULT; cinfo->restart_interval = 0; cinfo->restart_in_rows = 0; cinfo->JFIF_major_version = 1; cinfo->JFIF_minor_version = 1; cinfo->density_unit = 0; cinfo->X_density = 1; cinfo->Y_density = 1; jpeg_default_colorspace(cinfo); }"
+setting = false
+
+[items.jpeg_set_linear_quality]
+code = "jpeg_set_linear_quality(j_compress_ptr cinfo, int scale_factor, boolean force_baseline) /* Set or change the 'quality' (quantization) setting, using default tables * and a straight percentage-scaling quality scale. In most cases it's better * to use jpeg_set_quality (below); this entry point is provided for * applications that insist on a linear percentage scaling. */"
+
+[items.jpeg_set_quality]
+code = "jpeg_set_quality(j_compress_ptr cinfo, int quality, boolean force_baseline) /* Set or change the 'quality' (quantization) setting, using default tables. * This is the standard quality-adjusting entry point for typical user * interfaces; only those who want detailed control over quantization tables * would use the preceding three routines directly. */"
+
+[items.jpeg_simple_progression]
+code = "jpeg_simple_progression(j_compress_ptr cinfo)"
+
+[cited]
+"libjpeg-turbo/doc/libjpeg.txt" = "3850c0592305df13"
+"libjpeg-turbo/doc/usage.txt" = "fea2350c8120eeb5"

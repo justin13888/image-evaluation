@@ -1,0 +1,286 @@
+{
+ "gamut-jxl-encode": [
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 25.0,
+   "min": 0.0,
+   "name": "distance",
+   "upstream": [
+    "JxlEncoder::lossy"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 10.0,
+   "min": 1.0,
+   "name": "effort",
+   "upstream": [
+    "JxlEncoder::with_effort"
+   ]
+  },
+  {
+   "choices": [
+    "-1",
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "modular",
+   "upstream": [
+    "JxlEncoder::with_modular"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "decoding_speed",
+   "upstream": [
+    "FrameSettings::with_decoding_speed"
+   ]
+  },
+  {
+   "choices": [
+    "1",
+    "2",
+    "4",
+    "8"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "resampling",
+   "upstream": [
+    "FrameSettings::with_resampling"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 102400.0,
+   "min": 0.0,
+   "name": "photon_noise",
+   "upstream": [
+    "FrameSettings::with_photon_noise_iso"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "noise",
+   "upstream": [
+    "FrameSettings::with_adaptive_noise"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "dots",
+   "upstream": [
+    "FrameSettings::with_dots"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "patches",
+   "upstream": [
+    "FrameSettings::with_patches"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "epf",
+   "upstream": [
+    "FrameSettings::with_edge_preserving_filter"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "gaborish",
+   "upstream": [
+    "FrameSettings::with_gaborish"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "group_order",
+   "upstream": [
+    "FrameSettings::with_group_order"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "responsive",
+   "upstream": [
+    "FrameSettings::with_responsive"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "progressive_ac",
+   "upstream": [
+    "FrameSettings::with_progressive_ac"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "qprogressive_ac",
+   "upstream": [
+    "FrameSettings::with_qprogressive_ac"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1",
+    "2"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "progressive_dc",
+   "upstream": [
+    "FrameSettings::with_progressive_dc"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 41.0,
+   "min": 0.0,
+   "name": "modular_color_space",
+   "upstream": [
+    "FrameSettings::with_modular_color_space"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1",
+    "2",
+    "3"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "modular_group_size",
+   "upstream": [
+    "FrameSettings::with_modular_group_size"
+   ]
+  },
+  {
+   "choices": [
+    "0",
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7",
+    "8",
+    "9",
+    "10",
+    "11",
+    "12",
+    "13",
+    "14",
+    "15"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "modular_predictor",
+   "upstream": [
+    "FrameSettings::with_modular_predictor"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "modular_ma_tree_learning_percent",
+   "upstream": [
+    "FrameSettings::with_modular_ma_tree_learning_percent"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 11.0,
+   "min": 0.0,
+   "name": "modular_nb_prev_channels",
+   "upstream": [
+    "FrameSettings::with_modular_nb_prev_channels"
+   ]
+  }
+ ],
+ "gamut-jxl-pure-encode": [],
+ "gamut-jxl-decode": []
+}

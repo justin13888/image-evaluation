@@ -1,0 +1,36 @@
+format = "webp"
+language = "c"
+about = "The reference for WebP."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, not measured"
+
+[[upstream]]
+vendor = "libwebp"
+license = "BSD-3-Clause"
+types = ["WebPConfig", "WebPDecoderOptions"]
+bodies = ["WebPPreset", "WebPImageHint", "WebPConfigInitInternal", "WebPConfigLosslessPreset"]
+files = ["src/webp/encode.h", "src/webp/decode.h", "src/enc/config_enc.c"]
+cited = ["src/webp/encode.h", "doc/tools.md"]
+
+[excluded]
+"WebPConfig::alpha_*" = "The photos are opaque."
+"WebPConfig::exact" = "The photos are opaque."
+"WebPConfig::emulate_jpeg_size" = "Only moves the quality scale."
+"WebPConfig::show_compressed" = "Returns the decoded picture for debugging."
+"WebPConfig::thread_level" = "Follows the number of threads of the run."
+"WebPConfig::use_delta_palette" = "Reserved, does nothing."
+"WebPDecoderOptions::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+
+[[recommended]]
+encoder = "libwebp-encode"
+settings = { preset = "photo" }
+says = "The preset for an “outdoor photograph, with natural lighting”."
+source = "libwebp/src/webp/encode.h"
+
+[[recommended]]
+encoder = "libwebp-encode"
+lossless = true
+# What WebPConfigLosslessPreset sets for level 6.
+settings = { method = 4, quality = 75.0 }
+says = "Level 6 of 9, “a good default level”."
+source = "libwebp/src/webp/encode.h"

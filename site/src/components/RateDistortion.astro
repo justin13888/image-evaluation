@@ -1,6 +1,6 @@
 ---
 import { METRICS, rdChart, type RdOptions, rdStyle } from "../charts/rd.ts";
-import { baseEncoder, encoderName, FORMAT_ORDER, formatName, photos, type RdPoint, USUAL } from "../data.ts";
+import { baseEncoder, encoderName, FORMAT_ORDER, formatName, photos, type RdPoint } from "../data.ts";
 import { data, REPO } from "../run.ts";
 
 interface Props {
@@ -12,15 +12,16 @@ interface Props {
 /** Quality against size for every encoder, with controls. Without scripts, the first view stays. */
 const { title, points, colorBy, level = 2 } = Astro.props;
 const { run } = data;
+const usual = Object.values(data.usual);
 const Heading = `h${level}` as "h2" | "h3";
 // The usual encoder first, then the others; each followed by its own other settings.
 const all = [...new Set(points.map((p) => p.encoder))].sort((a, b) => {
   const [x, y] = [baseEncoder(a), baseEncoder(b)];
-  return Number(USUAL.includes(y)) - Number(USUAL.includes(x)) || x.localeCompare(y) || a.length - b.length;
+  return Number(usual.includes(y)) - Number(usual.includes(x)) || x.localeCompare(y) || a.length - b.length;
 });
 // Other settings of an encoder that is there itself start hidden.
 const shown = all.filter((e) => e === baseEncoder(e) || !all.includes(baseEncoder(e)));
-const strong = colorBy === "format" ? USUAL : shown;
+const strong = colorBy === "format" ? usual : shown;
 const options: RdOptions = { metric: "ssimulacra2", zoom: "full", colorBy, strong, all, shown };
 const formats = FORMAT_ORDER.map((format) => ({
   format,

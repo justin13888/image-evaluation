@@ -1,78 +1,63 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use anyhow::{Context, Result, bail};
+use benchmark_harness::{Codec, Threads, read_file, write_ppm};
 use gamut_avif::{AvifDecoder, ChromaSubsampling, DecodedFrame};
 use gamut_core::{DecodeImage, ImageBuf, Rgb8};
+use std::path::Path;
 
-/// The decoded YCbCr planes, before any colour conversion, in the format
-/// `encode_ycbcr_planes` in harness/cpp/avif_decode_impl.hpp describes.
-fn encode_ycbcr_planes(frame: &DecodedFrame) -> Result<Vec<u8>> {
+benchmark_harness::settings! {
+    // Not a library setting: return the YCbCr planes, to check them. Never timed.
+    planes: bool, "";
+}
+
+struct Decoder {
+    file: Vec<u8>,
+    planes: bool,
+}
+
+impl Codec for Decoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, _: Threads) -> Result<Self> {
+        Ok(Self {
+            file: read_file(input)?,
+            planes: settings.planes == Some(true),
+        })
+    }
+
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let decoder = AvifDecoder::new();
+        if self.planes {
+            return write_planes(&decoder.decode_planar(&self.file)?);
+        }
+        let image: ImageBuf<Rgb8> = decoder.decode_image(&self.file)?;
+        let size = image.dimensions();
+        write_ppm(size.width(), size.height(), image.as_samples())
+    }
+}
+
+/// The format is described in harness/cpp/avif_decode.hpp.
+fn write_planes(frame: &DecodedFrame) -> Result<Vec<u8>> {
     let chroma = match frame.chroma() {
         ChromaSubsampling::Cs420 => "420",
         ChromaSubsampling::Cs422 => "422",
         ChromaSubsampling::Cs444 => "444",
         ChromaSubsampling::Cs400 => "400",
-        other => anyhow::bail!("AV1 has no chroma subsampling {other:?}"),
+        other => bail!("AV1 has no {other:?}"),
     };
-    let depth = frame.bit_depth();
-    let mut output = format!(
-        "YCBCR {} {} {depth} {chroma}\n",
-        frame.width(),
-        frame.height()
-    )
-    .into_bytes();
+    let (width, height, depth) = (frame.width(), frame.height(), frame.bit_depth());
+    let mut output = format!("YCBCR {width} {height} {depth} {chroma}\n").into_bytes();
     for plane in [frame.y(), frame.cb(), frame.cr()] {
-        if depth > 8 {
-            output.extend(plane.iter().flat_map(|sample| sample.to_le_bytes()));
-        } else {
-            for &sample in plane {
-                output.push(u8::try_from(sample).context("sample exceeds its bit depth")?);
+        for &sample in plane {
+            if depth > 8 {
+                output.extend(sample.to_le_bytes());
+            } else {
+                output.push(u8::try_from(sample).context("a sample exceeds its bit depth")?);
             }
         }
     }
     Ok(output)
 }
 
-struct GamutAvifDecodeBench;
-
-struct BenchContext {
-    input_data: Vec<u8>,
-    /// Correctness check only: never set when timing.
-    planes: bool,
-}
-
-impl BenchmarkImplementation for GamutAvifDecodeBench {
-    fn name(&self) -> &'static str {
-        "gamut-avif-decode"
-    }
-
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let input_data = std::fs::read(&args.input).context("Failed to read input file")?;
-        Ok(Box::new(BenchContext {
-            input_data,
-            planes: args.param_bool("planes", false),
-        }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        if ctx.planes {
-            let frame = AvifDecoder::new()
-                .decode_planar(&ctx.input_data)
-                .context("gamut-avif planar decode failed")?;
-            return encode_ycbcr_planes(&frame);
-        }
-
-        let image: ImageBuf<Rgb8> = AvifDecoder::new()
-            .decode_image(&ctx.input_data)
-            .context("gamut-avif decode failed")?;
-        let dims = image.dimensions();
-        benchmark_harness::encode_ppm_rgb8(dims.width(), dims.height(), image.as_samples())
-    }
-}
-
 fn main() -> Result<()> {
-    benchmark_harness::main(GamutAvifDecodeBench)
+    benchmark_harness::main::<Decoder>()
 }

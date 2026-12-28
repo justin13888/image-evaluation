@@ -5,7 +5,14 @@ import { data, REPO } from "../run.ts";
 
 const { run } = data;
 const METRICS: Record<string, string> = { ssimulacra2: "SSIMULACRA2", iw_ssim: "IW-SSIM", butteraugli: "Butteraugli" };
-const targets = Object.entries(data.targets);
+/** One row for each claim, with every encoder it is for. */
+const targets = new Map<string, { names: string[]; metric: string; source: string }>();
+for (const { name, tuned_on: metric, tuned_on_source: source } of data.codecs) {
+  if (!metric || !source) continue;
+  const known = targets.get(metric + source) ?? { names: [], metric, source };
+  known.names.push(encoderName(name));
+  targets.set(metric + source, known);
+}
 ---
 
 <Page title="Method · Image Evaluation" description="How the measurements are made, what they can and cannot show, and how to challenge them.">
@@ -74,6 +81,7 @@ const targets = Object.entries(data.targets);
   <h2>Speed and memory</h2>
   <ul>
     <li>Codecs run one at a time, on one fixed core, and are compiled for that exact processor. Speeds from another machine cannot be compared with these.</li>
+    <li>One limit for all: {run.limit_s} s for each encode or decode. When a setting takes longer, harder ones of that encoder are not tried on that photo. Such results are marked, never replaced by a guess.</li>
     <li>Encoders with a speed setting are measured at three of them. The same number means different things in different encoders, so compare them by file size at equal quality.</li>
     <li>Peak memory includes the program itself and the input photo.</li>
   </ul>
@@ -84,8 +92,8 @@ const targets = Object.entries(data.targets);
     <table>
       <thead><tr><th>Encoder</th><th>Tuned on</th><th>Source</th></tr></thead>
       <tbody>
-        {targets.map(([id, target]) => (
-          <tr><td>{encoderName(id)}</td><td>{target.tuned_on}</td><td><a href={target.evidence}>{new URL(target.evidence).hostname}</a></td></tr>
+        {[...targets.values()].map(({ names, metric, source }) => (
+          <tr><td>{[...new Set(names)].join(", ")}</td><td>{metric}</td><td>{source.startsWith("https:") ? <a href={source}>{new URL(source).hostname}</a> : <code>{source}</code>}</td></tr>
         ))}
       </tbody>
     </table>

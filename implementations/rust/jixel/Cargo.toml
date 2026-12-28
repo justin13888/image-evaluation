@@ -1,7 +1,8 @@
 [package]
 name = "bench-jixel"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-jixel-encode"
@@ -13,3 +14,6 @@ benchmark-harness = { path = "../../../harness/rust" }
 # features. It picks SIMD at run time and has no decoder.
 jixel = "0.6.0"
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

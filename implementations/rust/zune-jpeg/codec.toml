@@ -1,0 +1,15 @@
+format = "jpeg"
+language = "rust"
+about = "JPEG decoder in pure Rust, used by the image crate."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "zune-jpeg"
+
+[[upstream]]
+crate = "zune-core"
+types = ["DecoderOptions"]
+
+[excluded]
+"DecoderOptions::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."

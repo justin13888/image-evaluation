@@ -1,0 +1,20 @@
+format = "avif"
+language = "rust"
+about = "A Rust port of dav1d, called through libavif."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, not measured"
+
+[[upstream]]
+vendor = "libavif"
+license = "BSD-2-Clause"
+types = ["avifDecoder"]
+files = ["include/avif/avif.h"]
+
+[[upstream]]
+vendor = "rav1d"
+license = "BSD-2-Clause"
+types = ["Dav1dSettings"]
+files = ["include/dav1d/dav1d.h"]
+
+[excluded]
+"{avifDecoder,Dav1dSettings}::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."

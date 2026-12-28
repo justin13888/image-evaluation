@@ -1,0 +1,21 @@
+format = "png"
+language = "rust"
+about = "PNG in pure Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes. In a quick test it kept 4 to 12 cores busy."
+
+[[upstream]]
+crate = "zenpng"
+types = ["EncodeConfig", "PngDecodeConfig"]
+bodies = ["Compression", "Filter"]
+
+[excluded]
+"PngDecodeConfig::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"EncodeConfig::{max_threads,with_parallel}" = "Set by the benchmark."
+"EncodeConfig::{phys_unit,pixels_per_unit_*,text_chunks,unknown_chunks,with_{chromaticities,cicp,content_light_level*,last_modified,mastering_display*,phys,source_gamma,srgb_intent,text}}" = "Describes the picture."
+"EncodeConfig::with_preserve_transparent_rgb" = "The photos are opaque."
+"EncodeConfig::with_filter" = "Has only one value, Auto."
+"EncodeConfig::with_downcast" = "Only for pictures with few colours."
+"EncodeConfig::with_decode_segments" = "Only adds bytes, so several threads can decode."
+"EncodeConfig::with_{min_effort_time_budget_ms,small_image_buffer_pixels}" = "Only for small pictures."
+"EncodeConfig::with_internal_params" = "For experts only, says zenpng."

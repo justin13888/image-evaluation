@@ -1,0 +1,12 @@
+format = "jpeg"
+language = "rust"
+about = "The JPEG encoder of the image crate."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "image"
+types = ["JpegEncoder"]
+
+[excluded]
+"JpegEncoder::set_pixel_density" = "Describes the picture."

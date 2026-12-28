@@ -1,204 +1,70 @@
-"""Effort/speed suite: the time ↔ quality ↔ size tradeoff for lossy codecs.
+"""Optional: what the speed setting of each lossy encoder buys, at one quality."""
 
-The rate-distortion sweep pins each lossy codec's effort/speed knob at its
-performance preset (AVIF ``speed=6``, libjxl ``effort=7``, libwebp ``method=4``)
-and only the anchor point is timed — so the *effort lever*, one of the biggest
-practical differentiators (AVIF ``speed 0`` can be >10× slower than ``speed 10``
-for a few dB), is invisible. This opt-in suite holds quality fixed and sweeps the
-effort knob instead, recording encode time, size (bpp) and SSIMULACRA2 at each
-setting, so the tradeoff curve is explicit.
-
-Encodes happen at a fixed ~1 MP downscale of a few sources (reusing the scaling
-ladder's downscaler) to keep the slow (high-effort) end bounded and the times
-comparable across codecs at one resolution.
-
-Pure module (models + scaling + matplotlib); ``runner._run_effort_suite``
-orchestrates it, reusing ``generate_metrics`` for the encode→decode→score pass.
-"""
-
-import os
 from collections import defaultdict
-from typing import Dict, List, Tuple
+from collections.abc import Mapping, Sequence
+from pathlib import Path
+from typing import Any
 
 import matplotlib.pyplot as plt
 
-from bench_lib.catalog.model import BenchmarkType, ImageFormat
-from bench_lib.catalog.registry import find_implementation_by_name
-from bench_lib.catalog.schemas import quality_label, schema_for
-from bench_lib.execution.task import BenchList, BenchmarkMetrics, BenchmarkTask
+from bench_lib.execution.plan import encoder_tasks
+from bench_lib.execution.scaling import largest
+from bench_lib.execution.task import Task
 from bench_lib.imageprep import cached_ppm, image_pixels
+from bench_lib.study.model import Effort
 
-# Fixed resolution for the effort sweep: one downscale per source so the
-# high-effort end stays affordable and times are comparable at a common size.
-EFFORT_MP = 1.0
-
-# Lossy encoders whose effort/speed knob is pinned in the RD sweep -> (knob,
-# values to sweep). Ranges are sampled (not every step) since the tradeoff curve
-# is smooth and the slow end is costly; quality stays at each encoder's preset.
-EFFORT_AXES: Dict[str, Tuple[str, List[str]]] = {
-    # AVIF speed: 0 = slowest/best, 10 = fastest/worst.
-    "libavif-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
-    "svt-av1-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
-    "rav1e-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
-    # gamut-avif effort: 0 = fastest, 3 = slowest/best.
-    "gamut-avif-encode": ("effort", ["0", "1", "2", "3"]),
-    # libjxl / gamut-jxl effort: 1 = fastest, 9 = slowest/best.
-    "libjxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
-    "gamut-jxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
-    # jixel effort: 1 = fastest, 7 = slowest/best. Its steps are not libjxl's.
-    "jixel-encode": ("effort", ["1", "2", "3", "4", "5", "6", "7"]),
-    # libwebp / gamut-webp / zenwebp method: 0 = fastest, 6 = slowest/best.
-    "libwebp-encode": ("method", ["0", "2", "4", "6"]),
-    "gamut-webp-encode": ("method", ["0", "2", "4", "6"]),
-    "zenwebp-encode": ("method", ["0", "2", "4", "6"]),
-}
+CHARTS = {"time_s": "Seconds", "bpp": "Bits per pixel", "ssimulacra2": "SSIMULACRA2"}
 
 
-def prepare_effort_images(sources: List[str]) -> List[str]:
-    """Downscale each source to ~``EFFORT_MP`` (never upscaling) as a cached 8-bit
-    PPM. Returns the PPM paths."""
-    out: List[str] = []
-    for src in sources:
-        src_px = image_pixels(src)
-        if src_px <= 0:
-            continue
-        target_px = min(int(EFFORT_MP * 1_000_000), src_px)  # never upscale
-        out.append(cached_ppm(src, target_px, ".effort"))
-    return out
-
-
-def build_effort_tasks(formats: List[ImageFormat], image_ppms: List[str]) -> BenchList:
-    """Scored encode tasks sweeping each lossy codec's effort knob at fixed quality.
-
-    For every effort-swept encoder of a selected format whose binary exists, emit
-    one task per (effort value, image): params are the encoder's preset with only
-    the effort knob overridden, so quality is held constant. Tasks are scored
-    (``discard_output=False``) and single-threaded, matching the metric pass."""
-    fmt_set = set(formats)
-    tasks: BenchList = []
-    for impl_name, (knob, values) in EFFORT_AXES.items():
-        impl = find_implementation_by_name(impl_name)
-        if (
-            impl is None
-            or impl.format not in fmt_set
-            or impl.type != BenchmarkType.ENCODE
-        ):
-            continue
-        if not os.path.exists(impl.bin):
-            continue  # not built (e.g. rav1e without nasm) — skip gracefully
-        preset = schema_for(impl_name).perf_params()
-        for value in values:
-            params = {**preset, knob: value}
-            label = quality_label(knob, value)  # e.g. speed-6, effort-7, method-4
-            for ppm in image_ppms:
-                tasks.append(
-                    BenchmarkTask(
-                        impl=impl,
-                        params=params,
-                        label=label,
-                        input_path=ppm,
-                        source_path=ppm,
-                        iterations=1,
-                        warmup=0,
-                        threads=1,
-                        discard_output=False,
-                        measure_memory=False,
-                        pin_cores=False,
-                    )
-                )
-    return tasks
-
-
-# agg[(format, impl)][value] -> mean (time_s, bpp, ssimulacra2) over images
-def _aggregate(
-    metrics: List[BenchmarkMetrics],
-) -> Dict[Tuple[str, str, str], Dict[float, Tuple[float, float, float]]]:
-    sums: Dict[Tuple[str, str, str], Dict[float, List[float]]] = defaultdict(
-        lambda: defaultdict(lambda: [0.0, 0.0, 0.0, 0.0])
-    )
-    for m in metrics:
-        if m.get("error"):
-            continue
-        label = m["label"]
-        knob, _, valstr = label.partition("-")
-        try:
-            value = float(valstr)
-        except ValueError:
-            continue
-        cell = sums[(m["format"], m["impl"], knob)][value]
-        cell[0] += m.get("time_s") or 0.0
-        cell[1] += m.get("bpp") or 0.0
-        cell[2] += m.get("ssimulacra2") if m.get("ssimulacra2") is not None else 0.0
-        cell[3] += 1
-    out: Dict[Tuple[str, str, str], Dict[float, Tuple[float, float, float]]] = {}
-    for key, by_val in sums.items():
-        out[key] = {
-            v: (c[0] / c[3], c[1] / c[3], c[2] / c[3])
-            for v, c in by_val.items()
-            if c[3] > 0
-        }
-    return out
-
-
-def write_effort_outputs(result_dir: str, metrics: List[BenchmarkMetrics]) -> None:
-    """Per format and knob, plot encode time / bpp / SSIMULACRA2 vs the effort knob
-    (one line per codec), and write a ``summary.md`` table of the swept points."""
-    agg = _aggregate(metrics)
-
-    # Different knobs never share an axis: AVIF `speed` and `effort` run opposite ways.
-    by_knob: Dict[
-        Tuple[str, str], List[Tuple[str, Dict[float, Tuple[float, float, float]]]]
+def effort_tasks(effort: Effort, sources: list[str]) -> list[Task]:
+    """On photos scaled down to one size, so that slow settings stay affordable."""
+    pixels = int(effort.megapixels * 1e6)
+    photos = [
+        cached_ppm(source, min(pixels, image_pixels(source)), "-effort")
+        for source in largest(sources, effort.photos)
     ]
-    by_knob = defaultdict(list)
-    for (fmt, impl, knob), pts in agg.items():
-        by_knob[(fmt, knob)].append((impl, pts))
-
-    charts = [
-        ("time", "Encode time (ms)", lambda tbs: tbs[0] * 1000.0),
-        ("bpp", "Bits per pixel", lambda tbs: tbs[1]),
-        ("quality", "SSIMULACRA2", lambda tbs: tbs[2]),
-    ]
-    for (fmt, knob), impls in sorted(by_knob.items()):
-        for suffix, ylabel, pick in charts:
-            fig, ax = plt.subplots(figsize=(7, 5))
-            for impl, pts in sorted(impls):
-                xs = sorted(pts)
-                ys = [pick(pts[v]) for v in xs]
-                ax.plot(xs, ys, "o-", label=impl)
-            ax.set_xlabel(f"{knob} (effort knob)")
-            ax.set_ylabel(ylabel)
-            ax.set_title(f"{fmt.upper()} — {ylabel} vs {knob} (quality fixed, ~1 MP)")
-            ax.grid(True, ls=":", alpha=0.4)
-            ax.legend(fontsize=8)
-            fig.tight_layout()
-            fig.savefig(os.path.join(result_dir, f"effort_{fmt}_{knob}_{suffix}.svg"))
-            plt.close(fig)
-
-    _write_summary_md(result_dir, agg)
+    return encoder_tasks(effort.series, photos)
 
 
-def _write_summary_md(
-    result_dir: str,
-    agg: Dict[Tuple[str, str, str], Dict[float, Tuple[float, float, float]]],
-) -> None:
+def report(folder: Path, rows: Sequence[Mapping[str, Any]]) -> None:
+    """``summary.md``, and charts per format and setting. Each point is the mean over
+    all photos; one that failed on any photo has none."""
+    groups: dict[tuple, list[Mapping[str, Any]]] = defaultdict(list)
+    for r in rows:
+        groups[r["format"], r["series"], r["label"]].append(r)
     lines = [
-        "# Effort / speed — time vs quality vs size\n",
-        "Each lossy codec's effort/speed knob swept at a fixed quality preset, on a "
-        "~1 MP downscale of a few sources (means across images). This is the lever "
-        "the rate-distortion sweep pins: it trades encode time for size/quality. "
-        "Encode time is a single-pass wall-clock (relative), not the performance "
-        "suite's isolated timing.\n",
-        "| Format | Implementation | Knob=value | Mean time (ms) | Mean bpp | Mean SSIMULACRA2 |",
-        "|--------|----------------|------------|----------------|----------|------------------|",
+        "# Speed settings\n",
+        "At one quality setting, which each speed may turn into another quality. "
+        "Times are of a single run on a busy machine, so they are rough.\n",
+        "| Format | Encoder | Setting | Seconds | Bits per pixel | SSIMULACRA2 |",
+        "|---|---|---|---|---|---|",
     ]
-    for (fmt, impl, knob), pts in sorted(agg.items()):
-        for value in sorted(pts):
-            time_s, bpp, ss2 = pts[value]
-            lines.append(
-                f"| {fmt.upper()} | {impl} | {knob}={value:g} | {time_s * 1000:.2f} | "
-                f"{bpp:.3f} | {ss2:.2f} |"
-            )
-    lines.append("")
-    with open(os.path.join(result_dir, "summary.md"), "w") as f:
-        f.write("\n".join(lines))
-    print(f"\n✓ Effort summary written to {result_dir}/summary.md")
+    curves: dict[tuple, dict[str, list]] = defaultdict(lambda: defaultdict(list))
+    for (format, series, label), found in groups.items():
+        failed = next((r["error"] for r in found if r["error"]), None)
+        if failed:
+            lines.append(f"| {format} | {series} | {label} | {failed} | – | – |")
+            continue
+        mean = {k: sum(r[k] for r in found) / len(found) for k in CHARTS}
+        cells = " | ".join(f"{mean[k]:.4g}" for k in CHARTS)
+        lines.append(f"| {format} | {series} | {label} | {cells} |")
+        setting, _, value = label.rpartition("-")
+        # Different settings never share an axis: a higher `speed` is faster, a higher
+        # `effort` slower.
+        curves[format, setting][series].append((float(value), mean))
+    for (format, setting), by_series in curves.items():
+        for key, title in CHARTS.items():
+            figure, axes = plt.subplots(figsize=(7, 5))
+            for series, points in by_series.items():
+                axes.plot(
+                    [value for value, _ in points],
+                    [mean[key] for _, mean in points],
+                    "o-",
+                    label=series,
+                )
+            axes.set(xlabel=setting, ylabel=title, title=f"{format}: {title}")
+            axes.grid(True, ls=":", alpha=0.4)
+            axes.legend(fontsize=8)
+            figure.savefig(folder / f"{format}-{setting}-{key}.svg")
+            plt.close(figure)
+    (folder / "summary.md").write_text("\n".join(lines) + "\n")

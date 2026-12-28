@@ -1,0 +1,259 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+gamut-webp = "45dad9c91ba5fcda6a810b4c4985add556f1a238"
+
+[about.gamut-webp]
+release = "1.0.0"
+license = "MIT OR Apache-2.0"
+
+[items.Effort]
+code = "pub enum Effort { Fastest = 0, Faster = 1, Fast = 2, Moderate = 3, #[default] Default = 4, Slower = 5, Slowest = 6, }"
+doc = "Compression effort: the encode-time/output-size trade-off, from fastest ([`Effort::Fastest`]) to densest ([`Effort::Slowest`]). Maps one-to-one onto libwebp's `WebPConfig::method` levels `0..=6` (`cwebp -m N`): higher effort spends more time searching for a smaller file. * **Lossless** — the decoded pixels are bit-exact at every level, so effort only trades time for size. * **Lossy** — effort keeps the base quantizer [`quality`](WebpConfig::quality) selects, not the decoded quality. Levels 4 to 6 trade distortion for rate, as libwebp does: at a given `quality` they write a smaller file that usually also scores lower than level 3's, most visibly at low qualities. What they improve is the size at an **equal score**, so raise `quality` to get level 3's score back. The default is [`Effort::Default`] (level 4), matching libwebp's `WebPConfigInit`. Every level encodes every lossy frame up to the 16383x16383 canvas limit, but a very large, highly detailed one may take longer. VP8 keeps all prediction modes in one control partition whose size field is only 19 bits (RFC 6386 §9.1), and the 4x4 (`B_PRED`) modes of levels 1 and up can outgrow it past roughly twelve megapixels of detail. The encoder then codes the frame again, usually once, with 16x16 modes in place of the 4x4 modes that cost the most bits, so the file comes out somewhat larger than the level would otherwise make it. Past roughly a hundred megapixels of detail the 16x16 modes alone can outgrow the field, at every level; such a frame is coded with one quantizer segment and the DC modes only. Lossless encodes are unaffected: VP8L has no such field. The discriminants **are** the libwebp method numbers and are a permanent, append-only part of the contract: they are what [`level`](Self::level) and [`from_level`](Self::from_level) round trip, and what a numeric CLI or FFI knob carries."
+setting = false
+
+[items.LosslessPreset]
+code = "pub enum LosslessPreset { Z0 = 0, Z1 = 1, Z2 = 2, Z3 = 3, Z4 = 4, Z5 = 5, Z6 = 6, Z7 = 7, Z8 = 8, Z9 = 9, }"
+doc = "A lossless compression preset — libwebp's `WebPConfigLosslessPreset` levels, `cwebp -z 0..=9`. Each level sets the two dials libwebp ties to it, [`effort`](Self::effort) (its `method`) and [`quality`](Self::quality), from fastest ([`Z0`](Self::Z0)) to densest ([`Z9`](Self::Z9)); apply one with [`WebpConfig::with_lossless_preset`]. The pairs are libwebp's own table: | Level | Effort | Quality | | --- | --- | --- | | `Z0` | 0 | 0 | | `Z1` | 1 | 20 | | `Z2` | 2 | 25 | | `Z3` | 3 | 30 | | `Z4` | 3 | 50 | | `Z5` | 4 | 50 | | `Z6` | 4 | 75 | | `Z7` | 4 | 90 | | `Z8` | 5 | 90 | | `Z9` | 6 | 100 | Neither dial decreases from one level to the next, and gamut's lossless search is monotone in both (see [`WebpConfig::quality`]), so a higher level never codes an image larger than a lower one. [`Z6`](Self::Z6) is the default configuration's search. The discriminants **are** the `-z` levels and are a permanent, append-only part of the contract: they are what [`level`](Self::level) and [`from_level`](Self::from_level) round trip, and what a numeric CLI or FFI knob carries."
+setting = false
+
+[items.LossyPreset]
+code = "pub enum LossyPreset { #[default] Default = 0, Picture = 1, Photo = 2, Drawing = 3, Icon = 4, Text = 5, }"
+doc = "A lossy preset for a kind of image — libwebp's `WebPPreset` (cwebp's `-preset`, libvips' `preset`). Each one sets the four knobs `WebPConfigPreset` ties to it; apply one with [`WebpConfig::with_lossy_preset`]. The values are libwebp's own table: | Preset | [`sns_strength`] | [`filter_strength`] | [`filter_sharpness`] | [`segments`] | | --- | --- | --- | --- | --- | | [`Default`](Self::Default) | 50 | 60 | 0 | 4 | | [`Picture`](Self::Picture) | 80 | 35 | 4 | 4 | | [`Photo`](Self::Photo) | 80 | 30 | 3 | 4 | | [`Drawing`](Self::Drawing) | 25 | 10 | 6 | 4 | | [`Icon`](Self::Icon) | 0 | 0 | 0 | 4 | | [`Text`](Self::Text) | 0 | 0 | 0 | 2 | With no noise shaping and no loop filter every segment codes alike and merges into one, so [`Icon`](Self::Icon) and [`Text`](Self::Text) produce the same file until one of those knobs is raised. libwebp's `Photo` also turns on chroma dithering in its RGB→YUV conversion (`preprocessing` bit 1). gamut has no dithering setting, so its `Photo` sets the four knobs only. The discriminants **are** libwebp's `WEBP_PRESET_*` numbers and are a permanent, append-only part of the contract, so a preset crosses a C or FFI boundary as its `u8`. [`sns_strength`]: WebpConfig::sns_strength [`filter_strength`]: WebpConfig::filter_strength [`filter_sharpness`]: WebpConfig::filter_sharpness [`segments`]: WebpConfig::segments"
+setting = false
+
+[items."WebpConfig::alpha_compression"]
+code = "pub alpha_compression: AlphaCompression"
+doc = "How the `ALPH` plane is stored (libwebp's `alpha_compression`); default [`AlphaCompression::Lossless`]. Applies to [`WebpMode::Lossy`] only, and never changes the decoded alpha."
+
+[items."WebpConfig::alpha_filter"]
+code = "pub alpha_filter: AlphaFilter"
+doc = "Which pre-filters the `ALPH` plane tries (libwebp's `alpha_filtering`); default [`AlphaFilter::ByEffort`]. Applies to [`WebpMode::Lossy`] only, like [`alpha_quality`](Self::alpha_quality), and never changes the decoded alpha."
+
+[items."WebpConfig::alpha_quality"]
+code = "pub alpha_quality: u8"
+doc = "Alpha quality, `0..=100` (libwebp's `alpha_quality`, cwebp's `-alpha_q`, libvips' `alpha_q`); the default `100` stores alpha losslessly. Values above `100` behave as `100`, as for [`quality`](Self::quality). Applies to [`WebpMode::Lossy`] only, where a transparent image carries its alpha in an `ALPH` chunk; a [`WebpMode::Lossless`] encode carries alpha inside the VP8L bitstream, bit-exactly, and ignores it. Below `100` the alpha plane is reduced to at most `2 + quality / 5` distinct values up to `70` (`2` at `0`, `16` at `70`) and `16 + (quality − 70) · 8` above it (`248` at `99`) — libwebp's own mapping and its own k-means level quantizer, which keeps the plane's minimum and maximum — and the `ALPH` header records the level reduction (RFC 9649 §2.7.1, `P = 1`). The reduced plane is then coded losslessly, so the decoded alpha is exactly the quantized plane — byte for byte the one libwebp produces at the same `alpha_quality`. Fewer levels usually, not always, mean fewer bytes. Grainy soft-edged masks shrink steadily as the quality falls; but at high settings (more levels than the mask has structure) the size can wander slightly either side of lossless, and a perfectly smooth ramp, which the alpha predictors already code almost for free, can grow when quantized into steps. libwebp shares both behaviours."
+
+[items."WebpConfig::autofilter"]
+code = "pub autofilter: bool"
+doc = "Search each segment's loop-filter level against the source rather than keep the one [`filter_strength`](Self::filter_strength) derives (libwebp's `autofilter`, cwebp's `-af`, libvips' `smart_deblock`); default `false`, as in libwebp. The search loop-filters trial copies of the finished, unfiltered reconstruction at a grid of levels and then around each segment's best, and keeps the levels whose decoded frame has the lowest squared error against the encoder's YUV source, which is what PSNR measures. It starts from the derived levels and replaces them only by measuring strictly lower, so the decoded frame's YUV PSNR is never below the one without the search, at the cost of sixteen extra loop-filter passes over the frame. Only the levels change: the coded macroblocks stay the same, so the file differs only in its loop-filter and segment headers, by a few bytes at most. libwebp scores candidates by SSIM over each macroblock's interior edges while it codes, and its result reaches the bitstream only through the segment header; gamut measures the whole filtered frame, and sets the frame level too when the frame has one segment. Applies to [`WebpMode::Lossy`] only."
+
+[items."WebpConfig::chroma_downsampling"]
+code = "pub chroma_downsampling: ChromaDownsampling"
+doc = "How the lossy encoder derives 4:2:0 chroma from RGB. The default [`ChromaDownsampling::Box`] averages each 2×2 block; [`ChromaDownsampling::Sharp`] is libwebp's sharp-YUV (`use_sharp_yuv`, cwebp's `-sharp_yuv`, libvips' `smart_subsample`), byte for byte the planes libwebp converts to, which keeps sharp colour edges free of chroma halos at several times the conversion cost. Applies to [`WebpMode::Lossy`] only; lossless codes RGB directly and ignores it. Unlike libwebp, which skips sharp-YUV below 4 pixels a side, gamut applies it at every size."
+
+[items."WebpConfig::default"]
+code = "impl Default for WebpConfig { fn default() -> Self { Self { mode: WebpMode::Lossless, quality: DEFAULT_QUALITY, effort: Effort::Default, near_lossless: None, alpha_quality: 100, alpha_filter: AlphaFilter::ByEffort, alpha_compression: AlphaCompression::Lossless, exact: Exact::ByMode, chroma_downsampling: ChromaDownsampling::Box, sns_strength: 50, filter_strength: 60, filter_sharpness: 0, segments: 4, autofilter: false, target_size: None, target_psnr: None, passes: DEFAULT_PASSES, threads: NonZeroUsize::MIN, } } }"
+setting = false
+
+[items."WebpConfig::effort"]
+code = "pub effort: Effort"
+doc = "Compression effort (libwebp's `method`, `0..=6`): how hard the encoder searches, and therefore how long it takes and how small the result is. Applies to **both** modes. It never changes the decoded pixels of a lossless encode; at a given [`quality`](Self::quality) a lossy one decodes differently, and levels 4 to 6 trade distortion for rate (see [`Effort`])."
+
+[items."WebpConfig::exact"]
+code = "pub exact: Exact"
+doc = "Whether the colour under fully transparent pixels is preserved or cleaned before coding (libwebp's `exact`). The default [`Exact::ByMode`] cleans a [`WebpMode::Lossy`] encode and preserves a [`WebpMode::Lossless`] one; see [`Exact`]."
+
+[items."WebpConfig::filter_sharpness"]
+code = "pub filter_sharpness: u8"
+doc = "Loop-filter sharpness, `0..=7` (libwebp's `filter_sharpness`, cwebp's `-sharpness`, default `0`); values above `7` behave as `7`. Written to the frame header's `sharpness_level`: a sharper setting lowers the decoder's interior-edge limits (RFC 6386 §15.4), so fine detail is filtered less. It does not change the filter level — libwebp derives the level before it installs the configured sharpness, and gamut follows it. Applies to [`WebpMode::Lossy`] only."
+
+[items."WebpConfig::filter_strength"]
+code = "pub filter_strength: u8"
+doc = "Loop-filter (deblocking) strength, `0..=100` (libwebp's `filter_strength`, cwebp's `-f`, default `60` as in libwebp); values above `100` behave as `100`. `0` turns the loop filter off. Each segment's filter level is libwebp's `SetupFilterStrength`: `⌊min(ac_step(q_s) / 4, 63) · 5·strength / (256 + beta_s)⌋`, clipped to `63` and coded as `0` below `2`, where `q_s` is the segment's quantizer and `beta_s` (`0..=255`) its complexity among the frame's segments — flatter segments filter more gently. The frame header's level is the largest segment level. With SNS off and one segment the header carries libwebp's level for the same quality, strength and sharpness. From [`Effort::Moderate`] up libwebp can raise a level further by an edge statistic its rate-distortion mode search gathers, which gamut's encoder has no equivalent of. Applies to [`WebpMode::Lossy`] only."
+
+[items."WebpConfig::mode"]
+code = "pub mode: WebpMode"
+doc = "The bitstream mode to encode."
+
+[items."WebpConfig::near_lossless"]
+code = "pub near_lossless: Option<NearLossless>"
+doc = "Near-lossless strength, or `None` (the default) for off — bit-exact. Applies to [`WebpMode::Lossless`] only, and is ignored for [`WebpMode::Lossy`]."
+
+[items."WebpConfig::passes"]
+code = "pub passes: u8"
+doc = "The most encodes a [`target_size`](Self::target_size) or [`target_psnr`](Self::target_psnr) search may run (libwebp's `pass`, libvips' `passes`); default `3`. `0` behaves as `1`, which encodes once at [`quality`](Self::quality). The search may stop sooner (see `target_size`). Without a target it is unused: the encoder runs exactly once."
+
+[items."WebpConfig::quality"]
+code = "pub quality: u8"
+doc = "Quality, `0..=100`. Values above `100` behave as `100` (the encoder clamps silently) — a frozen contract. **Lossless.** The search budget, as libwebp's `quality` is for `lossless = 1` (`cwebp -lossless -q N`): within each [`effort`](Self::effort) level, a higher quality races more candidate encodings — deeper LZ77 hash chains and more colour-cache sizes — and keeps the smallest. Every candidate offered at a quality is offered at every higher one, so output size is **non-increasing in quality** as it is in effort, by construction; the decoded pixels never change. The default `75` races every candidate of the effort level but the refinements a higher quality adds; below it candidates drop out (at `0` an effort level keeps only the cheapest-searched ones), above it the refinements join (at `90` and at `100`). gamut's candidates are its own, so a quality buys the same *kind* of work it buys libwebp, not the same bytes. **Lossy.** The quality factor (higher = larger, closer to the source). It selects the VP8 base quantizer index along libwebp's `QualityToCompression` curve, so a given `quality` here means what the same `quality` means to libwebp, cwebp's `-q` and libvips' `Q`: with `c = quality / 100`, `linear_c = c·2/3` below `c = 0.75` and `2c − 1` from there up, and the index is `⌊127·(1 − linear_c^(1/3))⌋` — `127` at `0`, `26` at the default `75`, `0` at `100`. That is libwebp's base quantizer with spatial noise shaping off ([`sns_strength`](Self::sns_strength) `0`); at the default strength each segment's quantizer is modulated around it, as libwebp's are."
+
+[items."WebpConfig::segments"]
+code = "pub segments: u8"
+doc = "The most segments a frame's macroblocks are split into, `1..=4` (libwebp's `segments`, cwebp's `-segments`, default `4`); `0` behaves as `1` and values above `4` as `4`. Segments are what [`sns_strength`](Self::sns_strength) and [`filter_strength`](Self::filter_strength) vary the quantizer and the filter level over. Those that come out equal in both are merged, so a frame may code fewer than this. With `1` the whole frame codes at one quantizer and one filter level. Applies to [`WebpMode::Lossy`] only."
+
+[items."WebpConfig::sns_strength"]
+code = "pub sns_strength: u8"
+doc = "Spatial-noise-shaping strength, `0..=100` (libwebp's `sns_strength`, cwebp's `-sns`, default `50` as in libwebp); values above `100` behave as `100`. A lossy encode analyses every macroblock's susceptibility to quantization noise (how far the spectrum of its source-predicted residual reaches), clusters the frame into up to four segments by it, and quantizes textured segments, where noise is masked, harder and flat ones more gently: segment `s` codes at `⌊127·(1 − c^(1 − 0.9·strength/100·alpha_s/128))⌋`, `c` being [`quality`](Self::quality)'s compressibility and `alpha_s` the segment's susceptibility in `-127..=127`. The chroma quantizers shift by frame-wide deltas derived the same way. These are libwebp's own analysis and formulas, so the same planes, quality, effort and strength code every macroblock at libwebp's quantizer. `0` leaves every segment at the base quantizer, which codes a single segment. Applies to [`WebpMode::Lossy`] only. Each segment also gets its own loop-filter level (see [`filter_strength`](Self::filter_strength)), and segments equal in quantizer but not in filter level stay apart, as in libwebp — so a strength of `0` codes a single segment only when the filter levels agree too (always, at a `filter_strength` of `0`)."
+
+[items."WebpConfig::target_psnr"]
+code = "pub target_psnr: Option<Psnr>"
+doc = "A fidelity target, or `None` (the default) to encode once at [`quality`](Self::quality) — libwebp's `target_PSNR` (cwebp's `-psnr`). The PSNR is measured as libwebp measures it, over the Y′CbCr 4:2:0 planes the encoder codes (every luma and chroma sample counted once, an exact reconstruction reporting `99` dB), against the reconstruction the coded stream decodes to. The search is [`target_size`](Self::target_size)'s, keeping the **smallest file that reaches the target**, or the highest-PSNR file it reached when none does, chosen by measured size and PSNR rather than pass order. Its tolerance is the same one quality step: run to completion, it has measured a quality `q` that reaches the target with `q − 1` measured not to (or `q = 0`), and keeps a file no larger than `q`'s. Applies to [`WebpMode::Lossy`] only, and is ignored when a `target_size` is set."
+
+[items."WebpConfig::target_size"]
+code = "pub target_size: Option<u32>"
+doc = "A byte budget for the whole file, or `None` (the default) to encode once at [`quality`](Self::quality) — libwebp's `target_size` (cwebp's `-size`, libvips' `target_size`). With a target set, a [`WebpMode::Lossy`] encode searches the quality over at most [`passes`](Self::passes) full encodes, starting at [`quality`](Self::quality), and keeps the **largest file that fits the budget**; when no pass fits, it keeps the smallest it reached. The search holds a bracket — the highest quality seen to fit and the lowest seen not to — and each pass encodes a quality strictly inside it: where the line through the two latest measured sizes meets the budget (the bracket's two ends, once both are measured), or its midpoint when no such line exists. Every pass narrows the bracket, and the search stops early once its ends are adjacent qualities. That is the tolerance: a search that runs to completion has measured a quality `q` that fits with `q + 1` measured not to (or `q = 100`), and keeps a file at least as large as `q`'s — larger only when an earlier pass fit with more bytes, which a file size that is not monotone in quality allows. The choice is by measured size, never by which pass came last. Fewer passes keep the best file found so far, which need not fit; on small synthetic images aimed at a budget some quality meets, the default three land anywhere from 2% over it to 47% under, and four land within 2% under. The budget counts every byte the encoder writes — the RIFF header, the `ALPH` chunk and any metadata included — not only the `VP8 ` bitstream libwebp's estimate counts. Applies to [`WebpMode::Lossy`] only; a lossless encode, whose size is not a quality dial, ignores it. It takes precedence over [`target_psnr`](Self::target_psnr), as in libwebp."
+
+[items."WebpConfig::threads"]
+code = "pub threads: NonZeroUsize"
+doc = "The most threads an encode may use (libwebp's `thread_level`, as a count) — the workspace's thread type, shared with `gamut-avif`, so [`std::thread::available_parallelism`] passes straight in. Defaults to one, which spawns no thread. **The output does not depend on it**; see [`WebpEncoder::with_threads`](crate::WebpEncoder::with_threads) for what runs in parallel."
+
+[items."WebpConfig::with_lossless_preset"]
+code = "pub const fn with_lossless_preset(mut self, preset: LosslessPreset) -> Self"
+doc = "Applies a lossless preset the way libwebp's `WebPConfigLosslessPreset` does (`cwebp -z N`): selects [`WebpMode::Lossless`] and sets [`effort`](Self::effort) and [`quality`](Self::quality) to the preset's pair, leaving every other field as it was. ``` use gamut_webp::{Effort, LosslessPreset, WebpConfig, WebpMode}; let config = WebpConfig::default().with_lossless_preset(LosslessPreset::Z9); assert_eq!(config.mode, WebpMode::Lossless); assert_eq!((config.effort, config.quality), (Effort::Slowest, 100)); ```"
+
+[items."WebpConfig::with_lossy_preset"]
+code = "pub const fn with_lossy_preset(mut self, preset: LossyPreset) -> Self"
+doc = "Applies a lossy preset the way libwebp's `WebPConfigPreset` does: selects [`WebpMode::Lossy`] and sets [`sns_strength`](Self::sns_strength), [`filter_strength`](Self::filter_strength), [`filter_sharpness`](Self::filter_sharpness) and [`segments`](Self::segments) to the preset's values. All four are always set, so the last preset applied wins whole. Every other field stays as it was, [`quality`](Self::quality) included; libwebp instead takes the quality as an argument and resets the rest of its configuration. Set a knob after the preset to override it: ``` use gamut_webp::{LossyPreset, WebpConfig, WebpMode}; let mut config = WebpConfig::default().with_lossy_preset(LossyPreset::Photo); config.filter_sharpness = 0; assert_eq!(config.mode, WebpMode::Lossy); assert_eq!((config.sns_strength, config.filter_strength), (80, 30)); ```"
+
+[items."WebpDecoder::default"]
+code = "impl Default for WebpDecoder { fn default() -> Self { Self::new() } }"
+setting = false
+
+[items."WebpDecoder::new"]
+code = "pub fn new() -> Self { Self { backends: DecoderRegistry::new(), policy: ConvertPolicy::default(), limits: DecodeLimits::new(), upsampling: ChromaUpsampling::default(), premultiplied: false, scaled: None, } }"
+doc = "Creates a decoder with the default configuration: no backends, the lossless [`ConvertPolicy`], the workspace's default [`DecodeLimits`] (no byte budget), [`ChromaUpsampling::Interpolated`], unpremultiplied (straight) alpha, and no scaling."
+setting = false
+
+[items."WebpDecoder::with_backend"]
+code = "pub fn with_backend(mut self, backend: impl WebpCodestreamDecoder + Send + 'static) -> Self"
+doc = "Adds a codestream decoder backend, returning the updated decoder so calls chain. Backends are tried in the order they are added, ahead of the built-in `vp8`/`vp8l` decoders, which remain the implicit tails and cannot be removed. A backend declines a job by returning `false` from [`supports`](WebpCodestreamDecoder::supports); once it accepts, its error propagates unchanged and no other decoder is tried. Cloning a `WebpDecoder` copies its backend list: the clone shares the backend instances already added (the same objects, and the same interior state), but a backend added to one afterwards is not seen by the other."
+
+[items."WebpDecoder::with_chroma_upsampling"]
+code = "pub fn with_chroma_upsampling(mut self, upsampling: ChromaUpsampling) -> Self"
+doc = "Selects how a lossy (VP8) bitstream's 4:2:0 chroma is reconstructed before conversion to RGB, whichever decoder produced the planes. Defaults to [`ChromaUpsampling::Interpolated`], libwebp's fancy upsampler: the output is byte-identical to `dwebp`'s default decode. [`ChromaUpsampling::Nearest`] replicates each chroma sample across its 2×2 block (`dwebp -nofancy`). Lossless (VP8L) images carry no subsampled chroma and are unaffected."
+
+[items."WebpDecoder::with_convert_policy"]
+code = "pub fn with_convert_policy(mut self, policy: ConvertPolicy) -> Self"
+doc = "Selects which lossy conversions a typed decode may perform. Defaults to [`ConvertPolicy::lossless`], under which a file that genuinely carries transparency cannot be decoded as [`Rgb8`]. A file whose alpha is entirely opaque still decodes as [`Rgb8`], because discarding an all-opaque alpha channel loses nothing."
+
+[items."WebpDecoder::with_limits"]
+code = "pub fn with_limits(mut self, limits: DecodeLimits) -> Self"
+doc = "Sets the resource bounds ([`DecodeLimits`]) the decoder enforces; a frame over any of them is refused with an [`ErrorKind::Unsupported`](gamut_core::ErrorKind::Unsupported) error before any allocation. The default, [`DecodeLimits::new`], caps each side at 32768 and the frame at 16384 × 16384 pixels, and sets no byte budget. A byte budget charges the frame at **four bytes per pixel** (`width × height × 4`, the 8-bit RGBA frame) whatever the file turns out to hold: whether a lossless image is opaque is known only after it is decoded, and the limit has to be decided from the header alone. So a budget admits the same frames whether they are later presented as [`Rgb8`] or [`Rgba8`]."
+
+[items."WebpDecoder::with_premultiplied_output"]
+code = "pub fn with_premultiplied_output(mut self, premultiplied: bool) -> Self"
+doc = "Presents alpha-carrying output with premultiplied (associated) alpha when `premultiplied` is `true` — libwebp's `MODE_rgbA` — instead of the straight alpha WebP stores. Off by default. Each colour sample of a [`Rgba8`] decode becomes `round(colour × alpha / 255)` by [`gamut_core::convert::premultiply_alpha`], the one place gamut premultiplies, so a fully transparent pixel decodes to transparent black and an opaque one is unchanged. That is the correctly rounded product; libwebp's `MODE_rgbA` uses a fixed-point multiply that truncates instead, so its premultiplied colour can sit one below gamut's. Premultiplying discards colour precision under partial alpha — see `premultiply_alpha` — and a [`Rgb8`] decode, which carries no alpha, is unaffected."
+
+[items."WebpDecoder::with_scaled_size"]
+code = "pub fn with_scaled_size(mut self, size: ScaledSize) -> Self"
+doc = """Decodes to `size` instead of the file's own dimensions — libwebp's `use_scaling` with `scaled_width` / `scaled_height`, libvips' `webpload` `scale`, `dwebp -scale`. Off by default. (Not to be confused with the encoder's [`with_target_size`](crate::WebpEncoder::with_target_size), a file-size budget in bytes.) The picture is resampled by a port of libwebp's `WebPRescaler` (box-averaging to shrink, bilinear to enlarge), and the result is **byte-identical to libwebp's scaled decode** at the same size, which the crate's oracle tests pin. libwebp's scaled path differs from its full-size one, and so does this decode: - A lossy image's 4:2:0 chroma is rescaled straight to the output size, so [`with_chroma_upsampling`](Self::with_chroma_upsampling) does not apply. When both sides shrink below three quarters of the original, the VP8 loop filter is skipped, as libwebp skips it (the averaging would erase its effect); a pushed [backend](Self::with_backend) decodes the codestream as it always does, so its output is rescaled as it comes. - A lossless image is rescaled with premultiplied alpha, so the colour of a transparent pixel does not bleed into its neighbours. The [limits](Self::with_limits) bound the **output** size: the dimension caps and byte budget are checked against the scaled dimensions, before any frame-sized allocation, so a caller can make a thumbnail of an image whose full size its limits refuse. The decoder still reconstructs the full-size frame before rescaling it (libwebp rescales row by row as it decodes), so a scaled decode's transient memory is that of a full-size decode; see `STATUS.md`. The scaled size must not exceed `i32::MAX / 2` on either side, libwebp's own bound. # Example ``` use core::num::NonZeroU32; use gamut_core::{DecodeImage, Dimensions, EncodeImage, ImageBuf, ImageRef, Rgb8}; use gamut_webp::{ScaledSize, WebpDecoder, WebpEncoder}; let pixels = vec![200u8; 64 * 48 * 3]; let image = ImageRef::<Rgb8>::new(&pixels, Dimensions::new(64, 48)?)?; let mut file = Vec::new(); WebpEncoder::lossless().encode_image(image, &mut file)?; let width = NonZeroU32::new(16).expect("non-zero"); let thumb: ImageBuf<Rgb8> = WebpDecoder::new() .with_scaled_size(ScaledSize::from_width(width)) .decode_image(&file)?; assert_eq!(thumb.dimensions(), Dimensions::new(16, 12)?); # Ok::<(), gamut_core::Error>(()) ```"""
+
+[items."WebpDecoder::with_threads"]
+code = "pub fn with_threads(self, threads: NonZeroUsize) -> Self"
+doc = "Accepts a thread budget, for symmetry with [`WebpEncoder::with_threads`](crate::WebpEncoder::with_threads) and libwebp's `use_threads`, and **currently ignores it**: every decode runs on the calling thread, whatever the count. The decoded pixels never depend on it, now or once it is honoured. libwebp's decoder threads only pipeline a lossy frame's loop filter behind its macroblock parsing, row by row; gamut's VP8 decoder reconstructs a whole frame before it filters, so there is no second stage to overlap yet. The setting is accepted rather than absent so a caller can pass one budget to both directions and gain from it when it lands; `STATUS.md` tracks it."
+
+[items."WebpEncoder::from_config"]
+code = "pub fn from_config(config: WebpConfig) -> Self { Self { config, ..Self::default() } }"
+doc = "Creates an encoder with every knob [`WebpConfig`] holds — mode, quality, effort, near-lossless strength, alpha quality and [`Exact`] — and no metadata or backends. The inverse of [`config`](Self::config)."
+setting = false
+
+[items."WebpEncoder::lossless"]
+code = "pub fn lossless() -> Self { Self::default() }"
+doc = "Creates an encoder that produces a lossless VP8L bitstream (the default mode)."
+setting = false
+
+[items."WebpEncoder::lossy"]
+code = "pub fn lossy(quality: u8) -> Self { Self::from_config(WebpConfig { mode: WebpMode::Lossy, quality, ..WebpConfig::default() }) }"
+doc = "Creates an encoder that produces a lossy VP8 bitstream at the given `quality` (`0..=100`)."
+setting = false
+
+[items."WebpEncoder::new"]
+code = "pub fn new() -> Self { Self::default() }"
+doc = "Creates an encoder with the default configuration (lossless VP8L)."
+setting = false
+
+[items."WebpEncoder::with_alpha_compression"]
+code = "pub fn with_alpha_compression(mut self, compression: AlphaCompression) -> Self"
+doc = "Sets how a transparent lossy encode stores its `ALPH` plane — libwebp's `alpha_compression`. The default [`AlphaCompression::Lossless`] codes it through `VP8L`; [`AlphaCompression::Raw`] stores the filtered bytes as they are. Either way the decoded alpha is exact (at the default [`alpha_quality`](WebpConfig::alpha_quality)). Applies to [`WebpMode::Lossy`] only. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_alpha_filter"]
+code = "pub fn with_alpha_filter(mut self, filter: AlphaFilter) -> Self"
+doc = "Sets which pre-filters a transparent lossy encode's `ALPH` plane tries — libwebp's `alpha_filtering` (see [`AlphaFilter`] for what each setting tries). The default [`AlphaFilter::ByEffort`] lets the [`Effort`] ladder choose. The decoded alpha is the same under every setting; only the payload size and the encode time move. Applies to [`WebpMode::Lossy`] only. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_alpha_quality"]
+code = "pub fn with_alpha_quality(mut self, alpha_quality: u8) -> Self"
+doc = "Sets the alpha quality, `0..=100` — libwebp's `alpha_quality` (see [`WebpConfig::alpha_quality`]). The default `100` stores alpha losslessly; below it a transparent lossy encode level-reduces its `ALPH` plane first, trading alpha precision for size. Applies to [`WebpMode::Lossy`] only; a lossless encode keeps alpha bit-exact. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_autofilter"]
+code = "pub fn with_autofilter(mut self, autofilter: bool) -> Self"
+doc = "Turns the loop-filter level search on or off (libwebp's `autofilter`, cwebp's `-af`, libvips' `smart_deblock`; default off): a lossy encode then picks each segment's level by measuring the filtered frame against the source, never measuring worse than the derived levels. See [`WebpConfig::autofilter`](crate::WebpConfig::autofilter). A lossless encode ignores it. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_backend"]
+code = "pub fn with_backend(mut self, backend: impl WebpCodestreamEncoder + Send + 'static) -> Self"
+doc = "Adds a codestream encoder backend, returning the updated encoder so calls chain. Backends are tried in the order they are added, ahead of the built-in `vp8`/`vp8l` encoders, which remain the implicit tails and cannot be removed. A backend declines a job by returning `false` from [`supports`](WebpCodestreamEncoder::supports); once it accepts, its error propagates unchanged and no other encoder is tried. Cloning a `WebpEncoder` copies its backend list: the clone shares the backend instances already added (the same objects, and the same interior state), but a backend added to one afterwards is not seen by the other."
+
+[items."WebpEncoder::with_c2pa"]
+code = "pub fn with_c2pa(mut self, store: &[u8]) -> Self"
+doc = "Embeds a C2PA manifest store as a `C2PA` chunk (C2PA 2.4 §A.3.7), promoting the output to the extended (`VP8X`) format. The store is written **verbatim** and placed as the last sub-chunk of the `RIFF`/`WEBP` form, which is where §A.3.7 requires it — behind `EXIF`, `XMP ` and any chunk passed to [`with_unknown_chunks`](Self::with_unknown_chunks). No `VP8X` feature flag advertises it: RFC 9649 §2.5 defines no C2PA bit, so presence is decided by the chunk alone. gamut carries the store; it does not build, hash, sign or validate one — that is a C2PA implementation's job (`c2pa-rs`). Use [`encode_with_report`](Self::encode_with_report) to learn the byte range the store's chunk occupies — the exclusion range for a `c2pa.hash.data` assertion, subject to the §18.5.1 caveat [`WebpEncodeReport::c2pa`] states. The last of [`with_c2pa`](Self::with_c2pa) / [`with_c2pa_reserved`](Self::with_c2pa_reserved) wins; a file carries exactly one store."
+
+[items."WebpEncoder::with_c2pa_reserved"]
+code = "pub fn with_c2pa_reserved(mut self, len: usize) -> Result<Self>"
+doc = "Reserves `len` zero bytes for a C2PA manifest store not yet computed. A store cannot be handed to the encoder complete, because its hard binding digests the finished file (C2PA 2.4 §15.12.1.1) — which does not exist until the encoder has run. The reserve-then-fill flow is three steps: 1. encode with the reservation, through [`encode_with_report`](Self::encode_with_report), and keep the reported range; 2. hash the returned file with that **whole** range excluded, and build the store; 3. encode again with [`with_c2pa`](Self::with_c2pa) and a store of the **same length**, which reproduces the same file with the reserved bytes replaced. The reservation is `len` bytes exactly — no slack is added — so ask for what the signer says it needs. A store of any other length would change the RIFF *File Size* field at bytes `4..8`, which lies outside the reported range and so is hashed, invalidating the hash — which is why step 3 must match the length rather than merely fit inside it. No upper bound is imposed beyond what the container can express: a signer's `reserve_size` is its own business, and neither `gamut-avif` nor `gamut-png` caps one either. The last of [`with_c2pa`](Self::with_c2pa) / [`with_c2pa_reserved`](Self::with_c2pa_reserved) wins; a file carries exactly one store. # Errors Returns an [`ErrorKind::Unsupported`](gamut_core::ErrorKind::Unsupported) error if `len` exceeds the `uint32` a RIFF chunk's size field holds (RFC 9649 §2.3) — the same limit [`gamut_riff::RiffWriter::write_chunk`] enforces, checked here so the reservation is refused rather than allocated: `vec![0; len]` panics on a `len` no allocator could serve, and a library path must return a typed error instead."
+
+[items."WebpEncoder::with_chroma_downsampling"]
+code = "pub fn with_chroma_downsampling(mut self, downsampling: ChromaDownsampling) -> Self"
+doc = "Sets how a lossy encode derives 4:2:0 chroma from RGB: the default [`ChromaDownsampling::Box`] average, or [`ChromaDownsampling::Sharp`] — libwebp's sharp-YUV (`cwebp -sharp_yuv`), which keeps sharp colour edges free of chroma halos at several times the conversion cost. See [`WebpConfig::chroma_downsampling`](crate::WebpConfig::chroma_downsampling). A lossless encode ignores it. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_effort"]
+code = "pub fn with_effort(mut self, effort: Effort) -> Self"
+doc = "Sets the compression [`Effort`] — libwebp's `method` dial, `0..=6`. Applies to both modes. Higher effort spends more time searching for a smaller file. A lossless encode stays bit-exact; at a given [`quality`](WebpConfig::quality) a lossy one trades distortion for rate from level 4 up (see [`Effort`]). Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_exact"]
+code = "pub fn with_exact(mut self, exact: Exact) -> Self"
+doc = "Sets whether the colour under fully transparent pixels is preserved or cleaned before coding — libwebp's `exact` (see [`Exact`]). The default [`Exact::ByMode`] cleans a lossy encode and preserves a lossless one; pixels with `alpha > 0` are never touched."
+
+[items."WebpEncoder::with_exif"]
+code = "pub fn with_exif(mut self, exif: &[u8]) -> Self"
+doc = 'Embeds Exif metadata as an `EXIF` chunk (RFC 9649 §2.7.3), promoting the output to the extended (`VP8X`) format and setting the Exif feature flag. `exif` is stored **verbatim**: a WebP `EXIF` chunk carries the bare payload — unlike a JPEG APP1 segment, there is no `"Exif\0\0"` signature to add or strip — so [`WebpDecoder::metadata`](crate::WebpDecoder::metadata) reads back exactly these bytes. Calling this twice keeps the last payload.'
+
+[items."WebpEncoder::with_filter_sharpness"]
+code = "pub fn with_filter_sharpness(mut self, sharpness: u8) -> Self"
+doc = "Sets the loop-filter sharpness, `0..=7` (libwebp's `filter_sharpness`, cwebp's `-sharpness`, default `0`). See [`WebpConfig::filter_sharpness`](crate::WebpConfig::filter_sharpness). Values above `7` behave as `7`. A lossless encode ignores it. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_filter_strength"]
+code = "pub fn with_filter_strength(mut self, strength: u8) -> Self"
+doc = "Sets the loop-filter strength, `0..=100` (libwebp's `filter_strength`, cwebp's `-f`, default `60`); `0` turns the loop filter off. See [`WebpConfig::filter_strength`](crate::WebpConfig::filter_strength). Values above `100` behave as `100`. A lossless encode ignores it. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_icc_profile"]
+code = "pub fn with_icc_profile(mut self, profile: &[u8]) -> Self"
+doc = "Embeds an ICC colour profile as an `ICCP` chunk (RFC 9649 §2.7.2), promoting the output to the extended (`VP8X`) format and setting the ICC feature flag. The profile is stored verbatim and placed before the image data, as the spec requires, so [`WebpDecoder::metadata`](crate::WebpDecoder::metadata) reads back exactly these bytes. With no profile embedded, readers assume sRGB. Calling this twice keeps the last payload. If this crate has another major version, this method will be renamed `with_icc`."
+
+[items."WebpEncoder::with_near_lossless"]
+code = "pub fn with_near_lossless(mut self, near_lossless: Option<NearLossless>) -> Self"
+doc = "Sets (or, with `None`, clears) the near-lossless strength. Applies to [`WebpMode::Lossless`] only; a lossy encoder ignores it. The coded stream stays a conformant VP8L stream of an image whose colour has been quantized to code smaller. Red, green and blue move by at most [`NearLossless::max_deviation`]; **alpha is never touched**. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_passes"]
+code = "pub fn with_passes(mut self, passes: u8) -> Self"
+doc = "Sets the most encodes a rate-target search may run — libwebp's `pass`, libvips' `passes` (default `3`; `0` behaves as `1`). See [`WebpConfig::passes`]. Without a target it is unused. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_segments"]
+code = "pub fn with_segments(mut self, segments: u8) -> Self"
+doc = "Sets the most segments a lossy frame's macroblocks are split into, `1..=4` (libwebp's `segments`, cwebp's `-segments`, default `4`). See [`WebpConfig::segments`](crate::WebpConfig::segments). `0` behaves as `1` and values above `4` as `4`. A lossless encode ignores it. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_sns_strength"]
+code = "pub fn with_sns_strength(mut self, strength: u8) -> Self"
+doc = "Sets the spatial-noise-shaping strength, `0..=100` (libwebp's `sns_strength`, cwebp's `-sns`): how far a lossy encode moves each of its up to four macroblock segments' quantizers from the quality's base. See [`WebpConfig::sns_strength`](crate::WebpConfig::sns_strength). Values above `100` behave as `100`. A lossless encode ignores it. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_target_psnr"]
+code = "pub fn with_target_psnr(mut self, psnr: Option<Psnr>) -> Self"
+doc = "Sets (or, with `None`, clears) a PSNR target — libwebp's `target_PSNR` (cwebp's `-psnr`). A lossy encode then searches its quality over at most [`passes`](WebpConfig::passes) encodes for the smallest file that reaches it; see [`WebpConfig::target_psnr`]. Ignored when a [`target_size`](Self::with_target_size) is set, and by a lossless encode. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_target_size"]
+code = "pub fn with_target_size(mut self, bytes: Option<u32>) -> Self"
+doc = "Sets (or, with `None`, clears) a byte budget for the whole file — libwebp's `target_size` (cwebp's `-size`). A lossy encode then searches its quality over at most [`passes`](WebpConfig::passes) encodes for the largest file that fits; see [`WebpConfig::target_size`]. A lossless encode ignores it. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_threads"]
+code = "pub fn with_threads(mut self, threads: NonZeroUsize) -> Self"
+doc = "Caps the threads an encode may use at `threads` — the workspace's thread type, as [`gamut_avif::AvifEncoder::with_threads`](https://docs.rs/gamut-avif) takes it, so [`std::thread::available_parallelism`] passes straight in for every core the machine reports. libwebp's `thread_level` is the on/off form of the same knob. The default is one: an encoder without this call spawns no thread. **The output does not depend on it.** Every thread count codes exactly the bytes one thread does, so this is purely a time-for-memory control. What runs in parallel: - A `VP8L` encode — a lossless image, and each lossless-compressed `ALPH` candidate — races its effort rung's candidate plans (transform chain, palette order, colour cache, grouping, LZ77 parse) up to `threads` at a time, and compares them in the order one thread does. This is libwebp's own use of threads in a lossless encode, which tries its candidate configurations concurrently. - A transparent lossy encode codes its `ALPH` plane on a scoped thread, on the rest of the budget, while the colour is converted and coded on the calling thread — as libwebp codes alpha in a worker beside the colour. With a [rate target](Self::with_target_size), the search's passes start once the `ALPH` payload they measure is ready. A lossy `VP8` frame is coded on one thread, so an opaque lossy encode does not get faster. Each concurrent candidate holds its own coded copy of the image, so peak memory grows with the count. A thread the platform refuses to spawn has its work done on the calling thread instead: running out of threads costs time, never the encode, which is also how a `wasm32` target without threads runs everything serially. A [backend](Self::with_backend) always runs on the calling thread. Calling this twice keeps the last value."
+
+[items."WebpEncoder::with_unknown_chunks"]
+code = "pub fn with_unknown_chunks(mut self, chunks: &[Chunk<'_>]) -> Result<Self>"
+doc = """Re-emits `chunks` whose FourCC the container spec does not define, after the metadata and in the order given — what RFC 9649 §2.7.1.6 asks of writers: "writers SHOULD preserve them in their original order". Pair with [`gamut_riff::WebpLayout::parse`], whose `unknown` field yields exactly this list from a file that was read, to carry an application's private chunks through a decode/re-encode cycle instead of dropping them. Any unknown chunk promotes the output to the extended (`VP8X`) format, since only that format has a place to put one. Calling this twice keeps the last list. This is the only setter that takes a FourCC from the caller rather than just a payload, so it is the only one with an invalid input to reject — which is why it is fallible where the rest of the builder is not. # Errors Returns an [`ErrorKind::InvalidInput`](gamut_core::ErrorKind::InvalidInput) error if `chunks` names any chunk the WebP container defines (RFC 9649 §2.5-§2.7) or the `C2PA` chunk of C2PA 2.4 §A.3.7 — that is, anything [`gamut_riff::WebpChunkId`] classifies as something other than [`Unknown`](gamut_riff::WebpChunkId::Unknown). Each is written by this crate itself, from a dedicated setter or from the image, so passing one through would emit it twice and the pass-through copy would win: `gamut-riff`'s readers take the *first* of a repeated chunk. The error names the offending FourCC in its detail, escaping any non-printable byte. Use [`with_icc_profile`](Self::with_icc_profile), [`with_exif`](Self::with_exif), [`with_xmp`](Self::with_xmp) or [`with_c2pa`](Self::with_c2pa) instead."""
+
+[items."WebpEncoder::with_xmp"]
+code = "pub fn with_xmp(mut self, xmp: &[u8]) -> Self"
+doc = "Embeds an XMP packet as an `XMP ` chunk (RFC 9649 §2.7.3), promoting the output to the extended (`VP8X`) format and setting the XMP feature flag. Takes bytes rather than `&str` because a packet may open with a BOM. The payload is stored verbatim, so [`WebpDecoder::metadata`](crate::WebpDecoder::metadata) reads back exactly these bytes. Calling this twice keeps the last payload."
+
+[cited]
+"gamut-webp/src/config/lossy_preset.rs" = "48caedabb7837ad3"

@@ -6,13 +6,15 @@ Each dependency source needs its own method:
   - Vendored git submodules are pinned to release tags, so the pinned commit is
     matched to its tag via `git ls-remote --tags` and compared against the newest
     stable tag sharing that tag's prefix (`v`, `nasm-`, or none).
-  - The crates.io codecs each implementations/rust/* crate benchmarks
-    (BENCHMARKED_CRATES) are resolved through Cargo.lock and compared against the
-    newest release in the crates.io sparse index (the newest stable one, unless
-    the locked version is itself a pre-release).
+  - The crates that `codec.toml` in implementations/rust/* names are resolved
+    through Cargo.lock and compared against the newest release in the crates.io
+    sparse index (the newest stable one, unless the locked version is itself a
+    pre-release), or, if pinned to a commit, against the default branch.
   - nasm is built from a release archive whose version vendor/build_vendor.py names.
 
-Stdlib only, so it runs on a bare CI runner without uv, Rust, or submodules.
+With --affects, the newer source is downloaded and compared with `upstream.lock`,
+which lists what a person will have to look at when moving to it. That needs Rust
+and the submodules; the rest needs only Python.
 
 Exit status: 0 = everything current, 1 = something is outdated,
 2 = a lookup failed (the report is incomplete).
@@ -20,11 +22,15 @@ Exit status: 0 = everything current, 1 = something is outdated,
 
 import argparse
 import configparser
+import glob
+import io
 import json
 import os
 import re
 import subprocess
 import sys
+import tarfile
+import tempfile
 import tomllib
 import traceback
 import urllib.request
@@ -47,42 +53,9 @@ BETA_TAG_RULES: dict[str, Callable[[tuple[int, ...]], bool]] = {
 # and compared with the tip of the upstream default branch instead.
 UNTAGGED_SUBMODULES = {"vendor/jpegli"}
 
-# The crates.io codecs each Rust implementation benchmarks. A bare name is a
-# dependency of the implementation crate itself; `parent/name` is the version of
-# `name` that `parent` resolves to (image's codec backends). Helper crates
-# (anyhow, the pnm reader, pixel conversion) are deliberately absent.
-BENCHMARKED_CRATES: dict[str, list[str]] = {
-    "image-jpeg": ["image", "image/zune-jpeg"],
-    "image-png": ["image", "image/png"],
-    "image-webp": ["image", "image/image-webp"],
-    "jixel": ["jixel"],
-    "jpeg-decoder": ["jpeg-decoder"],
-    "jpeg-encoder": ["jpeg-encoder"],
-    "jxl-oxide": ["jxl-oxide"],
-    "oxipng": ["oxipng"],
-    "rav1e": ["rav1e"],
-    "zenjpeg": ["zenjpeg"],
-    "zenpng": ["zenpng"],
-    "zenwebp": ["zenwebp"],
-    "zune-jpeg": ["zune-jpeg"],
-    "zune-jpegxl": ["zune-jpegxl"],
-    "zune-png": ["zune-png"],
-}
-# Implementations with no crates.io codec: the null baseline, jxl-rs, which is a
-# path dependency on the vendor/jxl-rs submodule (checked as a submodule), and
-# gamut, which is pinned to a commit (see check_git_dependency).
-NO_CRATES_IO_CODEC = {
-    "null",
-    "jxl-rs",
-    "gamut-avif",
-    "gamut-jpeg",
-    "gamut-jxl",
-    "gamut-png",
-    "gamut-webp",
-}
-
 NASM_REPOSITORY = "https://github.com/netwide-assembler/nasm.git"
 SPARSE_INDEX = "https://index.crates.io/{}"
+CRATE_FILE = "https://static.crates.io/crates/{0}/{0}-{1}.crate"
 USER_AGENT = (
     "image-evaluation dependency freshness check "
     "(https://github.com/justin13888/image-evaluation)"
@@ -101,6 +74,8 @@ class Row:
     pinned: str
     latest: str
     used_by: list[str] = field(default_factory=list)
+    # Codec folder to what its hand-written files have to deal with.
+    affects: dict[str, str] = field(default_factory=dict)
 
     @property
     def outdated(self) -> bool:
@@ -264,33 +239,44 @@ def locked_version(lock: dict, parent: str, dep: str) -> str:
 
 
 def resolve_crate(lock: dict, package: str, spec: str) -> tuple[str, str]:
-    """(crate, locked version) for a BENCHMARKED_CRATES entry of `package`."""
+    """(crate, locked version) of a crate as codec.toml names it: `image/png` is the
+    `png` that `image` resolves to."""
     parent, _, crate = spec.rpartition("/")
     return crate, locked_version(lock, parent or package, crate)
 
 
+def watched(kind: str) -> list[tuple[str, str]]:
+    """(codec folder, library) for every `crate` or `vendor` in a codec.toml."""
+    folders = sorted(
+        glob.glob(os.path.join(REPO_ROOT, "implementations", "*", "*", ""))
+    )
+    found = []
+    for folder in folders:
+        with open(os.path.join(folder, "codec.toml"), "rb") as f:
+            upstream = tomllib.load(f).get("upstream", [])
+        name = os.path.relpath(folder, REPO_ROOT)
+        found += [(name, entry[kind]) for entry in upstream if kind in entry]
+    if not found:
+        raise LookupError("no codec names a library in its codec.toml")
+    return found
+
+
 def collect_crate_pins() -> dict[tuple[str, str], list[str]]:
-    """(crate, locked version) -> implementation dirs that benchmark it."""
+    """(crate, locked version) -> codec folders, for crates from crates.io."""
     with open(os.path.join(REPO_ROOT, "Cargo.lock"), "rb") as f:
         lock = tomllib.load(f)
-    impl_root = os.path.join(REPO_ROOT, "implementations", "rust")
-    impls = sorted(
-        d
-        for d in os.listdir(impl_root)
-        if os.path.exists(os.path.join(impl_root, d, "Cargo.toml"))
-    )
-    unlisted = set(impls) - BENCHMARKED_CRATES.keys() - NO_CRATES_IO_CODEC
-    if unlisted:
-        raise LookupError(
-            f"implementations/rust/{{{','.join(sorted(unlisted))}}} missing from "
-            "BENCHMARKED_CRATES in scripts/check_updates.py"
-        )
+    released = {
+        (p["name"], p["version"])
+        for p in lock["package"]
+        if p.get("source", "").startswith("registry+")
+    }
     pins: dict[tuple[str, str], list[str]] = {}
-    for impl in impls:
-        with open(os.path.join(impl_root, impl, "Cargo.toml"), "rb") as f:
+    for folder, spec in watched("crate"):
+        with open(os.path.join(REPO_ROOT, folder, "Cargo.toml"), "rb") as f:
             package = tomllib.load(f)["package"]["name"]
-        for spec in BENCHMARKED_CRATES.get(impl, []):
-            pins.setdefault(resolve_crate(lock, package, spec), []).append(impl)
+        pin = resolve_crate(lock, package, spec)
+        if pin in released:
+            pins.setdefault(pin, []).append(folder)
     return pins
 
 
@@ -339,18 +325,87 @@ def latest_crate_version(index_lines: list[str], locked: str) -> str:
     return max([*versions, locked], key=semver_key)
 
 
+def download(url: str) -> bytes:
+    request = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
+    with urllib.request.urlopen(request, timeout=NETWORK_TIMEOUT_S) as response:
+        return response.read()
+
+
 def check_crate(name: str, locked: str, used_by: list[str]) -> Row:
     # The sparse index is a static CDN, unlike the rate-limited crates.io API.
-    req = urllib.request.Request(
-        SPARSE_INDEX.format(sparse_index_path(name)),
-        headers={"User-Agent": USER_AGENT},
-    )
-    with urllib.request.urlopen(req, timeout=NETWORK_TIMEOUT_S) as resp:
-        lines = resp.read().decode().splitlines()
+    lines = download(SPARSE_INDEX.format(sparse_index_path(name))).decode().splitlines()
     return Row("crate", name, locked, latest_crate_version(lines, locked), used_by)
 
 
+# --- What a newer version would change ---
+
+
+def clone(url: str, ref: str, folder: str) -> None:
+    where = ["--branch", ref] if ref else []
+    git("clone", "--quiet", "--depth=1", *where, url, folder)
+
+
+def crate_folder(root: str, crate: str) -> str:
+    """Where a repository keeps a crate."""
+    for path in glob.glob(os.path.join(root, "**", "Cargo.toml"), recursive=True):
+        with open(path, "rb") as f:
+            if tomllib.load(f).get("package", {}).get("name") == crate:
+                return os.path.dirname(path)
+    raise LookupError(f"no crate {crate} in the newest version")
+
+
+def compare(folder: str, library: str, root: str) -> str:
+    tool = ["cargo", "run", "--quiet", "--package", "upstream-lock", "--", "newer"]
+    done = subprocess.run(
+        [*tool, folder, library, root], cwd=REPO_ROOT, capture_output=True, text=True
+    )
+    # Not finding a type at all is also something to deal with.
+    return (done.stdout or done.stderr).strip()
+
+
+def add_affects(row: Row) -> None:
+    """Compare the newest source with what every codec's upstream.lock recorded."""
+    with tempfile.TemporaryDirectory() as root:
+        if row.source == "crate":
+            data = download(CRATE_FILE.format(row.name, row.latest))
+            with tarfile.open(fileobj=io.BytesIO(data)) as archive:
+                archive.extractall(root, filter="data")
+            library_root = os.path.join(root, f"{row.name}-{row.latest}")
+            for folder in row.used_by:
+                row.affects[folder] = compare(folder, row.name, library_root)
+        elif row.source == "git":
+            (url,) = [
+                u
+                for u in _git_pins()
+                if u.rsplit("/", 1)[-1].removesuffix(".git") == row.name
+            ]
+            clone(url, "", root)
+            for folder, crate in watched("crate"):
+                if crate in row.used_by:
+                    found = crate_folder(root, crate)
+                    row.affects[folder] = compare(folder, crate, found)
+        elif row.source == "submodule":
+            url = dict(list_submodules())[row.name]
+            clone(url, "" if row.name in UNTAGGED_SUBMODULES else row.latest, root)
+            library = row.name.removeprefix("vendor/")
+            for folder, vendor in watched("vendor"):
+                if vendor == library:
+                    row.affects[folder] = compare(folder, library, root)
+
+
 # --- Report ---
+
+
+def render_affects(row: Row) -> list[str]:
+    lines = []
+    for folder, said in row.affects.items():
+        title = f"`{folder}` and {row.name} {row.latest}"
+        if said:
+            lines += ["", f"<details><summary>{title}</summary>", "", "```"]
+            lines += [said.replace("`" * 3, ""), "```", "", "</details>"]
+        else:
+            lines += ["", f"{title}: nothing to change by hand."]
+    return lines
 
 
 def render_report(rows: list[Row], errors: list[str]) -> str:
@@ -366,6 +421,9 @@ def render_report(rows: list[Row], errors: list[str]) -> str:
             f"{', '.join(r.used_by) or '—'} |"
             for r in outdated
         ]
+        affected = [line for r in outdated for line in render_affects(r)]
+        if affected:
+            lines += ["", "### What each update would need", *affected]
     else:
         lines.append("Every checked dependency is on its latest release.")
     lines += ["", f"{len(rows)} dependencies checked, {len(outdated)} outdated."]
@@ -373,6 +431,11 @@ def render_report(rows: list[Row], errors: list[str]) -> str:
         lines += ["", "### Lookups that failed", ""]
         lines += [f"- {e}" for e in errors]
     return "\n".join(lines) + "\n"
+
+
+def _git_pins() -> dict[str, tuple[str, list[str]]]:
+    with open(os.path.join(REPO_ROOT, "Cargo.toml"), "rb") as f:
+        return git_dependencies(tomllib.load(f))
 
 
 def run_checks() -> tuple[list[Row], list[str]]:
@@ -386,11 +449,9 @@ def run_checks() -> tuple[list[Row], list[str]]:
         (name, partial(check_crate, name, version, used_by))
         for (name, version), used_by in sorted(collect_crate_pins().items())
     ]
-    with open(os.path.join(REPO_ROOT, "Cargo.toml"), "rb") as f:
-        pins = git_dependencies(tomllib.load(f))
     jobs += [
         (url, partial(check_git_dependency, url, rev, crates))
-        for url, (rev, crates) in sorted(pins.items())
+        for url, (rev, crates) in sorted(_git_pins().items())
     ]
 
     rows: list[Row] = []
@@ -410,17 +471,26 @@ def main() -> int:
         description="Report benchmarked implementations with a newer upstream release."
     )
     ap.add_argument("--output", help="also write the markdown report to this file")
+    ap.add_argument(
+        "--affects", action="store_true", help="also list what each update would need"
+    )
     args = ap.parse_args()
     try:
-        return run(args.output)
+        return run(args.output, args.affects)
     except Exception:
         # An uncaught exception would exit 1, which reads as "outdated".
         traceback.print_exc()
         return 2
 
 
-def run(output: str | None) -> int:
+def run(output: str | None, affects: bool = False) -> int:
     rows, errors = run_checks()
+    for row in rows if affects else []:
+        if row.outdated:
+            try:
+                add_affects(row)
+            except Exception as e:
+                errors.append(f"`{row.name}` {row.latest}: {e}")
     report = render_report(rows, errors)
     print(report, end="")
     if output:

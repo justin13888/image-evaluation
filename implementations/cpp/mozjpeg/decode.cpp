@@ -1,12 +1,5 @@
-#include "jpeg_decode_impl.hpp"
 #include "jpeg_wrapper.h"
+// It needs the types above.
+#include "jpeg_decode.hpp"
 
-class MozJpegBench : public JpegDecodeBenchBase {
- public:
-  std::string name() const override { return "mozjpeg-decode"; }
-};
-
-int main(int argc, char **argv) {
-  MozJpegBench bench;
-  return run_benchmark(argc, argv, bench);
-}
+int main(int argc, char **argv) { return bench_main<JpegDecoder>(argc, argv); }

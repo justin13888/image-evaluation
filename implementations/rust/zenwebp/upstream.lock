@@ -1,0 +1,158 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+zenwebp = "0.5.2"
+
+[about.zenwebp]
+release = "0.5.2"
+license = "(AGPL-3.0-only OR LicenseRef-Imazen-Commercial) AND (MIT OR Apache-2.0)"
+
+[items."LosslessConfig::default"]
+code = "impl Default for LosslessConfig { fn default() -> Self { Self::new() } }"
+setting = false
+
+[items."LosslessConfig::new"]
+code = "pub fn new() -> Self { Self { quality: 75.0, method: 4, alpha_quality: 100, target_size: 0, near_lossless: 100, exact: false, limits: Limits::none(), } }"
+doc = "Create a new lossless encoder configuration with defaults. Default: quality 75, method 4, fully lossless (near_lossless = 100)."
+setting = false
+
+[items."LosslessConfig::with_alpha_quality"]
+code = "pub fn with_alpha_quality(mut self, quality: u8) -> Self; pub alpha_quality: u8"
+doc = "Set alpha channel quality (0-100, 100 = lossless alpha). Alpha channel quality (0-100, 100 = lossless alpha). Default: 100. **Not used by the lossless encoder** — VP8L carries alpha inside the lossless bitstream, so there is no separate alpha plane to quantize. Kept so [`EncoderConfig::with_lossless`] round-trips the value when switching to/from a [`LossyConfig`] (#78)."
+
+[items."LosslessConfig::with_exact"]
+code = "pub fn with_exact(mut self, exact: bool) -> Self; pub exact: bool"
+doc = "Preserve exact RGB values even under fully transparent pixels. By default, RGB values under alpha=0 may be modified for better compression. Enable this to preserve them exactly (e.g., for alpha compositing workflows). Preserve exact RGB values under transparent areas. Default: false."
+
+[items."LosslessConfig::with_limits"]
+code = "pub fn with_limits(mut self, limits: Limits) -> Self; pub limits: Limits"
+doc = "Set resource limits for validation. Resource limits for validation."
+
+[items."LosslessConfig::with_max_dimensions"]
+code = "pub fn with_max_dimensions(mut self, width: u32, height: u32) -> Self"
+doc = "Set maximum dimensions."
+
+[items."LosslessConfig::with_max_memory"]
+code = "pub fn with_max_memory(mut self, bytes: u64) -> Self"
+doc = "Set maximum memory usage in bytes."
+
+[items."LosslessConfig::with_method"]
+code = "pub fn with_method(mut self, method: u8) -> Self; pub method: u8"
+doc = "Set method (0 = fastest, 6 = slowest but best compression). Quality/speed tradeoff (0 = fast, 6 = slower but better). Default: 4."
+
+[items."LosslessConfig::with_near_lossless"]
+code = "pub fn with_near_lossless(mut self, value: u8) -> Self; pub near_lossless: u8"
+doc = "Enable near-lossless preprocessing (0 = max preprocessing, 100 = off). Values < 100 allow slight color changes to improve compression while maintaining the illusion of lossless quality. Near-lossless preprocessing (0 = max preprocessing, 100 = off). Default: 100."
+
+[items."LosslessConfig::with_quality"]
+code = "pub fn with_quality(mut self, quality: f32) -> Self; pub quality: f32"
+doc = "Set encoding effort (0.0 = fastest, 100.0 = best compression). Encoding effort (0.0 = fastest, 100.0 = best compression). Default: 75.0."
+
+[items."LosslessConfig::with_target_size"]
+code = "pub fn with_target_size(mut self, size: u32) -> Self; pub target_size: u32"
+doc = "Target output file size in bytes (encoder will adjust effort). Target file size in bytes (0 = disabled). Default: 0. **Not used by the lossless encoder** (the size search is lossy-only, as in libwebp). Kept so [`EncoderConfig::with_lossless`] round-trips the value when switching to/from a [`LossyConfig`] (#78)."
+
+[items."LossyConfig::default"]
+code = "impl Default for LossyConfig { fn default() -> Self { Self::new() } }"
+setting = false
+
+[items."LossyConfig::new"]
+code = "pub fn new() -> Self { Self { quality: 75.0, method: 4, alpha_quality: 100, alpha_effort: None, target_size: 0, target_psnr: 0.0, target_zensim: None, preset: None, sharp_yuv: None, sns_strength: None, filter_strength: None, filter_sharpness: None, segments: None, partition_limit: None, smooth_segment_map: false, cost_model: super::api::CostModel::ZenwebpDefault, multi_pass_stats: false, limits: Limits::none(), segment_quant_overrides: None, } }"
+doc = "Create a new lossy encoder configuration with defaults. Default: quality 75, method 4, no preset overrides."
+setting = false
+
+[items."LossyConfig::with_alpha_effort"]
+code = "pub fn with_alpha_effort(mut self, effort: u8) -> Self; pub alpha_effort: Option<u8>"
+doc = "Set alpha plane effort (0-6), decoupled from the image `method`. Default follows `method`. Alpha plane effort (0-6), decoupled from [`Self::method`]. `None` (default) = follow `method`. The alpha plane is re-encoded with the VP8L coder at `quality = 8·effort`; lowering this trades ALPH bytes for encode time without touching the VP8 image plane."
+
+[items."LossyConfig::with_alpha_quality"]
+code = "pub fn with_alpha_quality(mut self, quality: u8) -> Self; pub alpha_quality: u8"
+doc = "Set alpha channel quality (0-100, 100 = lossless alpha). Alpha channel quality (0-100, 100 = lossless alpha). Default: 100."
+
+[items."LossyConfig::with_cost_model"]
+code = "pub fn with_cost_model(mut self, model: super::api::CostModel) -> Self; pub cost_model: super::api::CostModel"
+doc = "Set the cost model used during mode selection and trellis quantization. Expert-only — see [`LossyConfig::with_internal_params`]. - [`CostModel::ZenwebpDefault`](super::api::CostModel::ZenwebpDefault) (default): perceptual extensions enabled per method level — PSY_WEIGHT_Y CSF table at m3+, SATD masking-alpha blend at m4+, JND coefficient zeroing at m5+. Tuned for butteraugli/SSIMULACRA2. - [`CostModel::StrictLibwebpParity`](super::api::CostModel::StrictLibwebpParity): disables those extensions so the encoder matches libwebp's algorithm at the same `(quality, method, sns, filter, segments)`. Use this when bit-comparing against libwebp output. Cost model selection. Default: `ZenwebpDefault` (perceptual extensions enabled per method level). Set to `StrictLibwebpParity` for libwebp algorithm parity (disables PSY_WEIGHT_Y, SATD masking blend, JND zeroing)."
+
+[items."LossyConfig::with_filter_sharpness"]
+code = "pub fn with_filter_sharpness(mut self, sharpness: u8) -> Self; pub filter_sharpness: Option<u8>"
+doc = "Override loop filter sharpness (0-7). Loop filter sharpness (0-7). None = use preset default."
+
+[items."LossyConfig::with_filter_strength"]
+code = "pub fn with_filter_strength(mut self, strength: u8) -> Self; pub filter_strength: Option<u8>"
+doc = "Override loop filter strength (0-100). Higher values produce smoother output. Loop filter strength (0-100). None = use preset default."
+
+[items."LossyConfig::with_internal_params"]
+code = "pub fn with_internal_params(mut self, knobs: InternalParams) -> Self"
+doc = "Apply a bundle of expert encoder knobs at once. Expert-only. `InternalParams` collects the advanced calibration axes that codec consumers don't usually need to set directly: `partition_limit`, `multi_pass_stats`, `smooth_segment_map`, `sharp_yuv`, `cost_model`. Each is `Option<_>` so caller only overrides the ones they care about; `None` keeps the existing (default) value. This is the recommended entry point when building grids for the picker training pipeline or for codec-calibration sweeps — pass an `InternalParams` produced by the picker runtime instead of chaining individual `with_*_expert` setters."
+
+[items."LossyConfig::with_limits"]
+code = "pub fn with_limits(mut self, limits: Limits) -> Self; pub limits: Limits"
+doc = "Set resource limits for validation. Resource limits for validation."
+
+[items."LossyConfig::with_max_dimensions"]
+code = "pub fn with_max_dimensions(mut self, width: u32, height: u32) -> Self"
+doc = "Set maximum dimensions."
+
+[items."LossyConfig::with_max_memory"]
+code = "pub fn with_max_memory(mut self, bytes: u64) -> Self"
+doc = "Set maximum memory usage in bytes."
+
+[items."LossyConfig::with_method"]
+code = "pub fn with_method(mut self, method: u8) -> Self; pub method: u8"
+doc = "Set method (0 = fastest, 6 = slowest but best compression). Quality/speed tradeoff (0 = fast, 6 = slower but better). Default: 4."
+
+[items."LossyConfig::with_multi_pass_stats"]
+code = "pub fn with_multi_pass_stats(mut self, on: bool) -> Self; pub multi_pass_stats: bool"
+doc = "Enable a stat-collection encoder pass before the emit pass to refresh `level_costs` from the observed token distribution. Expert-only — see [`LossyConfig::with_internal_params`]. Roughly **doubles** encode time at m4 in exchange for ~0.1% size win on photo content. libwebp does this by default; zenwebp keeps it OFF. Worth enabling inside `target_size` / `target_zensim` search loops where the marginal size win amortizes across multiple probes. Currently only m4 honors this — m5/m6 already saturate per-pass and multi-pass at those tiers regresses size. Run a stat-collection encoder pass before the emit pass to refresh `level_costs` from the observed token distribution. Roughly **doubles** encode time at m4 in exchange for ~0.1% size win on photo content. libwebp does this by default; zenwebp keeps it OFF to optimize the speed/size tradeoff. Worth enabling for `target_size` / `target_zensim` search loops, or under `CostModel::StrictLibwebpParity`. Default `false`. Currently only m4 honors this flag — m5/m6 already saturate per-pass and multi-pass at those tiers regresses size."
+
+[items."LossyConfig::with_partition_limit"]
+code = "pub fn with_partition_limit(mut self, limit: u8) -> Self; pub partition_limit: Option<u8>"
+doc = "Set partition limit to prevent partition 0 overflow on very large images. Expert-only — see [`LossyConfig::with_internal_params`]. Range 0-100. Higher values more aggressively suppress I4 prediction mode, which uses more bits in partition 0. This trades quality for the ability to encode very large images without hitting the VP8 512KB partition 0 limit. - `0`: No limit (default behavior — encoder errors on overflow) - `30-70`: Recommended for moderately large images (25-60MP) - `100`: Maximum suppression (nearly all I16 mode) When not set (`None`), the encoder automatically retries with increasing limits if partition 0 overflows. Partition limit (0-100). Controls how aggressively the encoder avoids I4 prediction mode to prevent partition 0 overflow on very large images. 0 = no limit (default), 100 = maximum I4 suppression. None = automatic (encoder will retry with increasing limits on overflow)."
+
+[items."LossyConfig::with_preset"]
+code = "pub fn with_preset(preset: Preset, quality: f32) -> Self { Self { quality: quality.clamp(0.0, 100.0), preset: Some(preset), ..Self::new() } }; pub preset: Option<Preset>"
+doc = "Create from a preset with the given quality. Content-aware preset (affects SNS, filter, sharpness). Default: None."
+setting = false
+
+[items."LossyConfig::with_preset_value"]
+code = "pub fn with_preset_value(mut self, preset: Preset) -> Self"
+doc = "Apply a content-aware preset (overrides SNS, filter, sharpness defaults)."
+
+[items."LossyConfig::with_quality"]
+code = "pub fn with_quality(mut self, quality: f32) -> Self; pub quality: f32"
+doc = "Set encoding quality (0.0 = smallest file, 100.0 = best quality). Encoding quality (0.0 = smallest, 100.0 = best). Default: 75.0."
+
+[items."LossyConfig::with_segments"]
+code = "pub fn with_segments(mut self, segments: u8) -> Self; pub segments: Option<u8>"
+doc = "Override number of segments for adaptive quantization (1-4). Number of segments (1-4). None = use preset default."
+
+[items."LossyConfig::with_sharp_yuv"]
+code = "pub fn with_sharp_yuv(mut self, enable: bool) -> Self; pub sharp_yuv: Option<zenyuv::SharpYuvConfig>"
+doc = "Enable or disable sharp YUV conversion. Expert-only. `true` enables with default config, `false` disables. **Gated behind the `expert` cargo feature** — this setter is for codec calibration sweeps + the picker training pipeline (no preset enables sharp YUV; it is always an explicit opt-in). The default config runs the libwebp SharpYUV port; a custom [`Self::with_sharp_yuv_config`] selects zenyuv's converter. See [`LossyConfig::with_internal_params`]. Sharp YUV configuration. `None` = disabled (standard chroma downsampling). `Some(config)` = iterative chroma refinement with given parameters."
+
+[items."LossyConfig::with_sharp_yuv_config"]
+code = "pub fn with_sharp_yuv_config(mut self, config: zenyuv::SharpYuvConfig) -> Self"
+doc = "Enable sharp YUV with a custom configuration. Expert-only — see [`LossyConfig::with_internal_params`]."
+
+[items."LossyConfig::with_smooth_segment_map"]
+code = "pub fn with_smooth_segment_map(mut self, on: bool) -> Self; pub smooth_segment_map: bool"
+doc = "Enable segment-map smoothing (3×3 majority filter on the per-MB segment map before per-segment quantizer setup). Expert-only — see [`LossyConfig::with_internal_params`]. Equivalent to libwebp's `cwebp -pre 1` (`config->preprocessing & 1`, `analysis_enc.c:217-218`). Default off, matching libwebp. Preprocessing options. Default: all off (matches libwebp's `config->preprocessing = 0`)."
+
+[items."LossyConfig::with_sns_strength"]
+code = "pub fn with_sns_strength(mut self, strength: u8) -> Self; pub sns_strength: Option<u8>"
+doc = "Override spatial noise shaping strength (0-100). Higher values preserve more texture detail. Spatial noise shaping strength (0-100). None = use preset default."
+
+[items."LossyConfig::with_target_psnr"]
+code = "pub fn with_target_psnr(mut self, psnr: f32) -> Self; pub target_psnr: f32"
+doc = "Target PSNR in dB (encoder will adjust quality). Target PSNR in dB (0.0 = disabled). Default: 0.0."
+
+[items."LossyConfig::with_target_size"]
+code = "pub fn with_target_size(mut self, size: u32) -> Self; pub target_size: u32"
+doc = "Target output file size in bytes (encoder will adjust quality). Target file size in bytes (0 = disabled). Default: 0."
+
+[items."LossyConfig::with_target_zensim"]
+code = "pub fn with_target_zensim<T: Into<super::zensim_target::ZensimTarget>>( mut self, target: T, ) -> Self; pub target_zensim: Option<super::zensim_target::ZensimTarget>"
+doc = "Target a perceptual zensim score (closed-loop adaptive encode). Accepts either a bare `f32` (uses [`ZensimTarget::new`](super::zensim_target::ZensimTarget::new) defaults — overshoot=1.5, undershoot=None, max_passes=2) or a fully-built [`ZensimTarget`](super::zensim_target::ZensimTarget) via `Into`: ```ignore use zenwebp::{LossyConfig, ZensimTarget}; // Bare f32 — default tolerances / passes: let c = LossyConfig::new().with_target_zensim(80.0); // Full struct — custom max_passes: let c = LossyConfig::new() .with_target_zensim(ZensimTarget::new(80.0).with_max_passes(3)); ``` Requires the `target-zensim` crate feature for the iteration to actually run; without it, the encoder ships the calibrated starting-q estimate as a single pass. **Supported pixel layouts:** `PixelLayout::Rgb8` and `PixelLayout::Rgba8`. RGBA inputs are encoded as alpha-bearing WebP and measured against the source via zensim's deterministic-noise compositing — the same composite is applied to source and reconstruction, so alpha quality is well-defined. Other layouts (BGR, BGRA, ARGB, L8, LA8, YUV420) with `target_zensim` set return [`EncodeError::TargetZensimUnsupportedLayout`](super::api::EncodeError::TargetZensimUnsupportedLayout). Target perceptual zensim score. `None` = disabled (default). `Some(t)` enables a closed-loop encode → decode → measure → adjust iteration that converges on `t`. See [`super::ZensimTarget`] for the full knob set and [`Self::with_target_zensim`] for the builder method (it accepts either a bare `f32` or a fully-built [`ZensimTarget`](super::ZensimTarget) via `Into`). Requires the `target-zensim` crate feature to actually iterate; otherwise the encoder falls back to the calibrated starting-q estimate for the bucket and ships that single pass."
+
+[cited]
+"zenwebp/src/encoder/api.rs" = "de6135897622a76b"

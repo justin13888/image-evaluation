@@ -5,37 +5,34 @@ import io
 import json
 
 import pytest
+import sample_run
 
 from bench_lib.analysis import tables
+from bench_lib.catalog.registry import CODECS
 
 
-def _row(impl, image, step, scale=1.0, **changes):
-    return {
-        "impl": impl,
-        "type": "encode",
-        "format": "jpeg",
-        "label": f"quality-{step}",
-        "lossless": False,
-        "error": None,
-        "source_path": f"/x/{image}.ppm",
-        "width": 100,
-        "height": 100,
-        "megapixels": 0.01,
-        "filesize": int(1000 * scale * 2**step),
+def _row(encoder, image, step, scale=1.0, **changes):
+    codec = encoder if encoder in CODECS else "mozjpeg-encode"
+    values = {
         "bpp": scale * 2**step,
         "ssimulacra2": 30.0 + 10 * step,
         "iw_ssim": 0.93 + 0.01 * step,
         "butteraugli": 5.0 - 0.5 * step,
         "psnr": 40.0,
-        "bit_exact": None,
-        **changes,
     }
+    return sample_run.row(encoder, codec, f"quality-{step}", image, **values | changes)
 
 
 def _run(scale, **changes):
     return [
-        _row(impl, f"i{n}", step, s, **(changes if impl == "mozjpeg-encode" else {}))
-        for impl, s in (("libjpeg-turbo-encode", 1.0), ("mozjpeg-encode", scale))
+        _row(
+            encoder,
+            f"i{n}",
+            step,
+            s,
+            **(changes if encoder == "mozjpeg-encode" else {}),
+        )
+        for encoder, s in (("libjpeg-turbo-encode", 1.0), ("mozjpeg-encode", scale))
         for n in range(10)
         for step in range(7)
     ]
@@ -57,7 +54,7 @@ def test_a_known_saving_is_recovered():
 def test_metrics_that_disagree_make_no_claim():
     rows = _run(0.8)
     for r in rows:
-        if r["impl"] == "mozjpeg-encode":
+        if r["series"] == "mozjpeg-encode":
             r["iw_ssim"] -= 0.005  # needs 1.4 times the bits by this metric
     row = _web(rows)
     assert row["ssimulacra2_percent"] < 0 < row["iw_ssim_percent"]
@@ -66,20 +63,48 @@ def test_metrics_that_disagree_make_no_claim():
 
 def test_failed_encodes_are_shown_but_never_compared():
     rows = _run(0.8)
-    broken = _row("mozjpeg-encode", "i0", 3, ssimulacra2=-1.0, error="timed out")
-    assert tables.sizes(rows + [broken]) == tables.sizes(rows)
-    assert tables.results(rows + [broken])[-1]["error"] == "timed out"
+    broken = _row("mozjpeg-encode", "i0", 3, error="crashed")
+
+    def shares(found):
+        return [(r["band"], r["verdict"], r["ssimulacra2_percent"]) for r in found]
+
+    assert shares(tables.sizes(rows + [broken])) == shares(tables.sizes(rows))
+    assert tables.results(rows + [broken])[-1]["error"] == "crashed"
 
 
-def test_lossless_totals_use_only_images_everyone_finished():
-    def row(impl, image, size, **changes):
-        return _row(impl, image, 0, lossless=True, filesize=size, **changes)
+def test_only_settings_that_finished_every_photo_have_a_lossless_size():
+    rows = [_lossless(name, i) for name in ("a", "b", "c") for i in ("i0", "i1")]
+    rows[3] = _lossless("b", "i1", None, error="crashed")
+    rows[5] = _lossless("c", "i1", None, error="took over 10 s", slow=True)
+    found = {r["encoder"]: r for r in tables.lossless(rows)}
+    assert {name: r["verdict"] for name, r in found.items()} == {
+        "a": "identical",
+        "b": "failed",
+        "c": "over the time limit",
+    }
+    assert found["a"]["bpp"] == pytest.approx(8)
+    assert found["b"]["bpp"] is found["c"]["bpp"] is None
+    assert found["a"]["images"] == "2/2" and found["b"]["images"] == "1/2"
 
-    rows = [row("a", "i0", 100), row("a", "i1", 9999), row("b", "i0", 200)]
-    rows.append(row("b", "i1", 0, error="crashed"))
-    first, second = tables.lossless(rows)
-    assert (first["encoder"], first["images"]) == ("a", "1/2")
-    assert first["bpp"] * 2 == pytest.approx(second["bpp"])
+
+def test_an_encoder_that_was_too_slow_is_not_called_unclear():
+    rows = _run(0.8)
+    for r in rows:
+        if r["series"] == "mozjpeg-encode" and r["ssimulacra2"] > 60:
+            r |= {"error": "took over 10 s", "slow": True}
+    verdicts = {r["band"]: r["verdict"] for r in tables.sizes(rows)}
+    # Where it finished, it is compared as usual.
+    assert verdicts["low to medium"] == "smaller"
+    assert verdicts["high to very high"] == "over the time limit"
+    assert _web(rows)["over_limit"] == "30/70"
+
+
+def test_an_unfinished_run_is_only_read_on_purpose(tmp_path):
+    run = sample_run.write(tmp_path, _run(0.8), [])
+    (run / "plan.json").write_text('{"measurements": 999}')
+    with pytest.raises(ValueError, match="140 of 999"):
+        tables.load(run)
+    assert len(tables.load(run, unfinished=True)) == 140
 
 
 def test_every_style_carries_the_same_values():
@@ -93,20 +118,12 @@ def test_every_style_carries_the_same_values():
 def test_butteraugli_must_agree_near_the_top_and_is_silent_below():
     rows = _run(0.8)
     for r in rows:
-        if r["impl"] == "mozjpeg-encode":
+        if r["series"] == "mozjpeg-encode":
             r["butteraugli"] += 0.2  # needs 1.3 times the bits by this metric
     verdicts = {r["band"]: r["verdict"] for r in tables.sizes(rows)}
     assert verdicts.pop("very high to excellent") == "no clear difference"
     assert set(verdicts.values()) == {"smaller"}
     assert _web(rows)["butteraugli_images"] is None
-
-
-def test_a_speed_setting_stands_in_for_an_encoder_that_was_not_run():
-    rows = _run(0.8)
-    for r in rows:
-        if r["impl"] == "mozjpeg-encode":
-            r["impl"] = "libavif-encode@speed-8"
-    assert _web(rows)["series"] == "main"
 
 
 def test_rate_distortion_averages_only_settings_that_every_photo_finished():
@@ -116,7 +133,7 @@ def test_rate_distortion_averages_only_settings_that_every_photo_finished():
     mine = [p for p in points if p["encoder"] == "mozjpeg-encode"]
     everyone = [p for p in mine if p["photo"] == "all"]
     assert len(mine) == len(everyone) * (len(images) + 1)
-    broken = next(r for r in rows if r["impl"] == "mozjpeg-encode")
+    broken = next(r for r in rows if r["series"] == "mozjpeg-encode")
     broken["error"] = "crashed"
     left = tables.rate_distortion(rows)
     assert len([p for p in left if p["photo"] == "all"]) == (
@@ -129,16 +146,9 @@ def test_the_quality_ranges_leave_no_gap():
     assert all(low[1] == high[0] for low, high in zip(limits, limits[1:]))
 
 
-def _decoded(impl, fmt, image="i0", **changes):
-    return _row(impl, image, 3) | {
-        "type": "decode",
-        "format": fmt,
-        "metric_basis": "golden",
-        "bit_exact": True,
-        "rgb_max_diff": 0,
-        "planes_exact": None,
-        **changes,
-    }
+def _decoded(name, format, image="i0", **changes):
+    known = {"type": "decode", "format": format, "bit_exact": True}
+    return _row(name, image, 3, **known | {"rgb_max_diff": 0} | changes)
 
 
 def test_decoders_are_judged_by_what_their_format_requires():
@@ -146,12 +156,12 @@ def test_decoders_are_judged_by_what_their_format_requires():
     rows = [
         _decoded("webp-bad", "webp", **differs),
         _decoded("jpeg-rounds", "jpeg", **differs),
-        _decoded("jxl-bad", "jxl", metric_basis="source", **differs),
+        _decoded("jxl-bad", "jxl", lossless=True, **differs),
         _decoded("avif-own-rgb", "avif", planes_exact=True, **differs),
         _decoded("avif-bad", "avif", planes_exact=True),
         _decoded("avif-bad", "avif", "i1", planes_exact=False),
-        _decoded("avif-old-run", "avif", **differs),
-        _decoded("dead", "png", error="crashed", bit_exact=None),
+        _decoded("late", "png", error="took over 10 s", slow=True),
+        _decoded("dead", "png", error="crashed"),
     ]
     found = {r["decoder"]: r for r in tables.decoders(rows)}
     assert {name: r["verdict"] for name, r in found.items()} == {
@@ -160,14 +170,14 @@ def test_decoders_are_judged_by_what_their_format_requires():
         "jxl-bad": "wrong pixels",
         "avif-own-rgb": "exact",
         "avif-bad": "wrong pixels",
-        "avif-old-run": "not checked",
+        "late": "over the time limit",
         "dead": "failed",
     }
     assert found["avif-own-rgb"]["largest_rgb_difference"] == 1
 
 
-def _lossless(impl, image, exact=True, **changes):
-    return _row(impl, image, 3, lossless=True, bit_exact=exact, **changes)
+def _lossless(encoder, image, exact=True, **changes):
+    return _row(encoder, image, 3, lossless=True, bit_exact=exact, **changes)
 
 
 def test_lossless_files_that_changed_or_failed_are_called_out():

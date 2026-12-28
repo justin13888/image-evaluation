@@ -1,50 +1,55 @@
 use anyhow::Result;
-use benchmark_harness::{Args, BenchmarkImplementation};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
 use enough::Unstoppable;
 use imgref::ImgRef;
-use rgb::Rgb;
+use std::path::Path;
 use zenpng::{Compression, EncodeConfig};
 
-struct ZenpngEncodeBench;
-
-struct BenchContext {
-    rgb: Vec<u8>,
-    width: u32,
-    height: u32,
-    effort: u32,
+benchmark_harness::settings! {
+    effort: u32, "upstream:EncodeConfig::with_compression", 0..=200;
+    // Changes pixels: rounds away this many bits.
+    near_lossless_bits: u8, "upstream:EncodeConfig::with_near_lossless_bits", 0..=4;
 }
 
-impl BenchmarkImplementation for ZenpngEncodeBench {
-    fn name(&self) -> &'static str {
-        "zenpng-encode"
+struct Encoder {
+    photo: Rgb,
+    config: EncodeConfig,
+}
+
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, threads: Threads) -> Result<Self> {
+        let config = EncodeConfig::default().with_parallel(threads.count() > 1);
+        benchmark_harness::apply!(config, settings: near_lossless_bits => with_near_lossless_bits);
+        let mut config = config;
+        config.max_threads = threads.count();
+        if let Some(effort) = settings.effort {
+            config.compression = Compression::Effort(effort);
+        }
+        Ok(Self {
+            photo: read_ppm(input)?,
+            config,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        // zenpng's only quality-relevant knob is compression effort (0-200; lossless).
-        // Filter selection is automatic. Default 13 = the `Balanced` preset.
-        let effort = args.param_u32("effort", 13);
-        Ok(Box::new(BenchContext {
-            rgb,
-            width,
-            height,
-            effort,
-        }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let pixels: &[Rgb<u8>] = bytemuck::cast_slice(&ctx.rgb);
-        let img = ImgRef::new(pixels, ctx.width as usize, ctx.height as usize);
-        let config = EncodeConfig::default().with_compression(Compression::Effort(ctx.effort));
-        zenpng::encode_rgb8(img, None, &config, &Unstoppable, &Unstoppable)
-            .map_err(|e| anyhow::anyhow!("zenpng encode failed: {e}"))
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let pixels: &[rgb::Rgb<u8>] = bytemuck::cast_slice(&self.photo.pixels);
+        let image = ImgRef::new(
+            pixels,
+            self.photo.width as usize,
+            self.photo.height as usize,
+        );
+        Ok(zenpng::encode_rgb8(
+            image,
+            None,
+            &self.config,
+            &Unstoppable,
+            &Unstoppable,
+        )?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(ZenpngEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

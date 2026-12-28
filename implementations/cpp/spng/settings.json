@@ -1,0 +1,69 @@
+{
+ "spng-decode": [],
+ "spng-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 9,
+   "min": 0,
+   "name": "compression",
+   "upstream": [
+    "SPNG_IMG_COMPRESSION_LEVEL"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15,
+   "min": 9,
+   "name": "window_bits",
+   "upstream": [
+    "SPNG_IMG_WINDOW_BITS"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 9,
+   "min": 1,
+   "name": "memory_level",
+   "upstream": [
+    "SPNG_IMG_MEM_LEVEL"
+   ]
+  },
+  {
+   "choices": [
+    "default",
+    "filtered",
+    "huffman",
+    "rle",
+    "fixed"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "strategy",
+   "upstream": [
+    "SPNG_IMG_COMPRESSION_STRATEGY"
+   ]
+  },
+  {
+   "choices": [
+    "disabled",
+    "none",
+    "sub",
+    "up",
+    "avg",
+    "paeth",
+    "all"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "filter",
+   "upstream": [
+    "SPNG_FILTER_CHOICE"
+   ]
+  }
+ ]
+}

@@ -93,6 +93,7 @@ export function sizesChart(rows: SizeRow[], width: number, { axis, bands }: Opti
       });
       tip.unshift(bands ? `${encoderName(row.encoder)}, ${row.band}` : encoderName(row.encoder));
       tip.push(`Tuned on: ${row.tuned_on}`);
+      if (!row.over_limit.startsWith("0/")) tip.push(`Over the time limit: ${row.over_limit} encodes`);
       body.push(
         tag(
           "g",
@@ -114,6 +115,7 @@ const VERDICTS: Record<SizeRow["verdict"], string> = {
   larger: "larger",
   "no clear difference": "unclear",
   "too few images": "too few photos",
+  "over the time limit": "too slow",
 };
 
 export const sizesLegend = (rows: SizeRow[]) =>

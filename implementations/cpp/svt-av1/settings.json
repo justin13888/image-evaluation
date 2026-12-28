@@ -1,0 +1,388 @@
+{
+ "svt-av1-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "quality",
+   "upstream": [
+    "avifEncoder::quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 10,
+   "min": 0,
+   "name": "speed",
+   "upstream": [
+    "avifEncoder::speed"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6,
+   "min": 0,
+   "name": "tile_rows_log2",
+   "upstream": [
+    "avifEncoder::tileRowsLog2"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6,
+   "min": 0,
+   "name": "tile_cols_log2",
+   "upstream": [
+    "avifEncoder::tileColsLog2"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "auto_tiling",
+   "upstream": [
+    "avifEncoder::autoTiling"
+   ]
+  },
+  {
+   "choices": [
+    "8",
+    "10"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "depth",
+   "upstream": [
+    "avifImage::depth"
+   ]
+  },
+  {
+   "choices": [
+    "vq",
+    "psnr",
+    "ssim",
+    "iq",
+    "ms-ssim"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "tune",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::tune"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 7,
+   "min": -7,
+   "name": "sharpness",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::sharpness"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2,
+   "min": 0,
+   "name": "aq_mode",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::aq_mode"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_variance_boost",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::enable_variance_boost"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4,
+   "min": 1,
+   "name": "variance_boost_strength",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::variance_boost_strength"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 8,
+   "min": 1,
+   "name": "variance_octile",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::variance_octile"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2,
+   "min": 0,
+   "name": "variance_boost_curve",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::variance_boost_curve"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_qm",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::enable_qm"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15,
+   "min": 0,
+   "name": "qm_min",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::min_qm_level"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15,
+   "min": 0,
+   "name": "qm_max",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::max_qm_level"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15,
+   "min": 0,
+   "name": "chroma_qm_min",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::min_chroma_qm_level"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15,
+   "min": 0,
+   "name": "chroma_qm_max",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::max_chroma_qm_level"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 63,
+   "min": -64,
+   "name": "luma_y_dc_qindex_offset",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::luma_y_dc_qindex_offset"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 63,
+   "min": -64,
+   "name": "chroma_u_dc_qindex_offset",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::chroma_u_dc_qindex_offset"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 63,
+   "min": -64,
+   "name": "chroma_u_ac_qindex_offset",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::chroma_u_ac_qindex_offset"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 63,
+   "min": -64,
+   "name": "chroma_v_dc_qindex_offset",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::chroma_v_dc_qindex_offset"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 63,
+   "min": -64,
+   "name": "chroma_v_ac_qindex_offset",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::chroma_v_ac_qindex_offset"
+   ]
+  },
+  {
+   "choices": [
+    "32",
+    "64"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "max_tx_size",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::max_tx_size"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 8,
+   "min": 0,
+   "name": "ac_bias",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::ac_bias"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "luminance_qp_bias",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::luminance_qp_bias"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2,
+   "min": 0,
+   "name": "enable_dlf",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::enable_dlf_flag"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 10,
+   "min": -1,
+   "name": "enable_cdef",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::cdef_level"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "enable_restoration",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::enable_restoration_filtering"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_intrabc",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::enable_intrabc"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2,
+   "min": -1,
+   "name": "hbd_mds",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::hbd_mds"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": 0,
+   "name": "screen_content_mode",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::screen_content_mode"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2,
+   "min": 0,
+   "name": "fast_decode",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::fast_decode"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 50,
+   "min": 0,
+   "name": "film_grain",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::film_grain_denoise_strength"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": 0,
+   "name": "film_grain_denoise",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::film_grain_denoise_apply"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "adaptive_film_grain",
+   "upstream": [
+    "EbSvtAv1EncConfiguration::adaptive_film_grain"
+   ]
+  }
+ ]
+}

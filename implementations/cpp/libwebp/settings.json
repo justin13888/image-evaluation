@@ -1,0 +1,237 @@
+{
+ "libwebp-decode": [],
+ "libwebp-encode": [
+  {
+   "choices": [
+    "default",
+    "picture",
+    "photo",
+    "drawing",
+    "icon",
+    "text"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "preset",
+   "upstream": [
+    "WebPPreset"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 100,
+   "min": 0,
+   "name": "quality",
+   "upstream": [
+    "WebPConfig::quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "lossless",
+   "upstream": [
+    "WebPConfig::lossless"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6,
+   "min": 0,
+   "name": "method",
+   "upstream": [
+    "WebPConfig::method"
+   ]
+  },
+  {
+   "choices": [
+    "default",
+    "picture",
+    "photo",
+    "graph"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "image_hint",
+   "upstream": [
+    "WebPConfig::image_hint"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1073741824,
+   "min": 0,
+   "name": "target_size",
+   "upstream": [
+    "WebPConfig::target_size"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 99,
+   "min": 0,
+   "name": "target_psnr",
+   "upstream": [
+    "WebPConfig::target_PSNR"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4,
+   "min": 1,
+   "name": "segments",
+   "upstream": [
+    "WebPConfig::segments"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "sns_strength",
+   "upstream": [
+    "WebPConfig::sns_strength"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "filter_strength",
+   "upstream": [
+    "WebPConfig::filter_strength"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 7,
+   "min": 0,
+   "name": "filter_sharpness",
+   "upstream": [
+    "WebPConfig::filter_sharpness"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": 0,
+   "name": "filter_type",
+   "upstream": [
+    "WebPConfig::filter_type"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "autofilter",
+   "upstream": [
+    "WebPConfig::autofilter"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 10,
+   "min": 1,
+   "name": "passes",
+   "upstream": [
+    "WebPConfig::pass"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 7,
+   "min": 0,
+   "name": "preprocessing",
+   "upstream": [
+    "WebPConfig::preprocessing"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": 0,
+   "name": "partitions",
+   "upstream": [
+    "WebPConfig::partitions"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "partition_limit",
+   "upstream": [
+    "WebPConfig::partition_limit"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "low_memory",
+   "upstream": [
+    "WebPConfig::low_memory"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "near_lossless",
+   "upstream": [
+    "WebPConfig::near_lossless"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "sharp_yuv",
+   "upstream": [
+    "WebPConfig::use_sharp_yuv"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "qmin",
+   "upstream": [
+    "WebPConfig::qmin"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "qmax",
+   "upstream": [
+    "WebPConfig::qmax"
+   ]
+  }
+ ]
+}

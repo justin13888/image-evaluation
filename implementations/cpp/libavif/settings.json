@@ -1,0 +1,337 @@
+{
+ "libavif-decode": [
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "planes",
+   "upstream": []
+  }
+ ],
+ "libavif-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "quality",
+   "upstream": [
+    "avifEncoder::quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 10,
+   "min": 0,
+   "name": "speed",
+   "upstream": [
+    "avifEncoder::speed"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6,
+   "min": 0,
+   "name": "tile_rows_log2",
+   "upstream": [
+    "avifEncoder::tileRowsLog2"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6,
+   "min": 0,
+   "name": "tile_cols_log2",
+   "upstream": [
+    "avifEncoder::tileColsLog2"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "auto_tiling",
+   "upstream": [
+    "avifEncoder::autoTiling"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "422",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "yuv",
+   "upstream": [
+    "avifPixelFormat"
+   ]
+  },
+  {
+   "choices": [
+    "8",
+    "10",
+    "12"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "depth",
+   "upstream": [
+    "avifImage::depth"
+   ]
+  },
+  {
+   "choices": [
+    "bt601",
+    "bt709",
+    "identity"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "matrix",
+   "upstream": [
+    "avifImage::matrixCoefficients"
+   ]
+  },
+  {
+   "choices": [
+    "iq",
+    "ssim",
+    "ssimulacra2",
+    "psnr"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "tune",
+   "upstream": [
+    "AOME_SET_TUNING"
+   ]
+  },
+  {
+   "choices": [
+    "default",
+    "screen",
+    "film"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "tune_content",
+   "upstream": [
+    "AV1E_SET_TUNE_CONTENT"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 7,
+   "min": 0,
+   "name": "sharpness",
+   "upstream": [
+    "AOME_SET_SHARPNESS"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_adaptive_sharpness",
+   "upstream": [
+    "AV1E_SET_ENABLE_ADAPTIVE_SHARPNESS"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": 0,
+   "name": "aq_mode",
+   "upstream": [
+    "AV1E_SET_AQ_MODE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6,
+   "min": 0,
+   "name": "deltaq_mode",
+   "upstream": [
+    "AV1E_SET_DELTAQ_MODE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1000,
+   "min": 0,
+   "name": "deltaq_strength",
+   "upstream": [
+    "AV1E_SET_DELTAQ_STRENGTH"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_chroma_deltaq",
+   "upstream": [
+    "AV1E_SET_ENABLE_CHROMA_DELTAQ"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_qm",
+   "upstream": [
+    "AV1E_SET_ENABLE_QM"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15,
+   "min": 0,
+   "name": "qm_min",
+   "upstream": [
+    "AV1E_SET_QM_MIN"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15,
+   "min": 0,
+   "name": "qm_max",
+   "upstream": [
+    "AV1E_SET_QM_MAX"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": 0,
+   "name": "quant_b_adapt",
+   "upstream": [
+    "AV1E_SET_QUANT_B_ADAPT"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": 0,
+   "name": "disable_trellis_quant",
+   "upstream": [
+    "AV1E_SET_DISABLE_TRELLIS_QUANT"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": 0,
+   "name": "enable_cdef",
+   "upstream": [
+    "AV1E_SET_ENABLE_CDEF"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_restoration",
+   "upstream": [
+    "AV1E_SET_ENABLE_RESTORATION"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": 0,
+   "name": "loopfilter_control",
+   "upstream": [
+    "AV1E_SET_LOOPFILTER_CONTROL"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_tx64",
+   "upstream": [
+    "AV1E_SET_ENABLE_TX64"
+   ]
+  },
+  {
+   "choices": [
+    "dynamic",
+    "64",
+    "128"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "sb_size",
+   "upstream": [
+    "AV1E_SET_SUPERBLOCK_SIZE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 50,
+   "min": 0,
+   "name": "denoise_noise_level",
+   "upstream": [
+    "AV1E_SET_DENOISE_NOISE_LEVEL"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "enable_dnl_denoising",
+   "upstream": [
+    "AV1E_SET_ENABLE_DNL_DENOISING"
+   ]
+  }
+ ]
+}

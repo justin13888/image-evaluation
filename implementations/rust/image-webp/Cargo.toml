@@ -1,7 +1,8 @@
 [package]
 name = "bench-image-webp"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-image-webp-decode"
@@ -13,6 +14,9 @@ path = "src/encode.rs"
 
 [dependencies]
 benchmark-harness = { path = "../../../harness/rust" }
-image = { version = "0.25.10", default-features = false, features = ["webp", "pnm"] }
+image = { version = "0.25.10", default-features = false, features = ["webp"] }
 image-webp = "0.2.4"
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

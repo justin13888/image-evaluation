@@ -1,0 +1,94 @@
+{
+ "rav1e-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "quality",
+   "upstream": [
+    "EncoderConfig::quantizer"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 10.0,
+   "min": 0.0,
+   "name": "speed",
+   "upstream": [
+    "EncoderConfig::speed_settings",
+    "SpeedSettings::from_preset"
+   ]
+  },
+  {
+   "choices": [
+    "psnr",
+    "psychovisual"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "tune",
+   "upstream": [
+    "EncoderConfig::tune"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "chroma",
+   "upstream": [
+    "EncoderConfig::chroma_sampling"
+   ]
+  },
+  {
+   "choices": [
+    "8",
+    "10"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "depth",
+   "upstream": [
+    "EncoderConfig::bit_depth"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "still_picture",
+   "upstream": [
+    "EncoderConfig::still_picture"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "low_latency",
+   "upstream": [
+    "EncoderConfig::low_latency"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4096.0,
+   "min": 1.0,
+   "name": "tiles",
+   "upstream": [
+    "EncoderConfig::tiles"
+   ]
+  }
+ ]
+}

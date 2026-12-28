@@ -1,53 +1,71 @@
 use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
 use gamut_core::{Dimensions, EncodeImage, ImageRef, Rgb8};
-use gamut_png::{Effort, PngEncoder};
-use std::num::NonZeroUsize;
+use gamut_png::{Effort, FilterStrategy, FilterType, Level, PngEncoder};
+use std::path::Path;
 
-struct GamutPngEncodeBench;
+benchmark_harness::settings! {
+    // Sets the five below. Those that are given too win.
+    effort: u8, "upstream:PngEncoder::with_effort", 0..=3;
+    level: Level, "upstream:PngEncoder::with_level", {
+        "store" => Level::Store,
+        "fast" => Level::Fast,
+        "default" => Level::Default,
+        "best" => Level::Best,
+    };
+    deflate_passes: u8, "upstream:PngEncoder::with_deflate_passes", 0..=255;
+    optimal_parse_limit: usize, "upstream:PngEncoder::with_optimal_parse_limit", 1..=1_073_741_824;
+    filter: FilterStrategy, "upstream:PngEncoder::with_filter", {
+        "none" => FilterStrategy::None,
+        "sub" => FilterStrategy::Fixed(FilterType::Sub),
+        "up" => FilterStrategy::Fixed(FilterType::Up),
+        "average" => FilterStrategy::Fixed(FilterType::Average),
+        "paeth" => FilterStrategy::Fixed(FilterType::Paeth),
+        "min-sum-abs" => FilterStrategy::MinSumAbs,
+        "min-entropy" => FilterStrategy::MinEntropy,
+        "min-bigrams" => FilterStrategy::MinBigrams,
+        "min-trial-deflate" => FilterStrategy::MinTrialDeflate,
+        "brute-force" => FilterStrategy::BruteForce,
+    };
+    auto_reduce: bool, "upstream:PngEncoder::with_auto_reduce";
+}
 
-struct BenchContext {
-    rgb: Vec<u8>,
-    dims: Dimensions,
+struct Encoder {
+    photo: Rgb,
     encoder: PngEncoder,
 }
 
-impl BenchmarkImplementation for GamutPngEncodeBench {
-    fn name(&self) -> &'static str {
-        "gamut-png-encode"
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, threads: Threads) -> Result<Self> {
+        let encoder = PngEncoder::new().with_threads(threads.non_zero());
+        let encoder = match settings.effort {
+            Some(level) => {
+                encoder.with_effort(Effort::from_level(level).context("no such effort")?)
+            }
+            None => encoder,
+        };
+        benchmark_harness::apply!(encoder, settings:
+            level => with_level,
+            deflate_passes => with_deflate_passes,
+            optimal_parse_limit => with_optimal_parse_limit,
+            filter => with_filter,
+            auto_reduce => with_auto_reduce,
+        );
+        Ok(Self {
+            photo: read_ppm(input)?,
+            encoder,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        let dims = Dimensions::new(width, height)?;
-        let effort = match args.param_u32("effort", 1) {
-            0 => Effort::Fast,
-            1 => Effort::Balanced,
-            2 => Effort::Small,
-            3 => Effort::Smallest,
-            other => anyhow::bail!("Unknown effort: {other}"),
-        };
-        // `--threads 0` means all cores. The output does not depend on the count.
-        let threads = match args.threads {
-            0 => std::thread::available_parallelism()?,
-            n => NonZeroUsize::new(n).expect("n is non-zero"),
-        };
-        let encoder = PngEncoder::new().with_effort(effort).with_threads(threads);
-        Ok(Box::new(BenchContext { rgb, dims, encoder }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let image = ImageRef::<Rgb8>::new(&ctx.rgb, ctx.dims)?;
-        ctx.encoder
-            .encode_to_vec(image)
-            .context("gamut-png-encode failed")
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let size = Dimensions::new(self.photo.width, self.photo.height)?;
+        let image = ImageRef::<Rgb8>::new(&self.photo.pixels, size)?;
+        Ok(self.encoder.encode_to_vec(image)?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(GamutPngEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

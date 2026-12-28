@@ -1,0 +1,23 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+jpeg-decoder = "0.3.2"
+
+[about.jpeg-decoder]
+release = "0.3.2"
+license = "MIT OR Apache-2.0"
+
+[items."Decoder::new"]
+code = "pub fn new(reader: R) -> Decoder<R> { Decoder { reader, frame: None, dc_huffman_tables: vec![None, None, None, None], ac_huffman_tables: vec![None, None, None, None], quantization_tables: [None, None, None, None], restart_interval: 0, adobe_color_transform: None, color_transform: None, is_jfif: false, is_mjpeg: false, icc_markers: Vec::new(), exif_data: None, xmp_data: None, psir_data: None, coefficients: Vec::new(), coefficients_finished: [0; MAX_COMPONENTS], decoding_buffer_size_limit: usize::MAX, } }"
+doc = "Creates a new `Decoder` using the reader `reader`."
+setting = false
+
+[items."Decoder::set_color_transform"]
+code = "pub fn set_color_transform(&mut self, transform: ColorTransform)"
+doc = "Colour transform to use when decoding the image. App segments relating to colour transforms will be ignored."
+
+[items."Decoder::set_max_decoding_buffer_size"]
+code = "pub fn set_max_decoding_buffer_size(&mut self, max: usize)"
+doc = "Set maximum buffer size allowed for decoded images"
+
+[cited]

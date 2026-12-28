@@ -1,44 +1,80 @@
 use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
 use gamut_core::{Dimensions, EncodeImage, ImageRef, Rgb8};
-use gamut_webp::{Effort, WebpEncoder};
+use gamut_webp::{
+    ChromaDownsampling, Effort, LossyPreset, Psnr, WebpConfig, WebpEncoder, WebpMode,
+};
+use std::path::Path;
 
-struct GamutWebpEncodeBench;
+benchmark_harness::settings! {
+    // Sets the filter and noise shaping settings below. Those that are given too win.
+    preset: LossyPreset, "upstream:WebpConfig::with_lossy_preset", {
+        "default" => LossyPreset::Default,
+        "picture" => LossyPreset::Picture,
+        "photo" => LossyPreset::Photo,
+        "drawing" => LossyPreset::Drawing,
+        "icon" => LossyPreset::Icon,
+        "text" => LossyPreset::Text,
+    };
+    quality: u8, "upstream:WebpConfig::quality", 0..=100;
+    method: u8, "upstream:WebpConfig::effort", 0..=6;
+    segments: u8, "upstream:WebpConfig::segments", 1..=4;
+    sns_strength: u8, "upstream:WebpConfig::sns_strength", 0..=100;
+    filter_strength: u8, "upstream:WebpConfig::filter_strength", 0..=100;
+    filter_sharpness: u8, "upstream:WebpConfig::filter_sharpness", 0..=7;
+    autofilter: bool, "upstream:WebpConfig::autofilter";
+    sharp_yuv: ChromaDownsampling, "upstream:WebpConfig::chroma_downsampling",
+        {"false" => ChromaDownsampling::Box, "true" => ChromaDownsampling::Sharp};
+    target_size: u32, "upstream:WebpConfig::target_size", 1..=1_073_741_824;
+    target_psnr: f32, "upstream:WebpConfig::target_psnr", 1.0..=99.0;
+    passes: u8, "upstream:WebpConfig::passes", 1..=255;
+}
 
-struct BenchContext {
-    rgb: Vec<u8>,
-    dims: Dimensions,
+struct Encoder {
+    photo: Rgb,
     encoder: WebpEncoder,
 }
 
-impl BenchmarkImplementation for GamutWebpEncodeBench {
-    fn name(&self) -> &'static str {
-        "gamut-webp-encode"
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, threads: Threads) -> Result<Self> {
+        let mut config = WebpConfig::default();
+        config.mode = WebpMode::Lossy;
+        config.threads = threads.non_zero();
+        if let Some(preset) = settings.preset {
+            config = config.with_lossy_preset(preset);
+        }
+        if let Some(level) = settings.method {
+            config.effort = Effort::from_level(level).context("no such method")?;
+        }
+        if let Some(psnr) = settings.target_psnr {
+            config.target_psnr = Psnr::from_db(psnr.into());
+        }
+        benchmark_harness::assign!(config, settings:
+            quality,
+            segments,
+            sns_strength,
+            filter_strength,
+            filter_sharpness,
+            autofilter,
+            sharp_yuv => chroma_downsampling,
+            target_size,
+            passes,
+        );
+        Ok(Self {
+            photo: read_ppm(input)?,
+            encoder: WebpEncoder::from_config(config),
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        let dims = Dimensions::new(width, height)?;
-        let quality = args.param_u32("quality", 75).min(100) as u8;
-        // `method` is libwebp's 0-6 effort scale, which gamut shares.
-        let effort = Effort::from_level(args.param_u32("method", 4).min(6) as u8)
-            .context("method out of range")?;
-        let encoder = WebpEncoder::lossy(quality).with_effort(effort);
-        Ok(Box::new(BenchContext { rgb, dims, encoder }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let image = ImageRef::<Rgb8>::new(&ctx.rgb, ctx.dims)?;
-        ctx.encoder
-            .encode_to_vec(image)
-            .context("gamut-webp-encode failed")
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let size = Dimensions::new(self.photo.width, self.photo.height)?;
+        let image = ImageRef::<Rgb8>::new(&self.photo.pixels, size)?;
+        Ok(self.encoder.encode_to_vec(image)?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(GamutWebpEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

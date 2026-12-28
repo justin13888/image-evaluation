@@ -15,12 +15,12 @@ const decoders = FORMAT_ORDER.map((format) => {
   for (const row of data.speed) {
     if (row.operation !== "decode" || row.format !== format) continue;
     if (row.codec.startsWith("null-")) continue;
-    const lossless = /^(effort|method|compression|lossless)/.test(row.setting);
-    if (!best.has(row.codec) || !lossless) best.set(row.codec, row);
+    if (!best.has(row.codec) || !row.lossless) best.set(row.codec, row);
   }
   return { format, rows: [...best.values()] };
 }).filter((f) => f.rows.length > 0);
-const fastest = Math.max(...decoders.flatMap((f) => f.rows.map((r) => r.megapixels_per_second)));
+const slow = data.speed.filter((r) => r.verdict === "over the time limit").map((r) => `${encoderName(r.codec)} (${formatName(r.format)}${r.lossless ? ", lossless" : ""})`);
+const fastest = Math.max(...decoders.flatMap((f) => f.rows.map((r) => r.megapixels_per_second ?? 0)));
 ---
 
 <Page title="Speed · Image Evaluation" description="How fast each image encoder and decoder is, and what faster settings cost in file size.">
@@ -29,8 +29,10 @@ const fastest = Math.max(...decoders.flatMap((f) => f.rows.map((r) => r.megapixe
   {run.virtual_machine && (
     <div class="notice"><p><strong>Do not quote these speeds.</strong> They come from a virtual machine, where other work can disturb timings.</p></div>
   )}
-  <p>Everything here runs on one core. Some codecs can use more, which we do not measure: <a href={`${REPO}/blob/master/docs/codecs.md#threads`}>which ones</a>.</p>
+  <p>Everything here runs on one core. Some codecs can use more, which we do not measure: <a href={`${REPO}/blob/master/docs/codecs.md`}>which ones</a>.</p>
   {encoders.length === 0 && <p>This run did not measure speed.</p>}
+
+  {slow.length > 0 && <p>These took over {run.limit_s} s for a photo, so they have no speed: {[...new Set(slow)].join(", ")}.</p>}
 
   {encoders.length > 0 && <h2>Encoding</h2>}
   {encoders.map(({ format, points }) => (
@@ -63,7 +65,7 @@ const fastest = Math.max(...decoders.flatMap((f) => f.rows.map((r) => r.megapixe
               <tr>
                 <td>{encoderName(d.decoder)}</td><td>{formatName(d.format)}</td><td>{d.input}</td>
                 <td class={d.verdict === "wrong pixels" || d.verdict === "failed" ? "bad" : undefined}>{d.verdict === "exact" ? "✓ exact" : d.verdict}</td>
-                <td class="n">{d.exact}</td><td class="n">{d.largest_rgb_difference ?? "unknown"}</td>
+                <td class="n">{d.exact}</td><td class="n">{d.largest_rgb_difference}</td>
                 <td class="n">{d.lowest_psnr === null ? "" : `${d.lowest_psnr.toFixed(1)} dB`}</td>
               </tr>
             ))}

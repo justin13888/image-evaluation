@@ -1,0 +1,30 @@
+format = "jxl"
+language = "c++"
+about = "The reference for JPEG XL."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes. In a quick test it kept 4 to 12 cores busy."
+
+[[upstream]]
+vendor = "libjxl"
+license = "BSD-3-Clause"
+types = ["JxlEncoderFrameSettingId"]
+functions = ["JxlEncoderSet*", "JxlDecoderSet*"]
+files = ["lib/include/jxl/encode.h", "lib/include/jxl/decode.h"]
+cited = ["doc/encode_effort.md"]
+
+[excluded]
+"JXL_ENC_FRAME_SETTING_{EXTRA_CHANNEL_RESAMPLING,KEEP_INVISIBLE,STRIP_ALPHA}" = "The photos are opaque."
+"JXL_ENC_FRAME_SETTING_{JPEG_*,BROTLI_EFFORT}" = "Only for repacking JPEG files, and metadata."
+"JXL_ENC_FRAME_SETTING_ALREADY_DOWNSAMPLED" = "Describes the picture."
+"JXL_ENC_FRAME_SETTING_NOISE" = "The library says to use photon noise instead."
+"JXL_ENC_FRAME_SETTING_GROUP_ORDER_CENTER_*" = "Only picks which part of a photo loads first."
+"JXL_ENC_FRAME_SETTING_{USE_FULL_IMAGE_HEURISTICS,OUTPUT_MODE}" = "For testing the library, and for writing in pieces."
+"JXL_ENC_FRAME_{INDEX_BOX,SETTING_FILL_ENUM}" = "Not a setting for a single picture."
+"JxlEncoderSet{BasicInfo,Cms,ColorEncoding,ICCProfile,CodestreamLevel,ExtraChannel*,FrameBitDepth,FrameHeader,FrameName,UpsamplingMode}" = "Describes the picture."
+"JxlEncoderSet{DebugImageCallback,OutputProcessor,ParallelRunner}" = "How the program calls the library."
+"JxlEncoderSetFrameLossless" = "Set by distance 0."
+"JxlDecoderSet*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+
+[[tuned_on]]
+metric = "Butteraugli"
+source = "libjxl/doc/encode_effort.md"

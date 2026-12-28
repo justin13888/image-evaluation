@@ -6,12 +6,12 @@ import { AGAINST_JPEG, IN_FORMAT } from "../src/charts/axis.ts";
 import { speedChart, speedPoints, speedRange } from "../src/charts/speed.ts";
 import { sizesChart, sizesLegend } from "../src/charts/sizes.ts";
 import { label, tag } from "../src/charts/svg.ts";
-import { FORMAT_ORDER, formatName, photos, type RunData, WEB_BAND } from "../src/data.ts";
+import { compared, FORMAT_ORDER, formatName, photos, type Site, WEB_BAND } from "../src/data.ts";
 
 const [name = "", out = "", theme = "light", format = "jpeg"] = process.argv.slice(2);
-const data: RunData = JSON.parse(readFileSync(new URL("../src/data/run.json", import.meta.url), "utf8"));
-const inBand = data.sizes.filter((r) => r.band === WEB_BAND && r.series === "main");
-const inFormat = data.sizes_in_format.filter((r) => r.band === WEB_BAND && r.format === format && r.series === "main");
+const data: Site = JSON.parse(readFileSync(new URL("../src/data/run.json", import.meta.url), "utf8"));
+const inBand = data.sizes.filter((r) => r.band === WEB_BAND && compared(r));
+const inFormat = data.sizes_in_format.filter((r) => r.band === WEB_BAND && r.format === format && compared(r));
 const figures: Record<string, () => string> = {
   sizes: () => sizesChart(inBand, 860, { axis: AGAINST_JPEG }),
   "sizes-in-format": () => sizesChart(inFormat, 860, { axis: IN_FORMAT }),

@@ -1,7 +1,7 @@
 ---
 import type { SizeAxis } from "../charts/axis.ts";
 import { sizesChart, sizesLegend } from "../charts/sizes.ts";
-import { capital, scores, type SizeRow, WEB_BAND } from "../data.ts";
+import { capital, encoderName, scores, type SizeRow, WEB_BAND } from "../data.ts";
 import { data } from "../run.ts";
 import Figure from "./Figure.astro";
 
@@ -19,6 +19,7 @@ const { title, against, rows, axis, csv, level = 2 } = Astro.props;
 
 {data.bands.map((band) => {
   const inBand = rows.filter((r) => r.band === band.name);
+  const slow = inBand.filter((r) => r.verdict === "over the time limit").map((r) => encoderName(r.encoder));
   const name = `${capital(band.name)} quality (${scores(band)})`;
   return (
     <details open={band.name === WEB_BAND}>
@@ -31,6 +32,7 @@ const { title, against, rows, axis, csv, level = 2 } = Astro.props;
         legend={sizesLegend(inBand)}
         draw={(width) => sizesChart(inBand, width, { axis })}
       />
+      {slow.length > 0 && <p>Took over {data.run.limit_s} s for a photo in this range, so not compared: {slow.join(", ")}.</p>}
     </details>
   );
 })}

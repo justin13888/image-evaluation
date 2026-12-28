@@ -1,0 +1,23 @@
+format = "jpeg"
+language = "c"
+about = "The JPEG library most software uses."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+vendor = "libjpeg-turbo"
+license = "IJG AND BSD-3-Clause"
+types = ["jpeg_compress_struct"]
+functions = ["jpeg_set_*", "jpeg_enable_*", "jpeg_simple_progression"]
+bodies = ["J_DCT_METHOD", "jpeg_set_defaults"]
+files = ["src/jpeglib.h", "src/jcparam.c"]
+cited = ["doc/libjpeg.txt", "doc/usage.txt"]
+
+[excluded]
+"jpeg_compress_struct::{CCIR601_sampling,JFIF_*,X_density,Y_density,density_unit,write_*,data_precision,image_*,in_color_space,input_*,jpeg_color_space,num_components,raw_data_in,dest,q_scale_factor,quant_tbl_ptrs,dc_huff_tbl_ptrs,ac_huff_tbl_ptrs}" = "Describes the picture and the file, or is set through a function."
+"jpeg_compress_struct::{arith_*,do_fancy_downsampling,scale_num,scale_denom,jpeg_width,jpeg_height,min_DCT_*,block_size,lim_Se,natural_order}" = "Not in this build, or read by almost no decoder."
+"jpeg_compress_struct::restart_*" = "Restart markers only add bytes. They help with damaged files."
+"jpeg_compress_struct::{num_scans,scan_info,script_space*}" = "Set through jpeg_simple_progression."
+"jpeg_compress_struct::{Ss,Se,Ah,Al,MCU*,blocks_in_MCU,comps_in_scan,cur_comp_info,next_scanline,progressive_mode,max_*_samp_factor,total_iMCU_rows,cconvert,coef,downsample,entropy,fdct,main,marker,master,prep}" = "Internal state."
+"jpeg_set_linear_quality" = "The same scale as jpeg_set_quality, in percent."
+"jpeg_set_colorspace" = "Photos are stored as YCbCr. Lossless files use RGB."

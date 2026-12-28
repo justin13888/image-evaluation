@@ -1,86 +1,88 @@
 use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
-use jpeg_encoder::{ColorType, Encoder, SamplingFactor};
+use benchmark_harness::{Codec, Threads, read_ppm};
+use jpeg_encoder::{ChromaSubsamplingMethod, ColorType, QuantizationTableType, SamplingFactor};
+use std::path::Path;
 
-struct JpegEncoderBench;
-
-struct BenchContext {
-    quality: u8,
-    is_progressive: bool,
-    sampling_factor: SamplingFactor,
-    width: u16,
-    height: u16,
-    rgb8_img: Vec<u8>,
+benchmark_harness::settings! {
+    quality: u8, "upstream:Encoder::new Encoder::set_quality", 1..=100;
+    progressive: bool, "upstream:Encoder::set_progressive";
+    progressive_scans: u8, "upstream:Encoder::set_progressive_scans", 2..=64;
+    optimize_coding: bool, "upstream:Encoder::set_optimized_huffman_tables";
+    subsampling: SamplingFactor, "upstream:Encoder::set_sampling_factor", {
+        "420" => SamplingFactor::R_4_2_0,
+        "422" => SamplingFactor::R_4_2_2,
+        "440" => SamplingFactor::R_4_4_0,
+        "444" => SamplingFactor::R_4_4_4,
+    };
+    subsampling_method: ChromaSubsamplingMethod,
+        "upstream:Encoder::set_chroma_subsampling_method", {
+        "nearest" => ChromaSubsamplingMethod::Nearest,
+        "average" => ChromaSubsamplingMethod::Average,
+    };
+    quant_table: QuantizationTableType, "upstream:Encoder::set_quantization_tables", {
+        "default" => QuantizationTableType::Default,
+        "flat" => QuantizationTableType::Flat,
+        "ms-ssim" => QuantizationTableType::CustomMsSsim,
+        "psnr-hvs" => QuantizationTableType::CustomPsnrHvs,
+        "imagemagick" => QuantizationTableType::ImageMagick,
+        "klein" => QuantizationTableType::KleinSilversteinCarney,
+        "dental" => QuantizationTableType::DentalXRays,
+        "visual-detection" => QuantizationTableType::VisualDetectionModel,
+        "improved-detection" => QuantizationTableType::ImprovedDetectionModel,
+    };
 }
 
-impl BenchmarkImplementation for JpegEncoderBench {
-    fn name(&self) -> &'static str {
-        "jpeg-encoder-encode"
+struct Encoder {
+    pixels: Vec<u8>,
+    width: u16,
+    height: u16,
+    settings: Settings,
+}
+
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, _: Threads) -> Result<Self> {
+        let photo = read_ppm(input)?;
+        settings
+            .quality
+            .context("give quality, it has no default")?;
+        Ok(Self {
+            width: photo.width.try_into().context("too wide for a JPEG")?,
+            height: photo.height.try_into().context("too high for a JPEG")?,
+            pixels: photo.pixels,
+            settings,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb8_img) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        let quality = args.param_u32("quality", 80) as u8;
-        let is_progressive = args.param_bool("progressive", true);
-        let sampling_factor = if args.param_str("subsampling", "420") == "444" {
-            SamplingFactor::R_4_4_4
-        } else {
-            SamplingFactor::R_4_2_0
-        };
-        // JPEG's own dimension field is 16 bits, so u16 is the right target
-        // type -- but a bare `as u16` wraps silently past 65535 and would encode
-        // at a wrong, quietly plausible size. Fail loudly instead.
-        let width = u16::try_from(width)
-            .with_context(|| format!("image width {width} exceeds JPEG's 65535 px limit"))?;
-        let height = u16::try_from(height)
-            .with_context(|| format!("image height {height} exceeds JPEG's 65535 px limit"))?;
-        Ok(Box::new(BenchContext {
-            quality,
-            is_progressive,
-            sampling_factor,
-            width,
-            height,
-            rgb8_img,
-        }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let mut output = Vec::with_capacity(ctx.rgb8_img.len());
-        let mut encoder = Encoder::new(&mut output, ctx.quality);
-        encoder.set_progressive(ctx.is_progressive);
-        encoder.set_sampling_factor(ctx.sampling_factor);
-        encoder
-            .encode(&ctx.rgb8_img, ctx.width, ctx.height, ColorType::Rgb)
-            .context("Failed to encode image")?;
-
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let settings = &self.settings;
+        let mut output = Vec::new();
+        let quality = settings.quality.context("no quality")?;
+        let mut encoder = jpeg_encoder::Encoder::new(&mut output, quality);
+        if let Some(progressive) = settings.progressive {
+            encoder.set_progressive(progressive);
+        }
+        if let Some(scans) = settings.progressive_scans {
+            encoder.set_progressive_scans(scans);
+        }
+        if let Some(optimize) = settings.optimize_coding {
+            encoder.set_optimized_huffman_tables(optimize);
+        }
+        if let Some(subsampling) = settings.subsampling {
+            encoder.set_sampling_factor(subsampling);
+        }
+        if let Some(method) = settings.subsampling_method {
+            encoder.set_chroma_subsampling_method(method);
+        }
+        if let Some(table) = &settings.quant_table {
+            encoder.set_quantization_tables(table.clone(), table.clone());
+        }
+        encoder.encode(&self.pixels, self.width, self.height, ColorType::Rgb)?;
         Ok(output)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(JpegEncoderBench)
-}
-
-#[cfg(test)]
-mod tests {
-    /// JPEG stores dimensions in 16 bits, so anything above 65535 cannot be
-    /// represented. Guard the conversion the encoder relies on: `as u16` wraps
-    /// (65536 -> 0), `try_from` refuses, which is what `prepare` now does.
-    #[test]
-    fn dimensions_above_u16_are_rejected_not_wrapped() {
-        assert_eq!(65536u32 as u16, 0, "the silent-wrap hazard this guards");
-        assert_eq!(70000u32 as u16, 4464);
-
-        assert!(u16::try_from(65536u32).is_err());
-        assert!(u16::try_from(70000u32).is_err());
-
-        // Everything JPEG can actually represent still converts cleanly.
-        assert_eq!(u16::try_from(65535u32).unwrap(), 65535);
-        assert_eq!(u16::try_from(4096u32).unwrap(), 4096);
-        assert_eq!(u16::try_from(1u32).unwrap(), 1);
-    }
+    benchmark_harness::main::<Encoder>()
 }

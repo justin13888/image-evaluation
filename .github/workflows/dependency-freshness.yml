@@ -22,16 +22,18 @@ jobs:
   check:
     name: Check for upstream releases
     runs-on: ubuntu-latest
-    timeout-minutes: 15
+    timeout-minutes: 30
     steps:
-      # Submodule pins are read from HEAD's tree, so no submodule checkout.
+      # The libraries' present source is needed to say what an update would change.
       - uses: actions/checkout@v7
+        with:
+          submodules: true
 
       - name: Check for updates
         id: check
         run: |
           set +e
-          python3 scripts/check_updates.py --output report.md
+          python3 scripts/check_updates.py --affects --output report.md
           echo "status=$?" >> "$GITHUB_OUTPUT"
 
       # Only the default branch reflects what is benchmarked; a dispatch from any

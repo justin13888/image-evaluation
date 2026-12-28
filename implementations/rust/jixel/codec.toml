@@ -1,0 +1,24 @@
+format = "jxl"
+language = "rust"
+about = "JPEG XL encoder in pure Rust that began as a port of libjxl-tiny. Its effort counts its named speeds from 1 (UltraFast) to 7 (ExtraSlow), which are not libjxl's."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, not measured"
+
+[[upstream]]
+crate = "jixel"
+types = ["EncodeConfig"]
+bodies = ["Speed", "Arbiter", "DecodingSpeed"]
+cited = ["src/encode_image.rs"]
+
+[excluded]
+"EncodeConfig::with_num_threads" = "Set by the benchmark."
+"EncodeConfig::with_quality" = "Another scale for distance."
+"EncodeConfig::progressive_shifts" = "progressive_passes chooses them."
+"EncodeConfig::with_{alpha_distance,fill_invisible,function_fields*}" = "The photos are opaque."
+"EncodeConfig::with_{brotli_compression,color_encoding,exif,gain_map,icc_profile,intensity_target,linear_below,min_nits,orientation,relative_to_max_display,xmp}" = "Describes the picture."
+"EncodeConfig::with_{dots,edge_splines,ink_layer,splines,vector_layers}" = "Experimental, says jixel."
+"EncodeConfig::with_{crop_frames,glyph_templates,lossless_*_region_policy,patch_epf,patches,upsampling}" = "For screenshots, text and pixel art. jixel says photos have none of what they look for."
+
+[[tuned_on]]
+metric = "SSIMULACRA2"
+source = "jixel/src/encode_image.rs"

@@ -1,0 +1,22 @@
+format = "jxl"
+language = "rust"
+about = "Encodes with its own copy of libjxl, so the two should tie. Also has a small lossless encoder in pure Rust. Decodes with jxl-rs."
+# Whether it can use more than one, at this version and as built here.
+threads = "The libjxl encoder: yes. In a quick test it kept 4 to 12 cores busy."
+
+[[upstream]]
+crate = "gamut-jxl"
+types = ["JxlEncoder", "JxlDecoder", "FrameSettings"]
+bodies = ["Effort", "ModularMode"]
+
+[excluded]
+"JxlDecoder::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"JxlEncoder::with_{backend,frame_settings}" = "Set by the benchmark."
+"JxlEncoder::with_{bit_depth,color,container,exif,icc_profile,orientation,xmp}" = "Describes the picture."
+"{JxlEncoder::with_alpha_distance,FrameSettings::with_keep_invisible}" = "The photos are opaque."
+"FrameSettings::with_{brotli_effort,jpeg_compress_boxes}" = "Only for metadata and for repacking JPEG files."
+"FrameSettings::with_group_order_center_*" = "The centre is the middle of the picture unless set."
+
+[[tuned_on]]
+metric = "Butteraugli, as it runs libjxl"
+source = "https://github.com/libjxl/libjxl/blob/main/doc/encode_effort.md"

@@ -147,7 +147,9 @@ def compare(
     )
 
 
-Verdict = Literal["smaller", "larger", "no clear difference", "too few images"]
+Verdict = Literal[
+    "smaller", "larger", "no clear difference", "too few images", "over the time limit"
+]
 
 
 def verdict(by_metric: Mapping[str, Comparison]) -> Verdict:

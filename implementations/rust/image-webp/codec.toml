@@ -1,0 +1,13 @@
+format = "webp"
+language = "rust"
+about = "The WebP codec of the image crate."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "image"
+types = ["WebPEncoder"]
+
+[[upstream]]
+crate = "image-webp"
+types = ["EncoderParams"]

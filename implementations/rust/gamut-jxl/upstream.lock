@@ -1,0 +1,200 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+gamut-jxl = "45dad9c91ba5fcda6a810b4c4985add556f1a238"
+
+[about.gamut-jxl]
+release = "1.0.0"
+license = "MIT OR Apache-2.0"
+
+[items.Effort]
+code = "pub enum Effort { Lightning = 1, Thunder = 2, Falcon = 3, Cheetah = 4, Hare = 5, Wombat = 6, #[default] Squirrel = 7, Kitten = 8, Tortoise = 9, Glacier = 10, }"
+doc = """Encoder effort: the speed/density trade-off, from fastest ([`Effort::Lightning`]) to densest ([`Effort::Glacier`]). Maps directly onto libjxl's `JXL_ENC_FRAME_SETTING_EFFORT` levels `1..=10`; higher effort spends more time searching for a smaller file at the same quality. The named variants are libjxl's own codenames. The default is [`Effort::Squirrel`] (level 7), matching libjxl's default. libjxl's level 11 ("tectonic plate") is expert-gated behind `JxlEncoderAllowExpertOptions` and is deliberately out of scope, so this enum caps at level 10 today; it is `#[non_exhaustive]` so a level libjxl adds can be appended. The discriminant of each variant is its libjxl level, permanent and append-only."""
+setting = false
+
+[items."FrameSettings::with_adaptive_noise"]
+code = "pub fn with_adaptive_noise(mut self, adaptive_noise: Toggle) -> Self"
+doc = "Sets adaptive noise generation (`NOISE`): libjxl estimates the image's own noise and has the decoder synthesize it. Returns the updated settings. libjxl recommends [`with_photon_noise_iso`](Self::with_photon_noise_iso) over this one. It applies to VarDCT frames only, so a lossless frame stays bit-exact with it on."
+
+[items."FrameSettings::with_brotli_effort"]
+code = "pub fn with_brotli_effort(mut self, brotli_effort: u8) -> Self"
+doc = "Sets the Brotli effort, `0` (fastest) to `11` (densest) (`BROTLI_EFFORT`). Returns the updated settings. libjxl uses Brotli for the JPEG reconstruction data of [`JxlEncoder::recompress_jpeg`](crate::JxlEncoder::recompress_jpeg) and for the metadata boxes it writes there unless [`with_jpeg_compress_boxes`](Self::with_jpeg_compress_boxes) is `Off`. That is the one path where this setting is forwarded and observable: unset, libjxl derives it from the [`Effort`](super::Effort). A pixel encode compresses no box, so its bytes do not depend on it. An effort above `11` is refused with a typed error when encoding."
+
+[items."FrameSettings::with_decoding_speed"]
+code = "pub fn with_decoding_speed(mut self, decoding_speed: DecodingSpeed) -> Self"
+doc = "Sets the decoding-speed tier (`DECODING_SPEED`). Returns the updated settings."
+
+[items."FrameSettings::with_dots"]
+code = "pub fn with_dots(mut self, dots: Toggle) -> Self"
+doc = "Sets dots generation (`DOTS`): small bright or dark spots coded apart from the image. Returns the updated settings. libjxl looks for dots only in an image it found no [patches](Self::with_patches) in, and not at all in a VarDCT frame whose patches are `Off`."
+
+[items."FrameSettings::with_edge_preserving_filter"]
+code = "pub fn with_edge_preserving_filter(mut self, filter: EdgePreservingFilter) -> Self"
+doc = "Sets the strength of the decoder's edge-preserving filter (`EPF`, `cjxl --epf`). Returns the updated settings. The filter changes decoded samples, so any level above [`EdgePreservingFilter::Off`] on a [lossless](crate::JxlEncoder::lossless) encoder is refused with a typed error when encoding."
+
+[items."FrameSettings::with_gaborish"]
+code = "pub fn with_gaborish(mut self, gaborish: Toggle) -> Self"
+doc = "Sets the gaborish filter (`GABORISH`, `cjxl --gaborish`), a mild decoder-side blur the encoder sharpens against. Returns the updated settings. The blur changes decoded samples, so `On` for a [lossless](crate::JxlEncoder::lossless) encoder is refused with a typed error when encoding."
+
+[items."FrameSettings::with_group_order"]
+code = "pub fn with_group_order(mut self, group_order: GroupOrder) -> Self"
+doc = "Sets the order groups are stored in (`GROUP_ORDER`, `cjxl --group_order`). Returns the updated settings. A frame that fits in one group has no order to choose, so the setting changes nothing there."
+
+[items."FrameSettings::with_group_order_center_x"]
+code = "pub fn with_group_order_center_x(mut self, x: u32) -> Self"
+doc = "Sets the pixel column a [`GroupOrder::CenterFirst`] order starts from (`GROUP_ORDER_CENTER_X`), in place of the middle of the image. Returns the updated settings. The other group orders do not read it. libjxl counts the column in the frame it codes, which is the downsampled one when [resampling](Self::with_resampling) is on, as it is by default at a [`Distance`](super::Distance) of `10` or more unless the image has lossless alpha. A column outside that frame is refused with a typed error when encoding. A column inside it can still fail, with libjxl's own error rather than that refusal. [`with_patches`](Self::with_patches) and [`with_dots`](Self::with_dots) collect what they find in a smaller frame coded ahead of the image, whose size depends on the image's content. libjxl applies the same centre to that frame, and fails where the frame spans several groups and does not reach the centre. libjxl may look for patches unless told not to, so set both to [`Toggle::Off`] for an encode that must not fail. The frames [`with_progressive_dc`](Self::with_progressive_dc) adds never fail this way: libjxl scales the centre down with them."
+
+[items."FrameSettings::with_group_order_center_y"]
+code = "pub fn with_group_order_center_y(mut self, y: u32) -> Self"
+doc = "Sets the pixel row a [`GroupOrder::CenterFirst`] order starts from (`GROUP_ORDER_CENTER_Y`), as [`with_group_order_center_x`](Self::with_group_order_center_x) sets the column, with the same refusal and the same ways to fail in libjxl. Returns the updated settings."
+
+[items."FrameSettings::with_jpeg_compress_boxes"]
+code = "pub fn with_jpeg_compress_boxes(mut self, jpeg_compress_boxes: Toggle) -> Self"
+doc = "Sets whether [`JxlEncoder::recompress_jpeg`](crate::JxlEncoder::recompress_jpeg) stores the JPEG's own EXIF and XMP in Brotli-compressed (`brob`) boxes (`JPEG_COMPRESS_BOXES`, `cjxl --compress_boxes`). Returns the updated settings. libjxl compresses them unless told not to. `Off` writes plain `Exif` and `xml ` boxes, a little larger, for readers that do not decompress `brob`. The JPEG reconstructs bit for bit either way. A pixel encode ignores the setting: the boxes of [`with_exif`](crate::JxlEncoder::with_exif) and [`with_xmp`](crate::JxlEncoder::with_xmp) are always plain."
+
+[items."FrameSettings::with_keep_invisible"]
+code = "pub fn with_keep_invisible(mut self, keep_invisible: Toggle) -> Self"
+doc = "Sets whether the colour of fully transparent (alpha `0`) pixels is preserved (`KEEP_INVISIBLE`). Returns the updated settings. libjxl's own choice, [`Toggle::EncoderDefault`], keeps them in a lossless frame and lets a lossy one replace them with whatever codes cheapest; `On` keeps them in a lossy frame too (e.g. for an image whose alpha is later edited), and `Off` lets even a lossless frame discard them — the decoded image is then bit-exact only where alpha is non-zero. An image without alpha has no invisible pixels, so the setting changes nothing there."
+
+[items."FrameSettings::with_modular_color_space"]
+code = "pub fn with_modular_color_space(mut self, rct: u8) -> Self"
+doc = "Sets the reversible colour transform applied to the whole Modular frame, as a JPEG XL RCT index `0..=41`: `0` is none and `6` is YCoCg (`MODULAR_COLOR_SPACE`, `cjxl --modular_colorspace`). Returns the updated settings. Unset, libjxl tries several per group. It applies to lossless colour: a lossy frame is coded in XYB, and a grayscale or palette-coded one has too few channels to transform. An index above `41` is refused with a typed error when encoding."
+
+[items."FrameSettings::with_modular_group_size"]
+code = "pub fn with_modular_group_size(mut self, group_size: ModularGroupSize) -> Self"
+doc = "Sets the group size of a Modular frame (`MODULAR_GROUP_SIZE`, `cjxl --modular_group_size`). Returns the updated settings."
+
+[items."FrameSettings::with_modular_ma_tree_learning_percent"]
+code = "pub fn with_modular_ma_tree_learning_percent(mut self, percent: f32) -> Self"
+doc = "Sets the share of pixels Modular coding learns its MA (context) trees from, as a percentage `0.0..=100.0` (`MODULAR_MA_TREE_LEARNING_PERCENT`, `cjxl --iterations`). Returns the updated settings. A higher share is denser and slower, and uses more encoder memory. `0.0` learns no tree, for the fastest decode. Two values are refused with a typed error when encoding: one outside the range or not a number, and `0.0` on a [lossy](crate::JxlEncoder::lossy) encoder, because libjxl cannot code lossy Modular data without a tree and a lossy frame may hold some whatever its [`ModularMode`](super::ModularMode)."
+
+[items."FrameSettings::with_modular_nb_prev_channels"]
+code = "pub fn with_modular_nb_prev_channels(mut self, channels: u8) -> Self"
+doc = "Sets how many previous channels Modular coding may use as context, `0..=11` (`MODULAR_NB_PREV_CHANNELS`, `cjxl --modular_nb_prev_channels`). Returns the updated settings. More is slower to encode and decode, and more than the image's channel count less one adds nothing. A count above `11` is refused with a typed error when encoding."
+
+[items."FrameSettings::with_modular_predictor"]
+code = "pub fn with_modular_predictor(mut self, predictor: ModularPredictor) -> Self"
+doc = "Sets the predictor of Modular coding (`MODULAR_PREDICTOR`, `cjxl --modular_predictor`). Returns the updated settings."
+
+[items."FrameSettings::with_patches"]
+code = "pub fn with_patches(mut self, patches: Toggle) -> Self"
+doc = "Sets patches generation (`PATCHES`): repeated shapes such as glyphs coded once and reused. Returns the updated settings."
+
+[items."FrameSettings::with_photon_noise_iso"]
+code = "pub fn with_photon_noise_iso(mut self, iso: u32) -> Self"
+doc = "Sets photon-noise synthesis at the given ISO-like strength (`PHOTON_NOISE`, `cjxl --photon_noise_iso`). Returns the updated settings. The encoder signals film-grain noise for the decoder to add, the grainier the higher the ISO — `100` is subtle, `3200` heavy; `0` adds none, as unset does. Decoders add the noise to a lossless frame too, which would break its bit-exactness, so a non-zero ISO on a [lossless](crate::JxlEncoder::lossless) encoder is refused with a typed error when encoding. Forwarded to libjxl's float setting as an `f32`, exact for every ISO up to `2^24`."
+
+[items."FrameSettings::with_progressive_ac"]
+code = "pub fn with_progressive_ac(mut self, progressive_ac: Toggle) -> Self"
+doc = "Sets the spectral AC progression (`PROGRESSIVE_AC`). Returns the updated settings."
+
+[items."FrameSettings::with_progressive_dc"]
+code = "pub fn with_progressive_dc(mut self, progressive_dc: ProgressiveDc) -> Self"
+doc = "Sets the lower-resolution DC passes (`PROGRESSIVE_DC`). Returns the updated settings."
+
+[items."FrameSettings::with_qprogressive_ac"]
+code = "pub fn with_qprogressive_ac(mut self, qprogressive_ac: Toggle) -> Self"
+doc = "Sets the quantization AC progression (`QPROGRESSIVE_AC`). Returns the updated settings."
+
+[items."FrameSettings::with_resampling"]
+code = "pub fn with_resampling(mut self, resampling: Resampling) -> Self"
+doc = "Sets how far the image is downsampled before compression (`RESAMPLING`, `cjxl --resampling`). Returns the updated settings. An alpha channel is downsampled with the colour. Downsampling discards samples, so two combinations are refused with a typed error when encoding: a factor above 1 on a [lossless](crate::JxlEncoder::lossless) encoder, and one on an image whose alpha is coded at [`AlphaDistance::LOSSLESS`](super::AlphaDistance::LOSSLESS). [`Resampling::EncoderDefault`] never costs lossless alpha its exactness: at a [`Distance`](super::Distance) of `10` or more, where libjxl would downsample by 2 unasked, the built-in encoder sends [`Resampling::Off`] for an image with such an alpha channel."
+
+[items."FrameSettings::with_responsive"]
+code = "pub fn with_responsive(mut self, responsive: Toggle) -> Self"
+doc = "Sets progressive (responsive) Modular encoding (`RESPONSIVE`). Returns the updated settings."
+
+[items."JxlDecoder::new"]
+code = "pub fn new() -> Self { Self::default() }"
+doc = "Creates a decoder with the default configuration."
+setting = false
+
+[items."JxlDecoder::with_backend"]
+code = "pub fn with_backend(mut self, backend: impl JxlCodestreamDecoder + Send + 'static) -> Self"
+doc = "Adds a [`JxlCodestreamDecoder`] to the end of this decoder's backend list, ahead of the built-in jxl-rs tail. Returns the updated decoder for chaining. Backends are tried in push order; the first whose [`supports`](JxlCodestreamDecoder::supports) returns `true` produces the raster, and the built-in wrapper (when compiled in) is tried last. `supports` is the only fall-through: a backend that accepts a stream and then fails propagates its error — see [the crate docs](crate#backends) for the full contract. `Send` is bound here, where the backend is inserted, rather than on the trait, so the decoder stays `Send + Sync`. A backend must return **exactly** the layout [`JxlStreamInfo::format`](crate::JxlStreamInfo::format) asks for; the host does not reshape its output, and a mismatch is a typed error rather than a silent conversion. # Cloning shares backends Backends are stored behind `Arc<Mutex<..>>`, so **cloning a `JxlDecoder` shares them with the clone** rather than duplicating them: a stateful backend sees the decodes of every clone, and its lock serializes concurrent ones. A backend added to one decoder after the clone is not seen by the other."
+
+[items."JxlDecoder::with_codestream_bit_depth"]
+code = "pub fn with_codestream_bit_depth(mut self, enabled: bool) -> Self"
+doc = "Selects whether integer output carries the **codestream's declared bit depth** instead of the output type's full range. Off by default. A JPEG XL stream declares its samples' bit depth N (e.g. 10-bit). By default a 16-bit decode scales samples to full-range `0 ..= 65535`; with this set, samples keep their coded range `0 ..= 2^N - 1` — the reading a raw-code-value consumer (e.g. an N-bit DNG tile) needs. Streams with a float sample type are unaffected. Returns the updated decoder for chaining."
+
+[items."JxlDecoder::with_convert_policy"]
+code = "pub fn with_convert_policy(mut self, policy: ConvertPolicy) -> Self"
+doc = "Selects which lossy conversions a typed decode may perform when the stream's layout differs from the requested one. Defaults to [`ConvertPolicy::lossless`]: a stream carrying alpha cannot be decoded as an alpha-less layout, and a colour stream cannot be decoded as grayscale. Grayscale still widens into RGB and opaque alpha is still added, since neither loses anything. Returns the updated decoder for chaining."
+
+[items."JxlDecoder::with_limits"]
+code = "pub fn with_limits(mut self, limits: DecodeLimits) -> Self"
+doc = "Sets the hostile-input [`DecodeLimits`]: an image wider, taller, with more pixels, or larger in decoded bytes than they allow is refused with an [`ErrorKind::Unsupported`](gamut_core::ErrorKind::Unsupported) error once its header is parsed, before any pixel buffer is allocated. Returns the updated decoder for chaining. The default is [`DecodeLimits::new`]: each side at most 32768 and at most 16384 × 16384 pixels, with no byte budget. That refuses a JPEG XL image with a side past 32768, which the format's size header can declare, unless the limits are widened. An opt-in byte budget ([`DecodeLimits::with_max_image_bytes`]) weighs `width × height × bytes per pixel` of the wider of the stream's natural layout and the requested one — the largest raster the decode materialises. It bounds the zero-filled `JxlRender::HeaderOnly` buffer the best-effort `decode_partial` returns for a stream cut short after its headers, too. The limits only ever tighten what the decoder accepts: the built-in tail's fixed jxl-rs pixel limit of `1 << 28` samples still applies on top. With an added backend, the header the built-in parser reads is checked before any backend is asked (a backend sizes its output from it), and the raster a backend returns is held to the same limits. The byte budget also bounds what the Brotli-compressed metadata boxes of a file may decompress to, when the `decode` feature's `metadata` or `metadata_boxes` reads them. A fixed 16 MiB bound applies there on top, as the budget is unbounded unless set."
+
+[items."JxlEncoder::default"]
+code = "impl Default for JxlEncoder { fn default() -> Self { Self { mode: Mode::Lossless, alpha_distance: None, effort: Effort::default(), modular: ModularMode::default(), frame_settings: FrameSettings::default(), container: Container::default(), color: ColorSpec::default(), icc_profile: None, color_explicit: false, orientation: Orientation::default(), exif: None, xmp: None, bit_depth: None, backends: EncoderRegistry::new(), } } }"
+setting = false
+
+[items."JxlEncoder::lossless"]
+code = "pub fn lossless() -> Self { Self::default() }"
+doc = "Creates an encoder that produces a **lossless** stream — the decoded image is bit-exact to the input. This is the default mode, so [`JxlEncoder::new`] and [`JxlEncoder::default`] return the same encoder; it exists to pair with [`JxlEncoder::lossy`] and make intent explicit."
+setting = false
+
+[items."JxlEncoder::lossy"]
+code = "pub fn lossy(distance: Distance) -> Self { Self { mode: Mode::Lossy(distance), ..Self::default() } }"
+doc = "Creates an encoder that produces a **lossy** stream at the given Butteraugli [`Distance`] (`1.0` = visually lossless; larger = smaller file, lower quality)."
+setting = false
+
+[items."JxlEncoder::new"]
+code = "pub fn new() -> Self { Self::default() }"
+doc = "Creates an encoder with the default configuration; equivalent to [`JxlEncoder::lossless`]."
+setting = false
+
+[items."JxlEncoder::with_alpha_distance"]
+code = "pub fn with_alpha_distance(mut self, alpha_distance: AlphaDistance) -> Self"
+doc = "Codes the alpha channel at its own [`AlphaDistance`] instead of libjxl's default, as `cjxl -a` does (`JxlEncoderSetExtraChannelDistance`). Returns the updated encoder for chaining. The point is the split a single [`Distance`] cannot express: [`AlphaDistance::LOSSLESS`] keeps alpha bit-exact under a lossy colour image, and a positive distance trades alpha precision for size independently of colour. Layouts without alpha have no channel to apply it to, so there it changes nothing. libjxl downsamples alpha along with the colour, by default at a [`Distance`] of `10` or more, which cannot keep it bit-exact. An image with lossless alpha is therefore encoded without that default downsampling, and one with a downsampling factor set through [`FrameSettings::with_resampling`] is rejected when encoding. On a **lossless** encoder only [`AlphaDistance::LOSSLESS`] agrees with the mode: libjxl codes every channel of a lossless frame losslessly whatever this says, so a positive alpha distance there is a contradiction, rejected when encoding rather than silently ignored (as [`ModularMode::VarDct`] is)."
+
+[items."JxlEncoder::with_backend"]
+code = "pub fn with_backend(mut self, backend: impl JxlCodestreamEncoder + Send + 'static) -> Self"
+doc = "Adds a [`JxlCodestreamEncoder`] to the end of this encoder's backend list, ahead of the built-in libjxl tail. Returns the updated encoder for chaining. Backends are tried in push order; the first whose [`supports`](JxlCodestreamEncoder::supports) returns `true` produces the codestream, and the built-in wrapper (when compiled in) is tried last. `supports` is the only fall-through: a backend that accepts a job and then fails propagates its error — see [the crate docs](crate#backends) for the full contract. `Send` is bound here, where the backend is inserted, rather than on the trait, so the encoder stays `Send + Sync`. A backend returns the bare codestream, and this encoder writes the container around it where [`Container::IsoBmff`], [`with_exif`](JxlEncoder::with_exif), [`with_xmp`](JxlEncoder::with_xmp) or, under [`Container::Auto`], the image's [codestream level](Container#which-images-need-the-container) asks for one. Output that does not start with the codestream signature is refused with an [`ErrorKind::InvalidInput`](gamut_core::ErrorKind::InvalidInput) error. An explicit [`Container::Codestream`] refuses an image that needs the container before any backend is asked. Only [`recompress_jpeg`](JxlEncoder::recompress_jpeg) never reaches a backend: it re-packs a JPEG's coefficients, which a raster does not have. On `wasm32` targets without emscripten there is no built-in tail, so an added backend is the **only** way to encode; with neither, encoding reports an [`ErrorKind::Unsupported`](gamut_core::ErrorKind::Unsupported) error. # Cloning shares backends Backends are stored behind `Arc<Mutex<..>>`, so **cloning a `JxlEncoder` shares them with the clone** rather than duplicating them: a stateful backend sees the encodes of every clone, and its lock serializes concurrent ones. A backend added to one encoder after the clone is not seen by the other."
+
+[items."JxlEncoder::with_bit_depth"]
+code = "pub fn with_bit_depth(mut self, bit_depth: BitDepth) -> Self"
+doc = "Declares the samples' **coded bit depth** N, making a 16-bit pixel buffer carry N-bit code values (`0 ..= 2^N - 1`) instead of full-range 16-bit. Returns the updated encoder for chaining. The stream's header then declares N bits per sample and libjxl reads the buffer at that depth (`JxlEncoderSetFrameBitDepth`, from-codestream semantics) — the framing an N-bit raw consumer round-trips exactly with [`JxlDecoder::with_codestream_bit_depth`](crate::JxlDecoder::with_codestream_bit_depth). The depth must be no wider than the pixel layout's sample width; encoding validates this with a typed error."
+
+[items."JxlEncoder::with_color"]
+code = "pub fn with_color(mut self, color: ColorSpec) -> Self"
+doc = "Sets the structured [`ColorSpec`] signalled for the pixel samples (sRGB by default), and clears any ICC profile set earlier. Returns the updated encoder for chaining. The encoder never converts pixels between colour spaces — this only declares how the caller's samples are to be interpreted. The choice is **explicit**: with the `metadata` feature, a later `with_metadata` whose model carries an ICC profile is refused rather than allowed to replace it (see the encoder's `MetadataSink` impl). Calling this *after* `with_metadata` is the deliberate override — like every other builder, the later call wins."
+
+[items."JxlEncoder::with_container"]
+code = "pub fn with_container(mut self, container: Container) -> Self"
+doc = "Sets the output [`Container`] framing: [`Container::Auto`] (the default) picks the bare codestream unless the image or its metadata needs the ISO BMFF container, and the other two fix it. Returns the updated encoder for chaining. [`Container::Codestream`] is a promise, not a preference: an image that [needs the container](Container#which-images-need-the-container), such as a lossless one above 12 bits, or one with [`with_exif`](Self::with_exif) / [`with_xmp`](Self::with_xmp) metadata, is rejected when encoding with an [`ErrorKind::InvalidInput`](gamut_core::ErrorKind::InvalidInput) error."
+
+[items."JxlEncoder::with_effort"]
+code = "pub fn with_effort(mut self, effort: Effort) -> Self"
+doc = "Sets the [`Effort`] (speed/density trade-off). Returns the updated encoder for chaining."
+
+[items."JxlEncoder::with_exif"]
+code = "pub fn with_exif(mut self, exif: &[u8]) -> Self"
+doc = "Attaches a raw EXIF payload, stored as an `Exif` box in the ISO BMFF container. Returns the updated encoder for chaining. `exif` is the TIFF-structured EXIF data itself (starting with the `II`/`MM` byte-order mark); the 4-byte tiff-header offset the `Exif` box format requires is prepended automatically. Because metadata lives in container boxes, [`Container::Auto`] then produces the container, and an explicit [`Container::Codestream`] is a typed error."
+
+[items."JxlEncoder::with_frame_settings"]
+code = "pub fn with_frame_settings(mut self, frame_settings: FrameSettings) -> Self"
+doc = "Sets libjxl's per-frame [`FrameSettings`] (progression, decoding speed, group order, resampling, coding tools, Modular tuning and the rest). Returns the updated encoder for chaining. Each field left at its encoder-default value stays **unsent**, with one exception for lossless alpha that [`FrameSettings::with_resampling`] states, so `FrameSettings::default()` encodes exactly as an encoder that never called this. The built-in libjxl encoder forwards a set field to libjxl's matching frame setting unchanged — the same stream a libjxl C-API client gets by setting that option (pinned byte for byte by the crate's tests for 8-bit RGB, lossless and lossy). A value libjxl would fail on, or one that breaks the lossless promise, is a typed error instead; each builder states its own. Pushed backends see the settings through [`JxlEncodeRequest::frame_settings`]; the codec-abi adapter declines any set field."
+
+[items."JxlEncoder::with_icc_profile"]
+code = "pub fn with_icc_profile(mut self, icc: &[u8]) -> Self"
+doc = "Embeds an ICC profile, carried verbatim in the codestream as the stream's colour encoding in place of the [`ColorSpec`]. Returns the updated encoder for chaining. In JPEG XL the profile *is* the codestream's colour encoding, not a container box, so it needs no container (unless it is [above 4 MiB](Container#which-images-need-the-container)). Its data colour space must match the image (`RGB ` for a 3-channel, `GRAY` for a 1-channel layout), which encoding validates with a typed error. Like [`with_color`](Self::with_color) the choice is explicit, and a later [`with_color`](Self::with_color) replaces it. If this crate has another major version, this method will be renamed `with_icc`."
+
+[items."JxlEncoder::with_modular"]
+code = "pub fn with_modular(mut self, modular: ModularMode) -> Self"
+doc = "Sets the [`ModularMode`] (which coding tool libjxl uses, or [`ModularMode::Auto`] to let it choose). Returns the updated encoder for chaining. [`ModularMode::VarDct`] on a **lossless** encoder is a contradiction — libjxl always codes a lossless frame with Modular — and is rejected when encoding rather than silently ignored."
+
+[items."JxlEncoder::with_orientation"]
+code = "pub fn with_orientation(mut self, orientation: Orientation) -> Self"
+doc = "Sets the display [`Orientation`] signalled for the coded samples ([`Orientation::Identity`] by default). Returns the updated encoder for chaining. Orientation is metadata: the samples are stored exactly as given, and decoders apply the transform on output (the transposing variants swap the displayed width and height)."
+
+[items."JxlEncoder::with_xmp"]
+code = "pub fn with_xmp(mut self, xmp: &[u8]) -> Self"
+doc = "Attaches an XMP packet, stored verbatim as an `xml ` box in the ISO BMFF container. Returns the updated encoder for chaining. As with [`JxlEncoder::with_exif`], the output is then the container, and an explicit [`Container::Codestream`] is a typed error."
+
+[items.ModularMode]
+code = "pub enum ModularMode { #[default] Auto = 0, VarDct = 1, Modular = 2, }"
+doc = "Which of JPEG XL's two coding tools the encoder is told to use. JPEG XL codes an image either with **VarDCT** — the variable-block-size DCT path, XYB colour and perceptual quantisation, aimed at photographic material — or with **Modular**, the predictor/transform path that also underpins lossless coding. Maps directly onto libjxl's `JXL_ENC_FRAME_SETTING_MODULAR`, whose three states are `-1` (encoder chooses), `0` (VarDCT) and `1` (Modular). The default is [`ModularMode::Auto`], which leaves the choice to libjxl and emits exactly the bytes gamut produced before this knob existed — the option is not sent at all. Two things worth knowing before reaching for a forced mode: - **Lossless is already Modular.** [`JxlEncoder::lossless`](crate::JxlEncoder::lossless) makes libjxl select Modular regardless of this setting, so [`ModularMode::Modular`] is redundant there and [`ModularMode::VarDct`] is a contradiction the encoder **rejects** rather than silently ignore. - **Forcing Modular usually costs rate on lossy photos.** Above roughly [`Distance`] `0.5` the VarDCT path is the denser choice for photographic input. This knob exists so a stream can be produced under a *deliberately chosen* coding tool — for comparison, or for synthetic/screenshot-like material Modular suits — not as a quality dial. The discriminants are permanent and append-only, like [`Toggle`]'s; they are not libjxl's option values — [`ModularMode::option_value`] is the mapping. JPEG XL has exactly these two coding tools, so the enum is exhaustive."
+setting = false
+
+[cited]

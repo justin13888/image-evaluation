@@ -1,0 +1,205 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+rav1e = "0.8.1"
+
+[about.rav1e]
+release = "0.8.1"
+license = "BSD-2-Clause"
+
+[items."EncoderConfig::bit_depth"]
+code = "pub bit_depth: usize"
+doc = "data format and ancillary color information Bit depth."
+
+[items."EncoderConfig::bitrate"]
+code = "pub bitrate: i32"
+doc = "The target bitrate for the bitrate mode."
+
+[items."EncoderConfig::chroma_sample_position"]
+code = "pub chroma_sample_position: ChromaSamplePosition"
+doc = "Chroma sample position."
+
+[items."EncoderConfig::chroma_sampling"]
+code = "pub chroma_sampling: ChromaSampling"
+doc = "Chroma subsampling."
+
+[items."EncoderConfig::color_description"]
+code = "pub color_description: Option<ColorDescription>"
+doc = "Content color description (primaries, transfer characteristics, matrix)."
+
+[items."EncoderConfig::content_light"]
+code = "pub content_light: Option<ContentLight>"
+doc = "HDR content light parameters."
+
+[items."EncoderConfig::default"]
+code = "impl Default for EncoderConfig { fn default() -> Self { const DEFAULT_SPEED: u8 = 6; Self::with_speed_preset(DEFAULT_SPEED) } }"
+setting = false
+
+[items."EncoderConfig::enable_timing_info"]
+code = "pub enable_timing_info: bool"
+doc = "Enable signaling timing info in the bitstream."
+
+[items."EncoderConfig::error_resilient"]
+code = "pub error_resilient: bool"
+doc = "Flag to force all frames to be error resilient."
+
+[items."EncoderConfig::film_grain_params"]
+code = "pub film_grain_params: Option<Vec<GrainTableSegment>>"
+doc = "Parameters for grain synthesis."
+
+[items."EncoderConfig::height"]
+code = "pub height: usize"
+doc = "Height of the frames in pixels."
+
+[items."EncoderConfig::level_idx"]
+code = "pub level_idx: Option<u8>"
+doc = "AV1 level index to target (0-31). If None, allow the encoder to decide. Currently, rav1e is unable to guarantee that the output bitstream meets the rate limitations of the specified level."
+
+[items."EncoderConfig::low_latency"]
+code = "pub low_latency: bool"
+doc = "Flag to enable low latency mode. In this mode the frame reordering is disabled."
+
+[items."EncoderConfig::mastering_display"]
+code = "pub mastering_display: Option<MasteringDisplay>"
+doc = "HDR mastering display parameters."
+
+[items."EncoderConfig::max_key_frame_interval"]
+code = "pub max_key_frame_interval: u64"
+doc = "The *maximum* interval between two keyframes"
+
+[items."EncoderConfig::min_key_frame_interval"]
+code = "pub min_key_frame_interval: u64"
+doc = "encoder configuration The *minimum* interval between two keyframes"
+
+[items."EncoderConfig::min_quantizer"]
+code = "pub min_quantizer: u8"
+doc = "The minimum allowed base quantizer to use in bitrate mode."
+
+[items."EncoderConfig::pixel_range"]
+code = "pub pixel_range: PixelRange"
+doc = "Pixel value range."
+
+[items."EncoderConfig::quantizer"]
+code = "pub quantizer: usize"
+doc = "The base quantizer to use."
+
+[items."EncoderConfig::reservoir_frame_delay"]
+code = "pub reservoir_frame_delay: Option<i32>"
+doc = "The number of temporal units over which to distribute the reservoir usage."
+
+[items."EncoderConfig::sample_aspect_ratio"]
+code = "pub sample_aspect_ratio: Rational"
+doc = "Sample aspect ratio (for anamorphic video)."
+
+[items."EncoderConfig::set_key_frame_interval"]
+code = "pub fn set_key_frame_interval( &mut self, min_interval: u64, max_interval: u64, )"
+doc = "Sets the minimum and maximum keyframe interval, handling special cases as needed."
+
+[items."EncoderConfig::speed_settings"]
+code = "pub speed_settings: SpeedSettings"
+doc = "Settings which affect the encoding speed vs. quality trade-off."
+
+[items."EncoderConfig::still_picture"]
+code = "pub still_picture: bool"
+doc = "Still picture mode flag."
+
+[items."EncoderConfig::switch_frame_interval"]
+code = "pub switch_frame_interval: u64"
+doc = "Interval between switch frames (0 to disable)"
+
+[items."EncoderConfig::tile_cols"]
+code = "pub tile_cols: usize"
+doc = "Number of tiles horizontally. Must be a power of two. Overridden by [`tiles`], if present. [`tiles`]: #structfield.tiles"
+
+[items."EncoderConfig::tile_rows"]
+code = "pub tile_rows: usize"
+doc = "Number of tiles vertically. Must be a power of two. Overridden by [`tiles`], if present. [`tiles`]: #structfield.tiles"
+
+[items."EncoderConfig::tiles"]
+code = "pub tiles: usize"
+doc = "Total number of tiles desired. Encoder will try to optimally split to reach this number of tiles, rounded up. Overrides [`tile_cols`] and [`tile_rows`]. [`tile_cols`]: #structfield.tile_cols [`tile_rows`]: #structfield.tile_rows"
+
+[items."EncoderConfig::time_base"]
+code = "pub time_base: Rational"
+doc = "Video time base."
+
+[items."EncoderConfig::tune"]
+code = "pub tune: Tune"
+doc = "Metric to tune the quality for."
+
+[items."EncoderConfig::width"]
+code = "pub width: usize"
+doc = "output size Width of the frames in pixels."
+
+[items."EncoderConfig::with_speed_preset"]
+code = "pub fn with_speed_preset(speed: u8) -> Self { EncoderConfig { width: 640, height: 480, sample_aspect_ratio: Rational { num: 1, den: 1 }, time_base: Rational { num: 1, den: 30 }, bit_depth: 8, chroma_sampling: ChromaSampling::Cs420, chroma_sample_position: ChromaSamplePosition::Unknown, pixel_range: Default::default(), color_description: None, mastering_display: None, content_light: None, level_idx: None, enable_timing_info: false, still_picture: false, error_resilient: false, switch_frame_interval: 0, min_key_frame_interval: 12, max_key_frame_interval: 240, min_quantizer: 0, reservoir_frame_delay: None, low_latency: false, quantizer: 100, bitrate: 0, tune: Tune::default(), film_grain_params: None, tile_cols: 0, tile_rows: 0, tiles: 0, speed_settings: SpeedSettings::from_preset(speed), } }"
+doc = "This is a preset which provides default settings according to a speed value in the specific range 0–10. Each speed value corresponds to a different preset. See [`from_preset()`]. If the input value is greater than 10, it will result in the same settings as 10. [`from_preset()`]: struct.SpeedSettings.html#method.from_preset"
+setting = false
+
+[items."SpeedSettings::cdef"]
+code = "pub cdef: bool"
+doc = "Enables CDEF."
+
+[items."SpeedSettings::default"]
+code = "impl Default for SpeedSettings { fn default() -> Self { SpeedSettings { multiref: true, fast_deblock: false, rdo_lookahead_frames: 40, scene_detection_mode: SceneDetectionSpeed::Standard, cdef: true, lrf: true, lru_on_skip: true, sgr_complexity: SGRComplexityLevel::Full, segmentation: SegmentationLevel::Complex, partition: PartitionSpeedSettings { encode_bottomup: true, non_square_partition_max_threshold: BlockSize::BLOCK_64X64, partition_range: PartitionRange::new( BlockSize::BLOCK_4X4, BlockSize::BLOCK_64X64, ), }, transform: TransformSpeedSettings { reduced_tx_set: false, tx_domain_distortion: true, tx_domain_rate: false, rdo_tx_decision: true, enable_inter_tx_split: false, }, prediction: PredictionSpeedSettings { prediction_modes: PredictionModesSetting::ComplexAll, fine_directional_intra: true, }, motion: MotionSpeedSettings { include_near_mvs: true, use_satd_subpel: true, me_allow_full_search: true, }, } } }"
+setting = false
+
+[items."SpeedSettings::fast_deblock"]
+code = "pub fast_deblock: bool"
+doc = "Enables fast deblocking filter."
+
+[items."SpeedSettings::from_preset"]
+code = "pub fn from_preset(speed: u8) -> Self { let mut settings = SpeedSettings::default(); if speed >= 1 { settings.lru_on_skip = false; settings.segmentation = SegmentationLevel::Simple; } if speed >= 2 { settings.partition.non_square_partition_max_threshold = BlockSize::BLOCK_8X8; settings.prediction.prediction_modes = PredictionModesSetting::ComplexKeyframes; } if speed >= 3 { settings.rdo_lookahead_frames = 30; settings.partition.partition_range = PartitionRange::new(BlockSize::BLOCK_8X8, BlockSize::BLOCK_64X64); } if speed >= 4 { settings.partition.encode_bottomup = false; } if speed >= 5 { settings.sgr_complexity = SGRComplexityLevel::Reduced; settings.motion.include_near_mvs = false; } if speed >= 6 { settings.rdo_lookahead_frames = 20; settings.transform.rdo_tx_decision = false; settings.transform.reduced_tx_set = true; settings.motion.me_allow_full_search = false; } if speed >= 7 { settings.prediction.prediction_modes = PredictionModesSetting::Simple; settings.multiref = false; settings.fast_deblock = true; } if speed >= 8 { settings.rdo_lookahead_frames = 10; settings.lrf = false; } if speed >= 9 { settings.partition.partition_range = PartitionRange::new(BlockSize::BLOCK_16X16, BlockSize::BLOCK_32X32); settings.transform.enable_inter_tx_split = true; } if speed >= 10 { settings.scene_detection_mode = SceneDetectionSpeed::Fast; settings.partition.partition_range = PartitionRange::new(BlockSize::BLOCK_32X32, BlockSize::BLOCK_32X32); settings.motion.use_satd_subpel = false; } settings }"
+doc = "Set the speed setting according to a numeric speed preset."
+setting = false
+
+[items."SpeedSettings::lrf"]
+code = "pub lrf: bool"
+doc = "Enables LRF."
+
+[items."SpeedSettings::lru_on_skip"]
+code = "pub lru_on_skip: bool"
+doc = "Enable searching loop restoration units when no transforms have been coded restoration unit."
+
+[items."SpeedSettings::motion"]
+code = "pub motion: MotionSpeedSettings"
+doc = "Speed settings related to motion estimation and motion vector selection"
+
+[items."SpeedSettings::multiref"]
+code = "pub multiref: bool"
+doc = "Enables inter-frames to have multiple reference frames. Enabled is slower."
+
+[items."SpeedSettings::partition"]
+code = "pub partition: PartitionSpeedSettings"
+doc = "NOTE: put enums and basic type fields above Speed settings related to partition decision"
+
+[items."SpeedSettings::prediction"]
+code = "pub prediction: PredictionSpeedSettings"
+doc = "Speed settings related to intra prediction mode selection"
+
+[items."SpeedSettings::rdo_lookahead_frames"]
+code = "pub rdo_lookahead_frames: usize"
+doc = "The number of lookahead frames to be used for temporal RDO. Higher is slower."
+
+[items."SpeedSettings::scene_detection_mode"]
+code = "pub scene_detection_mode: SceneDetectionSpeed"
+doc = "Which scene detection mode to use. Standard is slower, but best."
+
+[items."SpeedSettings::segmentation"]
+code = "pub segmentation: SegmentationLevel"
+doc = "Search level for segmentation. Full search is at least twice as slow."
+
+[items."SpeedSettings::sgr_complexity"]
+code = "pub sgr_complexity: SGRComplexityLevel"
+doc = "The amount of search done for self guided restoration."
+
+[items."SpeedSettings::transform"]
+code = "pub transform: TransformSpeedSettings"
+doc = "Speed settings related to transform size and type decision"
+
+[items.Tune]
+code = "pub enum Tune { Psnr, #[default] Psychovisual, }"
+setting = false
+
+[cited]
+"rav1e/src/bin/common.rs" = "bc418dae3fe06ba9"

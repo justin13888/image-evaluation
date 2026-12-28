@@ -1,0 +1,169 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+libavif = "c5240fc79fe5c2407e10afd35f5505ef6333ea49"
+libgav1 = "c05bf9be660cf170d7c26bd06bb42b3322180e58"
+
+[about.libavif]
+release = "1.4.2"
+license = "BSD-2-Clause"
+
+[about.libgav1]
+release = "0.20.0"
+license = "Apache-2.0"
+
+[items."Libgav1DecoderSettings::blocking_dequeue"]
+code = "int blocking_dequeue;"
+doc = "A boolean. In frame parallel mode, should Libgav1DecoderDequeueFrame wait until a enqueued frame is available for dequeueing. If frame_parallel is 0, this setting is ignored."
+
+[items."Libgav1DecoderSettings::callback_private_data"]
+code = "void* callback_private_data;"
+doc = "Passed as the private_data argument to the callbacks."
+
+[items."Libgav1DecoderSettings::frame_parallel"]
+code = "int frame_parallel;"
+doc = "A boolean. Indicate to the decoder that frame parallel decoding is allowed. Note that this is just a request and the decoder will decide the number of frames to be decoded in parallel based on the video stream being decoded."
+
+[items."Libgav1DecoderSettings::get_frame_buffer"]
+code = "Libgav1GetFrameBufferCallback get_frame_buffer;"
+doc = "Get frame buffer callback."
+
+[items."Libgav1DecoderSettings::on_frame_buffer_size_changed"]
+code = "Libgav1FrameBufferSizeChangedCallback on_frame_buffer_size_changed;"
+doc = "Called when the first sequence header or a sequence header with a different frame size (which includes bitdepth, monochrome, subsampling_x, subsampling_y, maximum frame width, or maximum frame height) is received."
+
+[items."Libgav1DecoderSettings::operating_point"]
+code = "int operating_point;"
+doc = "Index of the operating point to decode."
+
+[items."Libgav1DecoderSettings::output_all_layers"]
+code = "int output_all_layers;"
+doc = "A boolean. If set to 1, the decoder will output all the spatial and temporal layers."
+
+[items."Libgav1DecoderSettings::parse_only"]
+code = "int parse_only;"
+doc = "A boolean. If set to 1, the decoder will only parse the bitstream, i.e., no decoding will take place."
+
+[items."Libgav1DecoderSettings::post_filter_mask"]
+code = "uint8_t post_filter_mask;"
+doc = "Mask indicating the post processing filters that need to be applied to the reconstructed frame. Note this is an advanced setting and does not typically need to be changed. From LSB: Bit 0: Loop filter (deblocking filter). Bit 1: Cdef. Bit 2: SuperRes. Bit 3: Loop restoration. Bit 4: Film grain synthesis. All the bits other than the last 5 are ignored."
+
+[items."Libgav1DecoderSettings::release_frame_buffer"]
+code = "Libgav1ReleaseFrameBufferCallback release_frame_buffer;"
+doc = "Release frame buffer callback."
+
+[items."Libgav1DecoderSettings::release_input_buffer"]
+code = "Libgav1ReleaseInputBufferCallback release_input_buffer;"
+doc = "Release input frame buffer callback. This callback must be set when |frame_parallel| is true."
+
+[items."Libgav1DecoderSettings::threads"]
+code = "int threads;"
+doc = "Number of threads to use when decoding. Must be greater than 0. The library will create at most |threads| new threads. Defaults to 1 (no new threads will be created)."
+
+[items."avifDecoder::allowIncremental"]
+code = "avifBool allowIncremental;"
+doc = "If this is false, avifDecoderNextImage() will start decoding a frame only after there are enough input bytes to decode all of that frame. If this is true, avifDecoder will decode each subimage or grid cell as soon as possible. The benefits are: grid images may be partially displayed before being entirely available, and the overall decoding may finish earlier. Must be set before calling avifDecoderNextImage() or avifDecoderNthImage(). WARNING: Experimental feature."
+
+[items."avifDecoder::allowProgressive"]
+code = "avifBool allowProgressive;"
+doc = "If this is true and a progressive AVIF is decoded, avifDecoder will behave as if the AVIF is an image sequence, in that it will set imageCount to the number of progressive frames available, and avifDecoderNextImage()/avifDecoderNthImage() will allow for specific layers of a progressive image to be decoded. To distinguish between a progressive AVIF and an AVIF image sequence, inspect avifDecoder.progressiveState."
+
+[items."avifDecoder::alphaPresent"]
+code = "avifBool alphaPresent;"
+doc = "This is true when avifDecoderParse() detects an alpha plane. Use this to find out if alpha is present after a successful call to avifDecoderParse(), but prior to any call to avifDecoderNextImage() or avifDecoderNthImage(), as decoder->image->alphaPlane won't exist yet."
+
+[items."avifDecoder::codecChoice"]
+code = "avifCodecChoice codecChoice;"
+doc = "Defaults to AVIF_CODEC_CHOICE_AUTO: Preference determined by order in availableCodecs table (avif.c)"
+
+[items."avifDecoder::data"]
+code = "struct avifDecoderData * data;"
+doc = "Internals used by the decoder"
+
+[items."avifDecoder::diag"]
+code = "avifDiagnostics diag;"
+doc = "Additional diagnostics (such as detailed error state)"
+
+[items."avifDecoder::duration"]
+code = "double duration;"
+doc = "duration of a single playback of the image sequence in seconds (durationInTimescales / timescale)"
+
+[items."avifDecoder::durationInTimescales"]
+code = "uint64_t durationInTimescales;"
+doc = 'duration of a single playback of the image sequence in "timescales"'
+
+[items."avifDecoder::ignoreExif"]
+code = "avifBool ignoreExif;"
+doc = "Enable any of these to avoid reading and surfacing specific data to the decoded avifImage. These can be useful if your avifIO implementation heavily uses AVIF_RESULT_WAITING_ON_IO for streaming data, as some of these payloads are (unfortunately) packed at the end of the file, which will cause avifDecoderParse() to return AVIF_RESULT_WAITING_ON_IO until it finds them. If you don't actually leverage this data, it is best to ignore it here."
+
+[items."avifDecoder::ignoreXMP"]
+code = "avifBool ignoreXMP;"
+
+[items."avifDecoder::image"]
+code = "avifImage * image;"
+doc = "All decoded image data; owned by the decoder. All information in this image is incrementally added and updated as avifDecoder*() functions are called. After a successful call to avifDecoderParse(), all values in decoder->image (other than the planes/rowBytes themselves) will be pre-populated with all information found in the outer AVIF container, prior to any AV1 decoding. If the contents of the inner AV1 payload disagree with the outer container, these values may change after calls to avifDecoderRead*(),avifDecoderNextImage(), or avifDecoderNthImage(). The YUV and A contents of this image are likely owned by the decoder, so be sure to copy any data inside of this image before advancing to the next image or reusing the decoder. It is legal to call avifImageYUVToRGB() on this in between calls to avifDecoderNextImage(), but use avifImageCopy() if you want to make a complete, permanent copy of this image's YUV content or metadata. For each field among clap, irot and imir, if the corresponding avifTransformFlag is set, the transform must be applied before rendering or converting the image, or forwarded along as attached metadata."
+
+[items."avifDecoder::imageContentToDecode"]
+code = "avifImageContentTypeFlags imageContentToDecode;"
+doc = "Image content to decode (if present). Defaults to AVIF_IMAGE_CONTENT_DECODE_DEFAULT. The value is only taken into account when calling avifDecoderRead*(), avifDecoderSetSource(), avifDecoderParse(), or avifDecoderReset(). Changeable decoder setting."
+
+[items."avifDecoder::imageCount"]
+code = "int imageCount;"
+doc = "Always 1 for non-progressive, non-sequence AVIFs."
+
+[items."avifDecoder::imageCountLimit"]
+code = "uint32_t imageCountLimit;"
+doc = "This provides an upper bound on how many images the decoder is willing to attempt to decode, to provide a bit of protection from malicious or malformed AVIFs citing millions upon millions of frames, only to be invalid later. The default is AVIF_DEFAULT_IMAGE_COUNT_LIMIT (see comment above), and setting this to 0 disables the limit."
+
+[items."avifDecoder::imageDimensionLimit"]
+code = "uint32_t imageDimensionLimit;"
+doc = "This represents the maximum dimension of an image (width or height) that libavif should attempt to decode. It defaults to AVIF_DEFAULT_IMAGE_DIMENSION_LIMIT. Set it to 0 to ignore the limit."
+
+[items."avifDecoder::imageIndex"]
+code = "int imageIndex;"
+doc = "Counts and timing for the current image in an image sequence. Uninteresting for single image files. 0-based"
+
+[items."avifDecoder::imageSequenceTrackPresent"]
+code = "avifBool imageSequenceTrackPresent;"
+doc = "This is true when avifDecoderParse() detects an image sequence track in the image. If this is true, the image can be decoded either as an animated image sequence or as a still image (the primary image item) by setting avifDecoderSetSource to the appropriate source. Output data field."
+
+[items."avifDecoder::imageSizeLimit"]
+code = "uint32_t imageSizeLimit;"
+doc = "This represents the maximum size of an image (in pixel count) that libavif and the underlying AV1 decoder should attempt to decode. It defaults to AVIF_DEFAULT_IMAGE_SIZE_LIMIT, and can be set to a smaller value. The value 0 is reserved. Note: Only some underlying AV1 codecs support a configurable size limit (such as dav1d)."
+
+[items."avifDecoder::imageTiming"]
+code = "avifImageTiming imageTiming;"
+
+[items."avifDecoder::io"]
+code = "avifIO * io;"
+doc = "IO source. This field is managed by the decoder. Use one of the avifDecoderSetIO*() functions to set it."
+
+[items."avifDecoder::ioStats"]
+code = "avifIOStats ioStats;"
+doc = "stats from the most recent read, possibly 0s if reading an image sequence"
+
+[items."avifDecoder::maxThreads"]
+code = "int maxThreads;"
+doc = "Defaults to 1. If < 2, multithreading is disabled. See also 'Understanding maxThreads' above."
+
+[items."avifDecoder::progressiveState"]
+code = "avifProgressiveState progressiveState;"
+doc = "See avifProgressiveState declaration"
+
+[items."avifDecoder::repetitionCount"]
+code = "int repetitionCount;"
+doc = "number of times the sequence has to be repeated. This can also be one of AVIF_REPETITION_COUNT_INFINITE or AVIF_REPETITION_COUNT_UNKNOWN. Essentially, if repetitionCount is a non-negative integer `n`, then the image sequence should be played back `n + 1` times."
+
+[items."avifDecoder::requestedSource"]
+code = "avifDecoderSource requestedSource;"
+doc = "AVIF files can have multiple sets of images in them. This specifies which to decode. Set this via avifDecoderSetSource()."
+
+[items."avifDecoder::strictFlags"]
+code = "avifStrictFlags strictFlags;"
+doc = "Strict flags. Defaults to AVIF_STRICT_ENABLED. See avifStrictFlag definitions above."
+
+[items."avifDecoder::timescale"]
+code = "uint64_t timescale;"
+doc = "timescale of the media (Hz)"
+
+[cited]

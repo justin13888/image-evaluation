@@ -1,0 +1,66 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+jpeg-encoder = "0.7.1"
+
+[about.jpeg-encoder]
+release = "0.7.1"
+license = "(MIT OR Apache-2.0) AND IJG"
+
+[items."Encoder::new"]
+code = "pub fn new(w: W, quality: u8) -> Encoder<W> { let huffman_tables = [ ( HuffmanTable::default_luma_dc(), HuffmanTable::default_luma_ac(), ), ( HuffmanTable::default_chroma_dc(), HuffmanTable::default_chroma_ac(), ), ]; let quantization_tables = [ QuantizationTableType::Default, QuantizationTableType::Default, ]; let sampling_factor = if quality < 90 { SamplingFactor::F_2_2 } else { SamplingFactor::F_1_1 }; Encoder { writer: JfifWriter::new(w), density: PixelDensity::default(), quality, components: vec![], quantization_tables, huffman_tables, sampling_factor, chroma_subsampling_method: ChromaSubsamplingMethod::Nearest, progressive_scans: None, restart_interval: None, optimize_huffman_table: false, app_segments: Vec::new(), } }"
+doc = "Create a new encoder with the given quality The quality must be between 1 and 100 where 100 is the highest image quality.<br> By default, quality settings below 90 use a chroma subsampling (2x2 / 4:2:0) which can be changed with [set_sampling_factor](Encoder::set_sampling_factor)"
+setting = false
+
+[items."Encoder::new_file"]
+code = "pub fn new_file<P: AsRef<Path>>( path: P, quality: u8, ) -> Result<Encoder<BufWriter<File>>, EncodingError> { let file = File::create(path)?; let buf = BufWriter::new(file); Ok(Self::new(buf, quality)) }"
+doc = "Create a new decoder that writes into a file See [new](Encoder::new) for further information. # Errors Returns an `IoError(std::io::Error)` if the file can't be created"
+setting = false
+
+[items."Encoder::set_chroma_subsampling_method"]
+code = "pub fn set_chroma_subsampling_method(&mut self, method: ChromaSubsamplingMethod)"
+doc = "Set the chroma subsampling method"
+
+[items."Encoder::set_density"]
+code = "pub fn set_density(&mut self, density: PixelDensity)"
+doc = 'Set pixel density for the image By default, this value is None which is equal to "1 pixel per pixel".'
+
+[items."Encoder::set_optimized_huffman_tables"]
+code = "pub fn set_optimized_huffman_tables(&mut self, optimize_huffman_table: bool)"
+doc = "Set if optimized huffman table should be created Optimized tables result in slightly smaller file sizes but decrease encoding performance."
+
+[items."Encoder::set_progressive"]
+code = "pub fn set_progressive(&mut self, progressive: bool)"
+doc = "Controls if progressive encoding is used. By default, progressive encoding uses 4 scans.<br> Use [set_progressive_scans](Encoder::set_progressive_scans) to use a different number of scans"
+
+[items."Encoder::set_progressive_scans"]
+code = "pub fn set_progressive_scans(&mut self, scans: u8)"
+doc = "Set number of scans per component for progressive encoding Number of scans must be between 2 and 64. There is at least one scan for the DC coefficients and one for the remaining 63 AC coefficients. # Panics If number of scans is not within valid range"
+
+[items."Encoder::set_quality"]
+code = "pub fn set_quality(&mut self, quality: u8)"
+doc = "Set quality setting. Quality must be between 1 and 100 where 100 is the highest image quality."
+
+[items."Encoder::set_quantization_tables"]
+code = "pub fn set_quantization_tables( &mut self, luma: QuantizationTableType, chroma: QuantizationTableType, )"
+doc = "Set quantization tables for luma and chroma components"
+
+[items."Encoder::set_restart_interval"]
+code = "pub fn set_restart_interval(&mut self, interval: u16)"
+doc = "Set restart interval Set numbers of MCUs between restart markers."
+
+[items."Encoder::set_sampling_factor"]
+code = "pub fn set_sampling_factor(&mut self, sampling: SamplingFactor)"
+doc = "Set chroma subsampling factor"
+
+[items.QuantizationTableType]
+code = "pub enum QuantizationTableType { Default, Flat, CustomMsSsim, CustomPsnrHvs, ImageMagick, KleinSilversteinCarney, DentalXRays, VisualDetectionModel, ImprovedDetectionModel, Custom(Box<[u16; 64]>), }"
+doc = "# Quantization table used for encoding Tables are based on tables from mozjpeg"
+setting = false
+
+[items.SamplingFactor]
+code = "pub enum SamplingFactor { F_1_1 = 1 << 4 | 1, F_2_1 = 2 << 4 | 1, F_1_2 = 1 << 4 | 2, F_2_2 = 2 << 4 | 2, F_4_1 = 4 << 4 | 1, F_4_2 = 4 << 4 | 2, F_1_4 = 1 << 4 | 4, F_2_4 = 2 << 4 | 4, R_4_4_4 = 0x80 | 1 << 4 | 1, R_4_4_0 = 0x80 | 1 << 4 | 2, R_4_4_1 = 0x80 | 1 << 4 | 4, R_4_2_2 = 0x80 | 2 << 4 | 1, R_4_2_0 = 0x80 | 2 << 4 | 2, R_4_2_1 = 0x80 | 2 << 4 | 4, R_4_1_1 = 0x80 | 4 << 4 | 1, R_4_1_0 = 0x80 | 4 << 4 | 2, }"
+doc = "# Sampling factors for chroma subsampling ## Warning Sampling factor of 4 are not supported by all decoders or applications"
+setting = false
+
+[cited]

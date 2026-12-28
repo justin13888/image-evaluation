@@ -1,7 +1,8 @@
 [package]
 name = "bench-jpeg-encoder"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-jpeg-encoder-encode"
@@ -9,6 +10,9 @@ path = "src/encode.rs"
 
 [dependencies]
 benchmark-harness = { path = "../../../harness/rust" }
-image = { version = "0.25.10", default-features = false, features = ["pnm"] }
+image = { version = "0.25.10", default-features = false, features = [] }
 jpeg-encoder = { version = "0.7.1", features = ["simd"] }
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

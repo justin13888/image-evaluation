@@ -192,7 +192,7 @@ depends = ["test-rust", "test-python"]
 description = "Report vendored submodules and crates.io deps with a newer upstream release (network)"
 # Advisory: exits 1 when something is outdated, 2 when a lookup failed. Also run
 # monthly by .github/workflows/dependency-freshness.yml.
-run = "python3 scripts/check_updates.py"
+run = "python3 scripts/check_updates.py --affects"
 
 [tasks.bump-gamut]
 description = "Move every gamut crate to a commit (default: the tip of its default branch)"
@@ -225,7 +225,7 @@ run = """
 #!/usr/bin/env bash
 set -euo pipefail
 out="results/preview-$(uname -n)-$(git rev-parse --short=8 HEAD)"
-./bench run --skip-build --quick --params axis --perf off --dataset mirrorless-raw-2048 --sample 2 --output "$out"
+./bench run --skip-build --quick --timing off --dataset mirrorless-raw-2048 --sample 2 --output "$out"
 ./bench check "$out"
 """
 

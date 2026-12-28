@@ -1,0 +1,47 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+jxl-oxide = "0.12.6"
+
+[about.jxl-oxide]
+release = "0.12.6"
+license = "MIT OR Apache-2.0"
+
+[items."JxlDecoder::new"]
+code = "pub fn new(reader: R) -> ImageResult<Self> { let builder = JxlImage::builder().alloc_tracker(AllocTracker::with_limit(usize::MAX)); Self::init(builder, reader) }"
+doc = "Initializes a decoder which reads from given image stream. Decoder will be initialized with default thread pool."
+setting = false
+
+[items."JxlDecoder::with_thread_pool"]
+code = "pub fn with_thread_pool(reader: R, pool: crate::JxlThreadPool) -> ImageResult<Self> { let builder = JxlImage::builder() .pool(pool) .alloc_tracker(AllocTracker::with_limit(usize::MAX)); Self::init(builder, reader) }"
+doc = "Initializes a decoder which reads from given image stream, with custom thread pool."
+setting = false
+
+[items."JxlImage::builder"]
+code = "pub fn builder() -> JxlImageBuilder { JxlImageBuilder::default() }"
+doc = "Creates a decoder builder with default options."
+setting = false
+
+[items."JxlImage::open_with_defaults"]
+code = "pub fn open_with_defaults(path: impl AsRef<std::path::Path>) -> Result<JxlImage> { Self::builder().open(path) }"
+doc = "Opens an image in the filesystem with default options."
+setting = false
+
+[items."JxlImage::read_with_defaults"]
+code = "pub fn read_with_defaults(reader: impl std::io::Read) -> Result<JxlImage> { Self::builder().read(reader) }"
+doc = "Reads an image from the reader with default options."
+setting = false
+
+[items."JxlImage::set_cms"]
+code = "pub fn set_cms(&mut self, cms: impl ColorManagementSystem + Send + Sync + 'static)"
+doc = "Sets color management system implementation to be used by the renderer."
+
+[items."JxlImage::set_image_region"]
+code = "pub fn set_image_region(&mut self, region: CropInfo) -> &mut Self"
+doc = "Sets the cropping region (region of interest). Subsequent rendering methods will crop the image buffer according to the region."
+
+[items."JxlImage::set_render_spot_color"]
+code = "pub fn set_render_spot_color(&mut self, render_spot_color: bool) -> &mut Self"
+doc = "Sets whether the spot colour channels will be rendered."
+
+[cited]

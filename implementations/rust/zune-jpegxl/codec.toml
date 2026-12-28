@@ -1,0 +1,18 @@
+format = "jxl"
+language = "rust"
+about = "A port of libjxl's fast lossless encoder."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes. In a quick test it kept 4 to 12 cores busy."
+
+[[upstream]]
+crate = "zune-jpegxl"
+
+[[upstream]]
+crate = "zune-core"
+types = ["EncoderOptions"]
+
+[excluded]
+"EncoderOptions::set_num_threads" = "Set by the benchmark."
+"EncoderOptions::set_{width,height,colorspace,depth,intensity_target,strip_metadata}" = "Describes the picture."
+"EncoderOptions::set_{gif_*,jpeg_*,png_*}" = "For the other formats."
+"EncoderOptions::set_quality" = "Not used, the encoder is lossless."

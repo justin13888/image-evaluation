@@ -1,0 +1,65 @@
+format = "avif"
+language = "c"
+about = "The reference for AVIF. Encodes with libaom and decodes with dav1d."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, not measured"
+
+[[upstream]]
+vendor = "libavif"
+license = "BSD-2-Clause"
+types = ["avifEncoder", "avifDecoder", "avifImage", "avifRGBImage"]
+bodies = ["avifPixelFormat", "avifEncoderCreate"]
+files = ["include/avif/avif.h", "src/write.c"]
+cited = ["src/codec_aom.c", "doc/avifenc.1.md"]
+
+[[upstream]]
+vendor = "aom"
+license = "BSD-2-Clause"
+types = ["aome_enc_control_id"]
+bodies = ["aom_tune_metric"]
+files = ["aom/aomcx.h"]
+cited = ["aom/aomcx.h", "CHANGELOG", "av1/arg_defs.c"]
+
+[excluded]
+"avifEncoder::{codecChoice,maxThreads,csOptions,data,diag,ioStats}" = "Set by the benchmark, or internal."
+"avifEncoder::{keyframeInterval,timescale,repetitionCount,creationTime,modificationTime,extraLayerCount}" = "For animations and layered files."
+"avifEncoder::{minQuantizer*,maxQuantizer*}" = "Deprecated by libavif in favour of quality."
+"avifEncoder::{qualityAlpha,qualityGainMap}" = "The photos have no alpha and no gain map."
+"avifEncoder::{scalingMode,headerFormat,sampleTransformRecipe}" = "Another picture size, or a file most readers cannot open."
+"avifImage::{width,height,yuvRange,yuvChromaSamplePosition,yuvPlanes,yuvRowBytes,imageOwns*,alpha*,colorPrimaries,transferCharacteristics,icc,exif,xmp,clli,clap,pasp,irot,imir,transformFlags,gainMap,properties,numProperties}" = "The picture and its metadata."
+"avifRGBImage::chromaDownsampling" = "Sharp conversion needs libsharpyuv, which libavif leaves out unless asked."
+"avifRGBImage::{width,height,depth,format,chromaUpsampling,avoidLibYUV,ignoreAlpha,alphaPremultiplied,isFloat,maxThreads,pixels,rowBytes}" = "The picture, and how it is read back."
+"avifImage::yuvFormat" = "Set by yuv."
+"avifDecoder::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"{AOME,AV1E}_GET_*" = "Only reads a value."
+"AOME_SET_{CPUUSED,CQ_LEVEL}" = "Set by libavif from speed and quality."
+"AV1E_SET_{LOSSLESS,TILE_COLUMNS,TILE_ROWS,AUTO_TILES,ROW_MT,FP_MT,QUANTIZER_ONE_PASS}" = "Set by libavif from quality, tiles and threads."
+"AV1E_SET_{COLOR_PRIMARIES,TRANSFER_CHARACTERISTICS,MATRIX_COEFFICIENTS,COLOR_RANGE,CHROMA_SAMPLE_POSITION,CHROMA_SUBSAMPLING_*,RENDER_SIZE}" = "Describes the picture."
+"AOME_{USE_REFERENCE,SET_{ACTIVEMAP,ROI_MAP,SCALEMODE,SPATIAL_LAYER_ID,NUMBER_SPATIAL_LAYERS,ENABLEAUTOALTREF,ENABLEAUTOBWDREF,ARNR_*,STATIC_THRESHOLD,MAX_INTRA_BITRATE_PCT}}" = "Only for video."
+"AV1E_SET_{GF_*,MIN_GF_INTERVAL,MAX_GF_INTERVAL,MAX_INTER_BITRATE_PCT,ENABLE_TPL_MODEL,ENABLE_KEYFRAME_FILTERING,FRAME_PARALLEL_DECODING,ERROR_RESILIENT_MODE,S_FRAME_MODE,FRAME_PERIODIC_BOOST,NOISE_SENSITIVITY,FORCE_VIDEO_MODE,MAX_REFERENCE_FRAMES,REDUCED_REFERENCE_SET,SVC_*,VBR_CORPUS_COMPLEXITY_LAP,RTC_EXTERNAL_RC,BITRATE_ONE_PASS_CBR,MAX_CONSEC_FRAME_DROP*,POSTENCODE_DROP_RTC,MV_COST_UPD_FREQ,ENABLE_OVERLAY,TIMING_INFO_TYPE,SKIP_POSTPROC_FILTERING}" = "Only for video."
+"AV1E_SET_{ENABLE_{ORDER_HINT,OBMC,DIST_WTD_COMP,DUAL_FILTER,MASKED_COMP,ONESIDED_COMP,INTERINTRA_*,SMOOTH_INTERINTRA,DIFF_WTD_COMP,INTERINTER_WEDGE,GLOBAL_MOTION,WARPED_MOTION,REF_FRAME_MVS},ALLOW_REF_FRAME_MVS,ALLOW_WARPED_MOTION,INTER_DCT_ONLY}" = "Only for video."
+"AV1E_SET_{ENABLE_{RECT_PARTITIONS,AB_PARTITIONS,1TO4_PARTITIONS,INTRA_EDGE_FILTER,FLIP_IDTX,RECT_TX,FILTER_INTRA,SMOOTH_INTRA,PAETH_INTRA,CFL_INTRA,DIRECTIONAL_INTRA,DIAGONAL_INTRA,ANGLE_DELTA,PALETTE,INTRABC,TX_SIZE_SEARCH},MIN_PARTITION_SIZE,MAX_PARTITION_SIZE,REDUCED_TX_TYPE_SET,INTRA_DCT_ONLY,INTRA_DEFAULT_TX_ONLY,AUTO_INTRA_TOOLS_OFF,COEFF_COST_UPD_FREQ,MODE_COST_UPD_FREQ,DV_COST_UPD_FREQ,CDF_UPDATE_MODE,DELTALF_MODE,MODE_REF_DELTA_ENABLED}" = "Single coding tools. speed chooses which are worth their time."
+"AV1E_SET_{QM_Y,QM_U,QM_V}" = "Fixed quantization matrices. qm_min and qm_max let the encoder choose."
+"AV1E_SET_{ENABLE_SUPERRES,FILM_GRAIN_TEST_VECTOR,FILM_GRAIN_TABLE,DENOISE_BLOCK_SIZE,SCREEN_CONTENT_DETECTION_MODE,ENABLE_LOW_COMPLEXITY_DECODE}" = "Not for photos, or needs a file next to the photo."
+"AV1E_SET_{NUM_TG,MTU,SINGLE_TILE_DECODING,TARGET_SEQ_LEVEL_IDX,TIER_MASK,MIN_CR}" = "How the file is cut up for streaming, and size limits."
+"{AV1E_SET_{VMAF_MODEL_PATH,PARTITION_INFO_PATH,EXTERNAL_PARTITION,EXTERNAL_RATE_CONTROL,RATE_DISTRIBUTION_INFO,FP_MT_UNIT_TEST},AV1E_ENABLE_*,AOME_SET_VALIDATE_HBD_INPUT}" = "For testing libaom, or needs a file or another library."
+
+[[tuned_on]]
+when = { tune = "iq" }
+metric = "SSIMULACRA2, then checked by eye"
+source = "aom/CHANGELOG"
+
+[[tuned_on]]
+when = { tune = "ssimulacra2" }
+metric = "SSIMULACRA2"
+source = "aom/CHANGELOG"
+
+[[tuned_on]]
+when = { tune = "ssim" }
+metric = "SSIM"
+source = "aom/aom/aomcx.h"
+
+[[tuned_on]]
+when = { tune = "psnr" }
+metric = "PSNR"
+source = "aom/aom/aomcx.h"

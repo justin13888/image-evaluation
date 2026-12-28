@@ -1,0 +1,41 @@
+---
+import { type CodecRow, encoderName, FORMAT_ORDER, formatName, outcome } from "../data.ts";
+import Page from "../layouts/Page.astro";
+import { data, REPO } from "../run.ts";
+
+const { run, codecs } = data;
+const kind = (c: CodecRow) => (c.operation === "decode" ? "Decoder" : c.lossless ? "Lossless encoder" : "Lossy encoder");
+const formats = FORMAT_ORDER.map((format) => ({ format, rows: codecs.filter((c) => c.format === format) })).filter((f) => f.rows.length > 0);
+---
+
+<Page title="Tested · Image Evaluation" description="Every encoder, decoder and setting in this comparison, and how measuring it went.">
+  <h1>What did we test?</h1>
+  <p class="lead">Everything in this run, including what was too slow or failed. Nothing is left out quietly.</p>
+  <ul>
+    <li>Names without brackets are the settings most people get. “Recommended” is what they advise for photos, where they say so publicly. We link or name the source.</li>
+    <li>“Over {run.limit_s} s” means that one photo took longer than the time limit, which is the same for all.</li>
+    <li>Settings not listed here can still be measured: <a href={`${REPO}/blob/master/docs/tunables.md`}>all settings</a>, <a href={REPO}>how to run your own study</a>.</li>
+  </ul>
+  {formats.map(({ format, rows }) => (
+    <>
+      <h2>{formatName(format)}</h2>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Name</th><th>Kind</th><th>What is different</th><th>Fixed settings</th><th>Varied</th><th>Result</th></tr></thead>
+          <tbody>
+            {rows.map((c) => (
+              <tr>
+                <td>{encoderName(c.name)}</td>
+                <td>{kind(c)}</td>
+                <td>{c.about}{c.source && <>{" "}Source: {c.source.startsWith("https:") ? <a href={c.source}>{new URL(c.source).hostname}</a> : <code>{c.source}</code>}</>}</td>
+                <td>{c.settings && <code>{c.settings}</code>}</td>
+                <td>{c.varies}</td>
+                <td class={c.failed > 0 ? "bad" : undefined}>{outcome(c, run.limit_s)}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  ))}
+</Page>

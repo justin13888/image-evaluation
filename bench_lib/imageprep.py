@@ -31,30 +31,9 @@ CACHE_ROOT = os.path.join("data", ".cache")
 CONVERSION_VERSION = 2
 
 
-# Wall-clock ceiling for a single codec / conversion subprocess, in seconds.
-# The metric pass runs every binary with ``--iterations 1``, so this is generous
-# by orders of magnitude against any observed operating point; it exists so a
-# wedged encoder or decoder fails its row instead of stalling a worker thread
-# forever. ``--codec-timeout`` overrides it via :func:`set_codec_timeout`.
-DEFAULT_CODEC_TIMEOUT_S: float = 1800.0
-
-_codec_timeout_s: float = DEFAULT_CODEC_TIMEOUT_S
-
-
-def set_codec_timeout(seconds: Optional[float]) -> None:
-    """Set the per-subprocess timeout every sweep shares. ``None`` restores the
-    default; a non-positive value disables the timeout entirely (the pre-existing
-    behaviour, for anyone deliberately profiling a very slow point)."""
-    global _codec_timeout_s
-    if seconds is None:
-        _codec_timeout_s = DEFAULT_CODEC_TIMEOUT_S
-    else:
-        _codec_timeout_s = float(seconds)
-
-
-def codec_timeout() -> Optional[float]:
-    """Timeout to pass to ``subprocess.run``; ``None`` means no limit."""
-    return _codec_timeout_s if _codec_timeout_s > 0 else None
+# For making and scoring files. The codecs under test have a limit of their own, in the
+# study. This one only keeps a program that hangs from blocking a run forever.
+REFERENCE_LIMIT_S = 1800.0
 
 
 def single_thread_env() -> Dict[str, str]:
@@ -179,7 +158,7 @@ def cached_encode(binary: str, ppm: str, params: Dict[str, str], name: str) -> s
             stdout=subprocess.DEVNULL,
             stderr=subprocess.PIPE,
             env=single_thread_env(),
-            timeout=codec_timeout(),
+            timeout=REFERENCE_LIMIT_S,
         )
         os.replace(tmp, target)
     finally:

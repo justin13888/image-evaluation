@@ -1,12 +1,5 @@
-#include "avif_decode_impl.hpp"
-
-class Libgav1Bench : public AvifDecodeBenchBase {
- public:
-  Libgav1Bench() : AvifDecodeBenchBase(AVIF_CODEC_CHOICE_LIBGAV1) {}
-  std::string name() const override { return "libgav1-decode"; }
-};
+#include "avif_decode.hpp"
 
 int main(int argc, char **argv) {
-  Libgav1Bench bench;
-  return run_benchmark(argc, argv, bench);
+  return bench_main<AvifDecoder<AVIF_CODEC_CHOICE_LIBGAV1>>(argc, argv);
 }

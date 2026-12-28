@@ -1,4 +1,4 @@
-import { encoderName, type RunData, signed, speedText, WEB_BAND } from "../data.ts";
+import { encoderName, type Site, signed, speedText, WEB_BAND } from "../data.ts";
 import { AGAINST_JPEG, sizeMark, sizeScale, sizeTicks } from "./axis.ts";
 import { label, scale, svg, tag } from "./svg.ts";
 
@@ -11,17 +11,17 @@ export interface SpeedPoint {
 }
 
 /** Joins speed with size at equal quality, for the lossy encoders of one format. */
-export function speedPoints(data: RunData, format: string): SpeedPoint[] {
+export function speedPoints(data: Site, format: string): SpeedPoint[] {
   const sizes = new Map(
     data.sizes.filter((r) => r.band === WEB_BAND).map((r) => [r.encoder, r]),
   );
   return data.speed.flatMap((r) => {
     if (r.operation !== "encode" || r.format !== format) return [];
     const size = sizes.get(r.codec);
-    // libjpeg-turbo is what the others are compared with, so it has no row.
-    const percent = r.codec === "libjpeg-turbo-encode" ? 0 : size?.ssimulacra2_percent;
-    if (percent === undefined || percent === null) return [];
-    const effort = size?.series === "effort";
+    // What the others are compared with has no row itself.
+    const percent = r.codec === data.sizes[0]?.against ? 0 : size?.ssimulacra2_percent;
+    if (percent === undefined || percent === null || r.megapixels_per_second === null) return [];
+    const effort = r.role === "speed";
     const [base = r.codec, setting = ""] = r.codec.split("@");
     return [{
       family: effort ? base : r.codec,

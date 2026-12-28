@@ -7,7 +7,7 @@ ROOT = Path(__file__).parent.parent / "bench_lib"
 
 # From the codecs up to what people see. Photos are a side input to execution.
 LAYERS = ["base", "catalog", "study", "datasets", "execution", "analysis", "cli"]
-BASE = {"colour", "console", "imageprep", "paths", "toolchain"}
+BASE = {"colour", "imageprep", "paths", "toolchain"}
 
 
 def _layer(module: str) -> str:

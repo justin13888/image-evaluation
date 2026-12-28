@@ -4,16 +4,12 @@ ordering, sparse-index and lockfile resolution, and report rendering. No network
 """
 
 import json
-import os
-import tempfile
 import tomllib
 
 import check_updates
 import pytest
 from check_updates import (
-    BENCHMARKED_CRATES,
     BETA_TAG_RULES,
-    NO_CRATES_IO_CODEC,
     Row,
     git_dependencies,
     latest_crate_version,
@@ -161,41 +157,33 @@ def expect_lookup_error(fn, what):
         raise AssertionError(f"{what} must be a lookup failure")
 
 
-def test_benchmarked_crates_cover_repo():
-    # Every listed crate resolves against the real lockfile, and every Rust
-    # implementation is either listed or deliberately excluded.
-    pins = check_updates.collect_crate_pins()
-    impls = {i for used_by in pins.values() for i in used_by}
-    assert impls == set(BENCHMARKED_CRATES), impls ^ set(BENCHMARKED_CRATES)
-    assert not NO_CRATES_IO_CODEC & set(BENCHMARKED_CRATES)
-    crates = {name for name, _ in pins}
-    assert {"png", "zune-jpeg", "image"} <= crates
-    assert not {"anyhow", "bytemuck", "zune-core"} & crates, "helpers are not codecs"
+def test_every_library_a_codec_names_is_checked():
+    crates = {name for name, _ in check_updates.collect_crate_pins()}
+    assert {"png", "zune-jpeg", "image", "zenwebp", "rav1e"} <= crates
+    assert "anyhow" not in crates, "helpers are not codecs"
+    submodules = {path for path, _ in check_updates.list_submodules()}
+    assert {
+        f"vendor/{name}" for _, name in check_updates.watched("vendor")
+    } <= submodules
 
 
 def test_nasm_version_is_found():
     assert parse_release_tag(f"nasm-{check_updates.nasm_version()}")
 
 
-def test_incomplete_repo_is_a_failure():
-    # Finding nothing, or an implementation nobody listed, must never read as
-    # "everything current".
-    real_root = check_updates.REPO_ROOT
-    with tempfile.TemporaryDirectory() as root:
-        check_updates.REPO_ROOT = root
-        try:
-            expect_lookup_error(check_updates.list_submodules, "a missing .gitmodules")
-            impl = os.path.join(root, "implementations", "rust", "new-codec")
-            os.makedirs(impl)
-            with open(os.path.join(impl, "Cargo.toml"), "w") as f:
-                f.write('[package]\nname = "bench-new-codec"\n')
-            with open(os.path.join(root, "Cargo.lock"), "w") as f:
-                f.write("version = 4\n")
-            expect_lookup_error(
-                check_updates.collect_crate_pins, "an unlisted implementation"
-            )
-        finally:
-            check_updates.REPO_ROOT = real_root
+def test_an_incomplete_repo_is_a_failure(tmp_path, monkeypatch):
+    # Finding nothing must never read as "everything current".
+    monkeypatch.setattr(check_updates, "REPO_ROOT", str(tmp_path))
+    expect_lookup_error(check_updates.list_submodules, "a missing .gitmodules")
+    expect_lookup_error(lambda: check_updates.watched("crate"), "no codecs")
+
+
+def test_the_report_says_what_an_update_needs():
+    row = Row("crate", "x", "1.0", "2.0", ["implementations/rust/x"])
+    row.affects = {"implementations/rust/x": "Config::fast is new", "other": ""}
+    report = render_report([row], [])
+    assert "```\nConfig::fast is new\n```" in report
+    assert "`other` and x 2.0: nothing to change by hand." in report
 
 
 def test_report():

@@ -1,0 +1,18 @@
+format = "png"
+language = "c"
+about = "The reference for PNG."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+vendor = "libpng"
+license = "libpng-2.0"
+functions = ["png_set_filter*", "png_set_compression_*", "png_set_text_compression_*"]
+files = ["pngset.c", "pngwrite.c"]
+cited = ["png.h", "libpng-manual.txt"]
+
+[excluded]
+"png_set_filter_heuristics*" = "No longer does anything."
+"png_set_compression_buffer_size" = "Only how much libpng passes on at a time."
+"png_set_compression_method" = "PNG has one method."
+"png_set_text_compression_*" = "Text and other extra chunks."

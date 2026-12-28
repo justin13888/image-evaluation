@@ -5,7 +5,7 @@ import platform
 import queue
 import shutil
 from dataclasses import dataclass
-from typing import Dict, Optional
+from typing import Optional
 
 from bench_lib.execution.system_info import (
     fastest_core,
@@ -103,17 +103,3 @@ def pin_worker(assign: "queue.Queue[int]") -> None:
         os.sched_setaffinity(0, {cpu})
     except AttributeError, OSError:
         pass
-
-
-def affinity_manifest(plan: Optional[AffinityPlan]) -> Dict[str, object]:
-    """Reproducibility fields recording the CPU-pinning policy for a suite's
-    manifest (None when unpinned). ``physical``/``logical`` are always recorded so
-    a reader can see the machine the N-1 pool was sized against."""
-    return {
-        "pin_cores": plan is not None,
-        "assigned_cores": plan.pool if plan else None,
-        "reserved_core": plan.reserved if plan else None,
-        "timing_core": plan.timing_core if plan else None,
-        "physical_cores": get_physical_cores(),
-        "logical_cores": os.cpu_count(),
-    }

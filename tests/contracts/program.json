@@ -1,0 +1,68 @@
+{
+ "contract": 1,
+ "setting": {
+  "additionalProperties": false,
+  "properties": {
+   "choices": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Choices",
+    "type": "array"
+   },
+   "kind": {
+    "enum": [
+     "int",
+     "float",
+     "bool",
+     "choice"
+    ],
+    "title": "Kind",
+    "type": "string"
+   },
+   "max": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Max"
+   },
+   "min": {
+    "anyOf": [
+     {
+      "type": "number"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "title": "Min"
+   },
+   "name": {
+    "title": "Name",
+    "type": "string"
+   },
+   "upstream": {
+    "items": {
+     "type": "string"
+    },
+    "title": "Upstream",
+    "type": "array"
+   }
+  },
+  "required": [
+   "name",
+   "kind",
+   "min",
+   "max",
+   "choices",
+   "upstream"
+  ],
+  "title": "Setting",
+  "type": "object"
+ }
+}

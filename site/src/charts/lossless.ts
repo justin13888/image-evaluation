@@ -32,8 +32,9 @@ export function losslessChart(rows: LosslessRow[], checks: LosslessCheck[], widt
     const value = (row.bpp ?? 0).toFixed(2);
     const check = checks.find((c) => c.encoder === row.encoder);
     const passed = check?.identical === check?.files;
+    const slow = check?.over_limit ? [`${check.over_limit} files took too long and are left out`] : [];
     const verdict = passed ? "✓ all identical" : `✗ ${(check?.files ?? 0) - (check?.identical ?? 0)} of ${check?.files} not`;
-    const tip = [encoderName(row.encoder), `${value} bits per pixel`, `Setting: ${row.setting}`, `${row.images} photos`, `Identical after decoding: ${check?.identical} of ${check?.files} files`];
+    const tip = [encoderName(row.encoder), `${value} bits per pixel`, `Setting: ${row.setting}`, `${row.images} photos`, `Identical after decoding: ${check?.identical} of ${check?.files} files`, ...slow];
     const [top, tall] = [y + 6, ROW - 12];
     body.push(
       tag(

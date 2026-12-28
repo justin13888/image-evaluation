@@ -45,9 +45,16 @@ The names are from the authors of SSIMULACRA2. The other metrics have no such sc
 
 We call an encoder **smaller** or **larger** only when all metrics for that range agree, their intervals all exclude zero, and at least 8 photos count. Otherwise the result is "no clear difference" or "too few images".
 
+## Settings and the time limit
+
+- Every encoder runs with its own defaults, and at a faster and a slower speed if it has any. What its authors recommend for photos is a second series, `@recommended`, if they say it publicly. The [Tested page](https://imageeval.justinchung.net/tested/) lists every series and its source.
+- Settings that only change what a metric sees, or that the authors call experimental, are not in the published study. [All settings](docs/tunables.md) can be measured with your own.
+- One encode or decode may take 10 seconds, for every codec alike. For each photo we go from easy to hard settings. After one takes too long, harder ones of the same encoder are not tried and are marked as such.
+- An encoder is compared only over the quality ranges it finished. Elsewhere it says "over the time limit".
+
 ## Speed and memory
 
-- Codecs run one at a time, on one thread, pinned to a single fast core. Some could use more: [which ones](docs/codecs.md#threads).
+- Codecs run one at a time, on one thread, pinned to a single fast core. Some could use more: [which ones](docs/codecs.md).
 - Output is discarded, so disks do not matter. Starting the process and reading the input are included, spread over many passes. A codec that does nothing is timed as well, to show how small that part is.
 - Fast codecs are repeated more than slow ones, because start-up noise only matters for the fast ones.
 - Every lossy encoder with a speed setting is measured at three of them. Compare those at equal quality, not by name: "speed 6" means something different in each encoder.
@@ -68,7 +75,12 @@ The codecs agreed on opaque 8-bit photos, apart from the small decoder differenc
 
 JPEG and lossy JPEG XL allow decoders to differ slightly, so a decoder with a very high but finite PSNR is not broken. WebP and AVIF do not allow it.
 
-For AVIF, that rule covers the decoded YCbCr pixels, not the conversion to RGB that follows, which the AV1 standard leaves open. So every AVIF decoder is judged on its YCbCr pixels, which must equal libavif's exactly. The largest difference in RGB is reported next to that and is not counted as an error. `gamut-avif-decode` does its own conversion: in our check of 123 files, its YCbCr always matched libavif's, but in 53 files a few RGB samples differed by one level.
+For AVIF, that rule covers the decoded YCbCr pixels, not the conversion to RGB that follows, which the AV1 standard leaves open. So every AVIF decoder is judged on its YCbCr pixels, which must equal libavif's exactly. The largest difference in RGB is reported next to that and is not counted as an error. A decoder that does its own conversion can differ by one level in a few RGB samples while its YCbCr is exact.
+
+## What is left out
+
+- HEIF, because of its licensing and because we know of no competitive open implementations.
+- Hardware codecs.
 
 ## Disclosure
 

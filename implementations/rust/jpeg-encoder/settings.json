@@ -1,0 +1,93 @@
+{
+ "jpeg-encoder-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 1.0,
+   "name": "quality",
+   "upstream": [
+    "Encoder::new",
+    "Encoder::set_quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "progressive",
+   "upstream": [
+    "Encoder::set_progressive"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 64.0,
+   "min": 2.0,
+   "name": "progressive_scans",
+   "upstream": [
+    "Encoder::set_progressive_scans"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "optimize_coding",
+   "upstream": [
+    "Encoder::set_optimized_huffman_tables"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "422",
+    "440",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "subsampling",
+   "upstream": [
+    "Encoder::set_sampling_factor"
+   ]
+  },
+  {
+   "choices": [
+    "nearest",
+    "average"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "subsampling_method",
+   "upstream": [
+    "Encoder::set_chroma_subsampling_method"
+   ]
+  },
+  {
+   "choices": [
+    "default",
+    "flat",
+    "ms-ssim",
+    "psnr-hvs",
+    "imagemagick",
+    "klein",
+    "dental",
+    "visual-detection",
+    "improved-detection"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "quant_table",
+   "upstream": [
+    "Encoder::set_quantization_tables"
+   ]
+  }
+ ]
+}

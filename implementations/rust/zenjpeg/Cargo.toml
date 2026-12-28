@@ -1,7 +1,8 @@
 [package]
 name = "bench-zenjpeg"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-zenjpeg-encode"
@@ -16,3 +17,6 @@ benchmark-harness = { path = "../../../harness/rust" }
 # Pure-Rust JPEG codec ported from jpegli (AGPL-3.0).
 zenjpeg = "0.9"
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

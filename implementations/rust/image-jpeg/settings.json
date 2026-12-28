@@ -1,0 +1,14 @@
+{
+ "image-jpeg-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 1.0,
+   "name": "quality",
+   "upstream": [
+    "JpegEncoder::new_with_quality"
+   ]
+  }
+ ]
+}

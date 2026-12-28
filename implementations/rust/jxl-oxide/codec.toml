@@ -1,0 +1,12 @@
+format = "jxl"
+language = "rust"
+about = "JPEG XL decoder in pure Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes. In a quick test it kept 4 to 12 cores busy."
+
+[[upstream]]
+crate = "jxl-oxide"
+types = ["JxlImage", "JxlDecoder"]
+
+[excluded]
+"JxlImage::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."

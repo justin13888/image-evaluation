@@ -1,0 +1,25 @@
+format = "webp"
+language = "rust"
+about = "WebP in pure Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "The lossless encoder: yes. In a quick test it kept 4 to 12 cores busy."
+
+[[upstream]]
+crate = "gamut-webp"
+types = ["WebpEncoder", "WebpDecoder", "WebpConfig"]
+bodies = ["Effort", "LosslessPreset", "LossyPreset"]
+cited = ["src/config/lossy_preset.rs"]
+
+[excluded]
+"WebpDecoder::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"WebpConfig::{mode,threads}" = "Set by the benchmark."
+"WebpConfig::{alpha_*,exact}" = "The photos are opaque."
+"WebpEncoder::with_{alpha_*,autofilter,chroma_downsampling,effort,exact,filter_*,near_lossless,passes,segments,sns_strength,target_*,threads}" = "The same as the field of WebpConfig."
+"WebpEncoder::with_backend" = "Set by the benchmark."
+"WebpEncoder::with_{c2pa*,exif,icc_profile,unknown_chunks,xmp}" = "Describes the picture."
+
+[[recommended]]
+encoder = "gamut-webp-encode"
+settings = { preset = "photo" }
+says = "The preset for “an outdoor photograph with natural lighting”."
+source = "gamut-webp/src/config/lossy_preset.rs"

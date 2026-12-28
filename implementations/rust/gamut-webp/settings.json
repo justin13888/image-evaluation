@@ -1,0 +1,177 @@
+{
+ "gamut-webp-encode": [
+  {
+   "choices": [
+    "default",
+    "picture",
+    "photo",
+    "drawing",
+    "icon",
+    "text"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "preset",
+   "upstream": [
+    "WebpConfig::with_lossy_preset"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "quality",
+   "upstream": [
+    "WebpConfig::quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6.0,
+   "min": 0.0,
+   "name": "method",
+   "upstream": [
+    "WebpConfig::effort"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4.0,
+   "min": 1.0,
+   "name": "segments",
+   "upstream": [
+    "WebpConfig::segments"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "sns_strength",
+   "upstream": [
+    "WebpConfig::sns_strength"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "filter_strength",
+   "upstream": [
+    "WebpConfig::filter_strength"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 7.0,
+   "min": 0.0,
+   "name": "filter_sharpness",
+   "upstream": [
+    "WebpConfig::filter_sharpness"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "autofilter",
+   "upstream": [
+    "WebpConfig::autofilter"
+   ]
+  },
+  {
+   "choices": [
+    "false",
+    "true"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "sharp_yuv",
+   "upstream": [
+    "WebpConfig::chroma_downsampling"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1073741824.0,
+   "min": 1.0,
+   "name": "target_size",
+   "upstream": [
+    "WebpConfig::target_size"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 99.0,
+   "min": 1.0,
+   "name": "target_psnr",
+   "upstream": [
+    "WebpConfig::target_psnr"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 255.0,
+   "min": 1.0,
+   "name": "passes",
+   "upstream": [
+    "WebpConfig::passes"
+   ]
+  }
+ ],
+ "gamut-webp-lossless-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 9.0,
+   "min": 0.0,
+   "name": "preset",
+   "upstream": [
+    "WebpConfig::with_lossless_preset"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "quality",
+   "upstream": [
+    "WebpConfig::quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6.0,
+   "min": 0.0,
+   "name": "method",
+   "upstream": [
+    "WebpConfig::effort"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 99.0,
+   "min": 0.0,
+   "name": "near_lossless",
+   "upstream": [
+    "WebpConfig::near_lossless"
+   ]
+  }
+ ],
+ "gamut-webp-decode": []
+}

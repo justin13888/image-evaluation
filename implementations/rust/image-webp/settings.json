@@ -1,0 +1,26 @@
+{
+ "image-webp-decode": [],
+ "image-webp-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "quality",
+   "upstream": [
+    "EncoderParams::lossy_quality",
+    "EncoderParams::use_lossy"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "predictor_transform",
+   "upstream": [
+    "EncoderParams::use_predictor_transform"
+   ]
+  }
+ ]
+}

@@ -1,71 +1,112 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
-use jixel::{EncodeConfig, Speed};
+use anyhow::Result;
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
+use jixel::{
+    Arbiter, CodingTransform, DecodingSpeed, EncodeConfig, Grain, GroupOrder, LossyModular, Speed,
+};
+use std::path::Path;
 
-struct JixelEncodeBench;
+benchmark_harness::settings! {
+    // 0 is lossless.
+    distance: f32, "upstream:EncodeConfig::with_distance EncodeConfig::with_lossless",
+        0.0..=25.0;
+    // jixel names its speeds. The numbers run like libjxl's, but the steps differ.
+    effort: Speed, "upstream:EncodeConfig::with_speed", {
+        "1" => Speed::UltraFast,
+        "2" => Speed::Fastest,
+        "3" => Speed::Fast,
+        "4" => Speed::Medium,
+        "5" => Speed::MediumSlow,
+        "6" => Speed::Slow,
+        "7" => Speed::ExtraSlow,
+    };
+    arbiter: Arbiter, "upstream:EncodeConfig::with_arbiter",
+        {"ssimulacra2" => Arbiter::Ssimulacra2, "cvvdp" => Arbiter::Cvvdp};
+    decoding_speed: DecodingSpeed, "upstream:EncodeConfig::with_decoding_speed", {
+        "fastest" => DecodingSpeed::Fastest,
+        "fast" => DecodingSpeed::Fast,
+        "slow" => DecodingSpeed::Slow,
+    };
+    coding_transform: CodingTransform, "upstream:EncodeConfig::with_coding_transform", {
+        "xyb" => CodingTransform::Xyb,
+        "ycbcr" => CodingTransform::YCbCr,
+        "rgb" => CodingTransform::Rgb,
+    };
+    grain: Grain, "upstream:EncodeConfig::with_grain",
+        {"off" => Grain::Off, "auto" => Grain::Auto};
+    learned_rate: bool, "upstream:EncodeConfig::with_learned_rate";
+    lossy_modular: LossyModular, "upstream:EncodeConfig::with_lossy_modular", {
+        "off" => LossyModular::Off,
+        "auto" => LossyModular::Auto,
+        "force" => LossyModular::Force,
+    };
+    modular_vertical_first: bool, "upstream:EncodeConfig::with_modular_vertical_first";
+    near_lossless: u16, "upstream:EncodeConfig::with_near_lossless", 0..=255;
+    progressive: bool, "upstream:EncodeConfig::with_progressive";
+    progressive_passes: u32, "upstream:EncodeConfig::progressive_passes", 1..=4;
+    progressive_dc: bool, "upstream:EncodeConfig::with_progressive_dc";
+    progressive_dc_levels: u32, "upstream:EncodeConfig::with_progressive_dc_levels", 1..=16;
+    group_order: GroupOrder, "upstream:EncodeConfig::with_group_order", {
+        "scanline" => GroupOrder::Scanline,
+        "center-first" => GroupOrder::CenterFirst,
+        "diagonals" => GroupOrder::Diagonals,
+    };
+}
 
-struct BenchContext {
-    rgb: Vec<u8>,
-    width: usize,
-    height: usize,
+struct Encoder {
+    photo: Rgb,
     config: EncodeConfig,
 }
 
-/// jixel names its speeds instead of numbering them. Counting from 1 (fastest)
-/// makes `effort` run the same way as libjxl's, but the steps are not the same.
-fn speed_from_effort(effort: u32) -> Option<Speed> {
-    Some(match effort {
-        1 => Speed::UltraFast,
-        2 => Speed::Fastest,
-        3 => Speed::Fast,
-        4 => Speed::Medium,
-        5 => Speed::MediumSlow,
-        6 => Speed::Slow,
-        7 => Speed::ExtraSlow,
-        _ => return None,
-    })
-}
+impl Codec for Encoder {
+    type Settings = Settings;
 
-impl BenchmarkImplementation for JixelEncodeBench {
-    fn name(&self) -> &'static str {
-        "jixel-encode"
-    }
-
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        let distance = args.param_f32("distance", 1.0);
-        let speed = speed_from_effort(args.param_u32("effort", 3)).context("effort must be 1-7")?;
-        let threads = match args.threads {
-            0 => std::thread::available_parallelism()?.get(),
-            n => n,
+    fn prepare(input: &Path, settings: Settings, threads: Threads) -> Result<Self> {
+        let config = EncodeConfig::default().with_num_threads(threads.count());
+        let config = match settings.distance {
+            None => config,
+            Some(distance) if distance > 0.0 => config.with_distance(distance),
+            Some(_) => config.with_lossless(true),
         };
-        let config = EncodeConfig::default()
-            .with_speed(speed)
-            .with_num_threads(threads);
-        // Distance 0 is true lossless, a separate mode, as in the other encoders.
-        let config = if distance <= 0.0 {
-            config.with_lossless(true)
-        } else {
-            config.with_distance(distance)
-        };
-        Ok(Box::new(BenchContext {
-            rgb,
-            width: width as usize,
-            height: height as usize,
+        benchmark_harness::apply!(config, settings:
+            effort => with_speed,
+            arbiter => with_arbiter,
+            decoding_speed => with_decoding_speed,
+            coding_transform => with_coding_transform,
+            grain => with_grain,
+            learned_rate => with_learned_rate,
+            lossy_modular => with_lossy_modular,
+            modular_vertical_first => with_modular_vertical_first,
+            near_lossless => with_near_lossless,
+            progressive => with_progressive,
+            progressive_dc => with_progressive_dc,
+            progressive_dc_levels => with_progressive_dc_levels,
+            group_order => with_group_order,
+        );
+        let mut config = config;
+        if settings.progressive_passes.is_some() {
+            config.progressive_passes = settings.progressive_passes;
+        }
+        Ok(Self {
+            photo: read_ppm(input)?,
             config,
-        }))
+        })
     }
 
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        jixel::encode_image(&ctx.rgb, ctx.width, ctx.height, &ctx.config)
-            .context("jixel-encode failed")
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let Rgb {
+            width,
+            height,
+            pixels,
+        } = &self.photo;
+        Ok(jixel::encode_image(
+            pixels,
+            *width as usize,
+            *height as usize,
+            &self.config,
+        )?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(JixelEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

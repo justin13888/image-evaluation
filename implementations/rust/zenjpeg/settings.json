@@ -1,0 +1,187 @@
+{
+ "zenjpeg-encode": [
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "quality",
+   "upstream": [
+    "EncoderConfig::ycbcr",
+    "EncoderConfig::quality"
+   ]
+  },
+  {
+   "choices": [
+    "ycbcr",
+    "rgb",
+    "xyb",
+    "xyb-b-quarter"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "color",
+   "upstream": [
+    "EncoderConfig::ycbcr",
+    "EncoderConfig::rgb",
+    "EncoderConfig::xyb"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "422",
+    "440",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "subsampling",
+   "upstream": [
+    "EncoderConfig::ycbcr"
+   ]
+  },
+  {
+   "choices": [
+    "zen-baseline",
+    "zen-progressive",
+    "jpegli-baseline",
+    "jpegli-progressive",
+    "mozjpeg-baseline",
+    "mozjpeg-progressive",
+    "mozjpeg-max",
+    "hybrid-baseline",
+    "hybrid-progressive",
+    "hybrid-max"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "optimization",
+   "upstream": [
+    "EncoderConfig::optimization"
+   ]
+  },
+  {
+   "choices": [
+    "baseline",
+    "progressive",
+    "progressive-mozjpeg",
+    "progressive-search",
+    "smallest",
+    "smallest-search"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "scans",
+   "upstream": [
+    "EncoderConfig::progressive"
+   ]
+  },
+  {
+   "choices": [
+    "optimize",
+    "fixed",
+    "fixed-annex-k"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "huffman",
+   "upstream": [
+    "EncoderConfig::huffman"
+   ]
+  },
+  {
+   "choices": [
+    "jpegli",
+    "mozjpeg"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "quant_source",
+   "upstream": [
+    "EncoderConfig::quant_source"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "separate_chroma_tables",
+   "upstream": [
+    "EncoderConfig::separate_chroma_tables"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "auto_optimize",
+   "upstream": [
+    "EncoderConfig::auto_optimize"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "adaptive_quantization",
+   "upstream": [
+    "EncoderConfig::aq_enabled"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "allow_16bit_quant_tables",
+   "upstream": [
+    "EncoderConfig::allow_16bit_quant_tables"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "deringing",
+   "upstream": [
+    "EncoderConfig::deringing"
+   ]
+  },
+  {
+   "choices": [
+    "box",
+    "gamma-aware",
+    "sharp"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "downsampling",
+   "upstream": [
+    "EncoderConfig::downsampling_method"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 10.0,
+   "min": 0.0,
+   "name": "pre_blur",
+   "upstream": [
+    "EncoderConfig::pre_blur"
+   ]
+  }
+ ],
+ "zenjpeg-decode": []
+}

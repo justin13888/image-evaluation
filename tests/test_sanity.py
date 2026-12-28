@@ -1,67 +1,60 @@
 """Speed tables and the checks that warn about a broken measurement."""
 
-import csv
-import json
-
 import pytest
+import sample_run
 
 from bench_lib.analysis import sanity, tables
-from bench_lib.execution.timing import _repeats
+
+JPEG = "libjpeg-turbo-encode"
+FAILED = sample_run.row(JPEG, JPEG, "quality-80", "a", error="crashed")
+FINE = sample_run.row(JPEG, JPEG, "quality-80", "b")
 
 
-def _write(tmp_path, times, failed=0):
-    """``times``: {(codec, threads): (seconds, stddev)}, all on a 2 MP image."""
-    quality, performance = tmp_path / "quality", tmp_path / "performance"
-    quality.mkdir()
-    performance.mkdir()
-    rows = [
+def _write(tmp_path, times, rows=None):
+    """``times``: {codec: (seconds, stddev)}, all on a 2 MP photo. No seconds: it did
+    not finish."""
+    lines = [
         {
+            "name": name,
+            "series": name,
+            "role": "usual",
+            "codec": name,
+            "format": "jpeg",
+            "type": "encode",
+            "label": "quality-80",
             "source_path": "/x/a.ppm",
             "megapixels": 2.0,
-            "impl": "x",
-            "lossless": False,
-            "psnr": 40.0,
-            "bit_exact": None,
-            "error": "crashed" if n < failed else None,
+            **({} if mean is None else {"mean": mean, "stddev": stddev}),
         }
-        for n in range(3)
+        for name, (mean, stddev) in times.items()
     ]
-    (quality / "metrics.json").write_text(json.dumps(rows))
-    names = {
-        (codec, threads): f"{codec} (jpeg, encode, quality-80, t{threads}, a.ppm)"
-        for codec, threads in times
-    }
-    results = [
-        {"command": names[key], "mean": mean, "stddev": stddev}
-        for key, (mean, stddev) in times.items()
-    ]
-    (performance / "raw.json").write_text(json.dumps({"results": results}))
-    with open(performance / "memory.csv", "w", newline="") as f:
-        out = csv.writer(f)
-        out.writerow(["name", "peak_rss_mb", "peak_rss_kb"])
-        out.writerows([n, "", 2e6 * 6 / 1024] for (_, t), n in names.items() if t == 1)
-    return tmp_path
+    return sample_run.write(tmp_path, [FINE] if rows is None else rows, lines)
 
 
 def test_speed_is_per_megapixel_and_memory_per_pixel(tmp_path):
-    (row,) = tables.speed(_write(tmp_path, {("mozjpeg-encode", 1): (0.5, 0.01)}))
+    (row,) = tables.speed(_write(tmp_path, {"mozjpeg-encode": (0.5, 0.01)}))
     assert row["megapixels_per_second"] == pytest.approx(4.0)
-    assert row["bytes_per_pixel"] == pytest.approx(6.0)
+    assert row["bytes_per_pixel"] == pytest.approx(5e4 * 1024 / 2e6)
     assert row["spread_percent"] == pytest.approx(2.0)
 
 
-def test_all_core_timings_of_older_runs_are_ignored(tmp_path):
-    times = {("mozjpeg-encode", 1): (0.5, 0.01), ("mozjpeg-encode", 0): (0.1, 0.01)}
-    (row,) = tables.speed(_write(tmp_path, times))
-    assert row["megapixels_per_second"] == pytest.approx(4.0)
+def test_a_codec_that_did_not_finish_has_no_speed_but_a_reason(tmp_path):
+    slow = sample_run.row(JPEG, JPEG, "quality-80", "a", error="too long", slow=True)
+    for rows, reason in ([slow], "over the time limit"), ([FAILED], "failed"):
+        run = _write(tmp_path / reason, {JPEG: (None, None)}, rows)
+        (row,) = tables.speed(run)
+        assert row["verdict"] == reason
+        assert row["megapixels_per_second"] is None
+        assert row["images"] == "0/1"
 
 
 def test_a_healthy_run_has_no_findings(tmp_path):
     times = {
-        ("null-cpp-encode", 1): (0.001, 0),
-        ("libjpeg-turbo-encode", 1): (0.02, 0.0002),
-        ("jpegli-encode", 1): (0.04, 0.0004),
-        ("mozjpeg-encode", 1): (0.2, 0.002),
+        "null-cpp-encode": (0.001, 0),
+        JPEG: (0.02, 0.0002),
+        "jpegli-encode": (0.04, 0.0004),
+        "mozjpeg-encode": (0.2, 0.002),
+        "never-finished": (None, None),
     }
     assert sanity.check(_write(tmp_path, times)) == []
 
@@ -69,10 +62,10 @@ def test_a_healthy_run_has_no_findings(tmp_path):
 @pytest.mark.parametrize(
     ("times", "expected"),
     [
-        ({("jpegli-encode", 1): (0.9, 0), ("mozjpeg-encode", 1): (0.2, 0)}, "harness"),
-        ({("mozjpeg-encode", 1): (0.2, 0.04)}, "at 20%"),
-        ({("null-cpp-encode", 1): (0.1, 0), ("a-encode", 1): (0.2, 0)}, "nothing"),
-        ({(c, 1): (t, 0) for c, t in (("a", 1), ("b", 1), ("c", 99))}, "c: 99 times"),
+        ({"jpegli-encode": (0.9, 0), "mozjpeg-encode": (0.2, 0)}, "harness"),
+        ({"mozjpeg-encode": (0.2, 0.04)}, "at 20%"),
+        ({"null-cpp-encode": (0.1, 0), "a-encode": (0.2, 0)}, "nothing"),
+        ({c: (t, 0) for c, t in (("a", 1), ("b", 1), ("c", 99))}, "c: 99 times"),
     ],
 )
 def test_each_problem_is_reported(tmp_path, times, expected):
@@ -80,16 +73,14 @@ def test_each_problem_is_reported(tmp_path, times, expected):
     assert expected in finding
 
 
-def test_failures_are_reported(tmp_path):
-    run = _write(tmp_path, {("a-encode", 1): (0.2, 0)}, failed=2)
-    assert sanity.check(run) == ["2 of 3 quality measurements failed"]
+def test_failures_are_reported_but_slow_ones_are_not_failures(tmp_path):
+    slow = sample_run.row(JPEG, JPEG, "quality-80", "c", error="too long", slow=True)
+    run = _write(tmp_path, {"a-encode": (0.2, 0)}, [FAILED, FINE, slow])
+    assert sanity.check(run) == ["1 of 3 measurements failed"]
 
 
-def test_slow_codecs_are_repeated_less_but_never_once():
-    def total(seconds):
-        passes, warmup, flags = _repeats(seconds, 10)
-        return (passes + warmup) * (int(flags[1]) + int(flags[3]))
-
-    assert total(0.01) > 100
-    assert total(182) == 2
-    assert all(total(s) * s < 600 for s in (0.01, 0.2, 0.9, 5, 40, 180))
+def test_changed_pixels_are_reported(tmp_path):
+    name = "libpng-encode"
+    bad = sample_run.row(name, name, "x", "a", lossless=True, bit_exact=False)
+    (finding,) = sanity.check(_write(tmp_path, {"a-encode": (0.2, 0)}, [bad]))
+    assert "pixels changed: libpng-encode" in finding

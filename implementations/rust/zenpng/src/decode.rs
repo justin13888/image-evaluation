@@ -1,45 +1,35 @@
 use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use benchmark_harness::{Codec, NoSettings, Threads, read_file, write_ppm};
 use enough::Unstoppable;
+use std::path::Path;
 use zenpixels_convert::PixelConvertExt as _;
-use zenpng::{decode, PngDecodeConfig};
+use zenpng::PngDecodeConfig;
 
-struct ZenpngDecodeBench;
-
-struct BenchContext {
-    input_data: Vec<u8>,
+struct Decoder {
+    file: Vec<u8>,
+    config: PngDecodeConfig,
 }
 
-impl BenchmarkImplementation for ZenpngDecodeBench {
-    fn name(&self) -> &'static str {
-        "zenpng-decode"
+impl Codec for Decoder {
+    type Settings = NoSettings;
+
+    fn prepare(input: &Path, _: NoSettings, threads: Threads) -> Result<Self> {
+        Ok(Self {
+            file: read_file(input)?,
+            // Left alone, it takes a second thread for photos.
+            config: PngDecodeConfig::default().with_max_threads(threads.count()),
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let input_data = std::fs::read(&args.input).context("Failed to read input file")?;
-        Ok(Box::new(BenchContext { input_data }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let output = decode(&ctx.input_data, &PngDecodeConfig::default(), &Unstoppable)
-            .map_err(|e| anyhow::anyhow!("zenpng decode failed: {e}"))?;
-        // Decode yields the file's native color type; normalise to interleaved RGB8.
-        let (w, h) = (output.info.width, output.info.height);
-        let rgb = output
-            .pixels
-            .to_rgb8_if_opaque()
-            .map_err(|e| anyhow::anyhow!("zenpng RGB8 conversion failed: {e}"))?;
-        let bytes = rgb
-            .as_contiguous_bytes()
-            .context("zenpng decoded pixels were not contiguous")?;
-        benchmark_harness::encode_ppm_rgb8(w, h, bytes)
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let image = zenpng::decode(&self.file, &self.config, &Unstoppable)?;
+        // The decoder returns the file's own pixel layout.
+        let rgb = image.pixels.to_rgb8_if_opaque()?;
+        let pixels = rgb.as_contiguous_bytes().context("rows have gaps")?;
+        write_ppm(image.info.width, image.info.height, pixels)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(ZenpngDecodeBench)
+    benchmark_harness::main::<Decoder>()
 }

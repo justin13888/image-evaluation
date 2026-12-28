@@ -1,34 +1,14 @@
-#include <cstdint>
-#include <cstring>
-#include <vector>
+#include "harness.hpp"
 
-#include "../../../harness/cpp/benchmark_harness.hpp"
+// Copies the input: what the harness itself costs.
+struct Null {
+  using Settings = NoSettings;
+  Bytes file;
 
-class NullBench : public BenchmarkImplementation {
- private:
-  std::vector<uint8_t> input_data;
+  Null(const std::string &input, const Settings &, int)
+      : file(read_file(input)) {}
 
- public:
-  std::string name() const override { return "null-decode"; }
-
-  void prepare(const Args &args) override {
-    input_data = read_binary_file(args.input);
-  }
-
-  std::vector<uint8_t> run(const Args &args) override {
-    std::vector<uint8_t> output(input_data);
-
-    // Write checksum at end to prevent optimization
-    uint32_t checksum = crc32_hash(input_data);
-    if (output.size() >= 4) {
-      std::memcpy(&output[output.size() - 4], &checksum, 4);
-    }
-
-    return output;
-  }
+  Bytes run() { return file; }
 };
 
-int main(int argc, char **argv) {
-  NullBench bench;
-  return run_benchmark(argc, argv, bench);
-}
+int main(int argc, char **argv) { return bench_main<Null>(argc, argv); }

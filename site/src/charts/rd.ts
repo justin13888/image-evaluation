@@ -47,6 +47,8 @@ export interface RdOptions {
   shown: string[];
 }
 
+const DASHES = ["7 4", "2 4", "10 3 2 3", "1 6", "14 4", "4 2"];
+
 /** An encoder keeps its colour whatever else is drawn. Its other settings share it, dashed. */
 export function rdStyle(encoder: string, format: string, { colorBy, all }: Pick<RdOptions, "colorBy" | "all">) {
   const bases = [...new Set(all.map(baseEncoder))];
@@ -55,7 +57,8 @@ export function rdStyle(encoder: string, format: string, { colorBy, all }: Pick<
   return {
     // Eight colours can be told apart. More encoders than that would need another chart.
     color: colorBy === "format" ? `var(--${format})` : slot <= 8 ? `var(--e${slot})` : "var(--muted)",
-    dash: [undefined, "7 4", "2 4", "10 3 2 3", "1 6"][siblings.indexOf(encoder) + 1],
+    // More settings than dashes share one; hovering tells them apart.
+    dash: encoder === baseEncoder(encoder) ? undefined : DASHES[siblings.indexOf(encoder) % DASHES.length],
   };
 }
 

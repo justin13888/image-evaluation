@@ -1,0 +1,13 @@
+format = "png"
+language = "rust"
+about = "The png crate, as the image crate uses it."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "image/png"
+
+[[upstream]]
+crate = "image"
+types = ["PngEncoder"]
+bodies = ["CompressionType", "FilterType"]

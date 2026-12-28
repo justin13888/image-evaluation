@@ -1,0 +1,15 @@
+format = "png"
+language = "rust"
+about = "PNG optimizer. Here it writes the file straight from the pixels."
+# Whether it can use more than one, at this version and as built here.
+threads = "Left out of our build"
+
+[[upstream]]
+crate = "oxipng"
+types = ["Options"]
+bodies = ["Deflater", "FilterStrategy"]
+
+[excluded]
+"Options::{fix_errors,force,idat_recoding,max_decompressed_size,strip,timeout}" = "For an existing PNG file, or a limit."
+"Options::{optimize_alpha,scale_16}" = "The photos are opaque and have 8 bits."
+"Options::{bit_depth,color_type,grayscale,palette}_reduction" = "On unless turned off, and only for pictures with few colours."

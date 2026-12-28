@@ -4,7 +4,7 @@ Which image format and encoder makes the smallest photos at the same quality, an
 
 This repository measures JPEG, WebP, AVIF, JPEG XL and PNG [codecs](docs/codecs.md) written in C, C++ and Rust, and builds the site at [imageeval.justinchung.net](https://imageeval.justinchung.net). Only software codecs are covered.
 
-The `gamut` codecs are measured at the commit pinned in [`Cargo.toml`](Cargo.toml), not at a release. For `gamut-avif` that is version 3.0.0 plus later unreleased work, and its public API is not frozen yet.
+The `gamut` codecs are measured at the commit pinned in [`Cargo.toml`](Cargo.toml), not at a release.
 
 ## Run it
 
@@ -39,6 +39,17 @@ pnpm --dir site figure sizes sizes.svg light    # one figure for a blog post
 
 Tables come as Markdown, CSV or JSON.
 
+## Measure something else
+
+The site shows one study, the same for everyone. To ask your own question, choose the encoders, [settings](docs/tunables.md) and photos yourself:
+
+```bash
+uv run --group notebook marimo run notebooks/studio.py    # choose, run and watch in the browser
+./bench run --study my-study.json                         # the same, without a browser
+```
+
+The notebook writes a `study.json`, shows results while they come in, opens earlier runs, and exports a report as one HTML file. Only the codecs your study names are built.
+
 ## Use your own photos
 
 ```bash
@@ -65,4 +76,4 @@ On SLURM, [`scripts/shards.sbatch`](scripts/shards.sbatch) is a starting point.
 - [CONTRIBUTING.md](CONTRIBUTING.md): add a codec or a dataset, or fix one we use badly
 - [AGENTS.md](AGENTS.md): a short guide for LLMs
 
-MIT licensed. Datasets and some codecs have their own licenses.
+MIT licensed. Datasets and [codecs](docs/codecs.md) have their own licenses. Some codecs are under the AGPL, which then also covers our program for that codec if you distribute it. We distribute none.

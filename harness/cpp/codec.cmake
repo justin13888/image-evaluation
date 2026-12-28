@@ -19,11 +19,24 @@ include_directories("${CMAKE_CURRENT_LIST_DIR}")
 find_package(ZLIB REQUIRED)
 find_package(mimalloc REQUIRED)
 
+# An upstream change that nobody has dealt with stops the build. The Rust codecs
+# do the same in their build script.
+if(EXISTS "${CMAKE_CURRENT_SOURCE_DIR}/codec.toml")
+  add_custom_target(upstream-lock
+    COMMAND cargo run --quiet --package upstream-lock -- check
+            "${CMAKE_CURRENT_SOURCE_DIR}"
+    WORKING_DIRECTORY "${CMAKE_CURRENT_LIST_DIR}/../.."
+    VERBATIM)
+else()
+  add_custom_target(upstream-lock) # the null codec has no library
+endif()
+
 # bench_binary(<encode|decode> <libraries>...) builds bench-<codec>-<operation>
 # from <operation>.cpp. Every binary gets the same allocator.
 function(bench_binary operation)
   set(name ${PROJECT_NAME}-${operation})
   add_executable(${name} ${operation}.cpp)
+  add_dependencies(${name} upstream-lock)
   target_link_libraries(${name} ${ARGN} ZLIB::ZLIB
     "$<LINK_LIBRARY:WHOLE_ARCHIVE,mimalloc-static>")
 endfunction()

@@ -1,0 +1,16 @@
+format = "png"
+language = "rust"
+about = "PNG in pure Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, with little or no gain in a quick test"
+
+[[upstream]]
+crate = "gamut-png"
+types = ["PngEncoder", "PngDecoder"]
+bodies = ["Effort", "FilterStrategy", "PaletteOrder"]
+
+[excluded]
+"PngDecoder::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"PngEncoder::with_{backend,threads}" = "Set by the benchmark."
+"PngEncoder::with_{background,c2pa*,chromaticities,cicp,compressed_text,content_light_level,exif,gamma,icc_profile*,international_text,mastering_display,physical_dimensions,png_metadata,significant_bits,srgb,text,time,xmp}" = "Describes the picture."
+"PngEncoder::with_{palette_order,transparent_cleanup}" = "The photos have no palette and are opaque."

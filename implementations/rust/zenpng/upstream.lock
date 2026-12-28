@@ -1,0 +1,179 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+zenpng = "0.2.1"
+
+[about.zenpng]
+release = "0.2.1"
+license = "AGPL-3.0-only OR LicenseRef-Imazen-Commercial"
+
+[items.Compression]
+code = "pub enum Compression { None, Fastest, Turbo, Fast, #[default] Balanced, Thorough, High, Aggressive, Intense, Crush, Maniac, Brag, Minutes, Effort(u32), }"
+doc = "Core types for PNG encoding configuration. These are zenpng's own types, independent of the `png` crate backend. PNG compression effort. Controls the trade-off between encoding speed and output file size. Higher effort produces smaller files but takes longer. Against zenpng before the 2026-10-06 encoder work (median, 1024 px): `Fast` is 1.7x faster and 6% smaller, `Balanced` 5% faster and 4.3% smaller, `High` 0.5% smaller but 1.5x slower (see the crate README). Use [`Effort`](Self::Effort) for fine-grained control between presets. | Preset | Effort | Description | |---------|--------|-------------| | `None` | 0 | Uncompressed | | `Fastest` | 1 | Paeth filter, zenflate png(1) | | `Turbo` | 2 | Paeth or MinSum (screened), png(2) | | `Fast` | 7 | Paeth or MinSum, png(12) | | `Balanced` | 13 | None, Paeth or MinSum (screened at png(10)), near-optimal png(24) | | `Thorough` | 17 | Balanced's screen, png(26)/png(28) + brute-force rows | | `High` | 19 | Thorough + png(30), wider brute-force | | `Aggressive` | 22 | + 9 strategies (best 3 refined), recompression, fork brute-force | | `Intense` | 24 | + beam search, full brute-force sweep | | `Crush` | 27 | + wider fork/beam, adaptive fork, 5 candidates refined | | `Maniac` | 30 | + block brute-force, 9 candidates refined | | `Brag` | 31 | Full pipeline + built-in FullOptimal recompression | | `Minutes` | 200 | Full pipeline + 184 peak FullOptimal iterations |"
+setting = false
+
+[items."EncodeConfig::default"]
+code = "impl Default for EncodeConfig { fn default() -> Self { Self { compression: Compression::default(), filter: Filter::default(), parallel: true, preserve_transparent_rgb: false, source_gamma: None, srgb_intent: None, chromaticities: None, cicp: None, content_light_level: None, content_light_level_raw: None, mastering_display: None, mastering_display_raw: None, near_lossless_bits: 0, max_threads: 0, pixels_per_unit_x: None, pixels_per_unit_y: None, phys_unit: None, text_chunks: Vec::new(), last_modified: None, decode_segments: 0, downcast: DowncastFlags::default(), unknown_chunks: Vec::new(), min_effort_time_budget_ms: 0, small_image_buffer_pixels: 0, } } }"
+setting = false
+
+[items."EncodeConfig::max_threads"]
+code = "pub max_threads: usize"
+doc = "Maximum number of threads for compression. - `0` means no limit (the available cores; [`parallel`](Self::parallel) decides how many of them help). - `1` forces fully single-threaded operation: no `std::thread::scope` calls anywhere in the compression pipeline. - `N > 1` caps parallelism to at most N threads. When set to 1, both the screening/refinement phases and the recompression phase run sequentially. This is derived from [`ThreadingPolicy`](zencodec::ThreadingPolicy) when using the zencodec adapter. Default: 0 (no limit)."
+
+[items."EncodeConfig::phys_unit"]
+code = "pub phys_unit: Option<PhysUnit>"
+doc = "Unit for physical pixel dimensions (pHYs chunk)."
+
+[items."EncodeConfig::pixels_per_unit_x"]
+code = "pub pixels_per_unit_x: Option<u32>"
+doc = "Physical pixel dimensions X for pHYs chunk."
+
+[items."EncodeConfig::pixels_per_unit_y"]
+code = "pub pixels_per_unit_y: Option<u32>"
+doc = "Physical pixel dimensions Y for pHYs chunk."
+
+[items."EncodeConfig::text_chunks"]
+code = "pub text_chunks: Vec<TextChunk>"
+doc = "Text chunks to embed (tEXt)."
+
+[items."EncodeConfig::unknown_chunks"]
+code = "pub unknown_chunks: Vec<crate::chunk::OwnedAncillaryChunk>"
+doc = "Caller-supplied ancillary chunks emitted verbatim, in the order given. `BeforeIdat` chunks follow zenpng's own metadata chunks (still before `PLTE`/`tRNS`/`IDAT`); `AfterIdat` chunks are written after the image data, before `IEND`. Chunk names must be ancillary PNG names — lowercase first letter, ASCII letters only, uppercase third letter — and must not name a chunk zenpng writes itself (rejecting them keeps semantic metadata from being duplicated): `IHDR`, `PLTE`, `IDAT`, `IEND`, `acTL`, `fcTL`, `fdAT`, `tRNS`, `gAMA`, `cHRM`, `sRGB`, `iCCP`, `cICP`, `mDCV`, `cLLI`, `eXIf`, `iTXt`, `tEXt`, `pHYs`, `tIME`, `iDOT`. PNG-3 copy semantics are the caller's responsibility: emit an unknown chunk only when its safe-to-copy bit (lowercase fourth letter, see [`crate::chunk::OwnedAncillaryChunk::is_safe_to_copy`]) permits copying it past the changes this encode makes to critical image data."
+
+[items."EncodeConfig::with_chromaticities"]
+code = "pub fn with_chromaticities(mut self, chrm: Option<PngChromaticities>) -> Self; pub chromaticities: Option<PngChromaticities>"
+doc = "Set chromaticities for cHRM chunk. Chromaticities for cHRM chunk. Suppressed in output when sRGB, iCCP, or cICP is present (PNGv3 precedence)."
+
+[items."EncodeConfig::with_cicp"]
+code = "pub fn with_cicp(mut self, cicp: Option<Cicp>) -> Self; pub cicp: Option<Cicp>"
+doc = "Set CICP color signaling for the `cICP` chunk (PNG-3). Use [`Cicp::BT2100_PQ_RGB`] / [`Cicp::BT2100_HLG_RGB`] for HDR. Per PNG-3 precedence this suppresses gAMA/cHRM/sRGB in the output. CICP color signaling for the `cICP` chunk (PNG-3). Set to [`Cicp::BT2100_PQ_RGB`] / [`Cicp::BT2100_HLG_RGB`] for HDR renditions. Takes precedence over gAMA/cHRM/sRGB per PNG-3; matrix-coefficients are forced to 0 (PNG's RGB color model) by the chunk writer."
+
+[items."EncodeConfig::with_compression"]
+code = "pub fn with_compression(mut self, compression: Compression) -> Self; pub compression: Compression"
+doc = "Set compression level. PNG compression level."
+
+[items."EncodeConfig::with_content_light_level"]
+code = "pub fn with_content_light_level(mut self, clli: Option<ContentLightLevel>) -> Self; pub content_light_level: Option<ContentLightLevel>"
+doc = "Set content light level info for the `cLLI` chunk (PNG-3 HDR). Content light level info for the `cLLI` chunk (PNG-3 HDR: MaxCLL/MaxFALL)."
+
+[items."EncodeConfig::with_content_light_level_raw"]
+code = "pub fn with_content_light_level_raw(mut self, clli: Option<[u32; 2]>) -> Self; pub content_light_level_raw: Option<[u32; 2]>"
+doc = "Set exact PNG `cLLI` values in 0.0001 cd/m² units, overriding the whole-nit field. `None` returns to the whole-nit fallback. Exact PNG `cLLI`: `[MaxCLL, MaxFALL]` in 0.0001 cd/m² units. Zero means unknown. When present, overrides the whole-nit field and generic metadata without rounding or clamping."
+
+[items."EncodeConfig::with_decode_segments"]
+code = "pub fn with_decode_segments(mut self, segments: u32) -> Self; pub decode_segments: u32"
+doc = "Split the image data into `segments` independently decodable strips with an `iDOT` table. See [`decode_segments`](Self::decode_segments). Split the image data into this many independently decodable strips and record them in an `iDOT` chunk, so decoders that support it (Apple ImageIO, zenpng with [`PngDecodeConfig::max_threads`](crate::PngDecodeConfig::max_threads)) can decode the strips on separate cores. - `0` or `1` (default): one plain zlib stream, no `iDOT`. - `2`: Apple's layout (two halves). - `N > 2`: more strips, up to 16 (verified to decode identically in Apple ImageIO on macOS 27). zenpng decodes them in parallel. The output stays a standard PNG — other decoders ignore `iDOT`. Images too small to benefit (under about 2 MiB of filtered data) get fewer strips or none, and 1/2/4-bit grayscale never gets them (Apple ImageIO's parallel path mis-decodes those). Costs up to about 0.4% in size. Applies to non-interlaced still images at effort ≥ 1; APNG output is unaffected."
+
+[items."EncodeConfig::with_downcast"]
+code = "pub fn with_downcast(mut self, flags: DowncastFlags) -> Self; pub downcast: DowncastFlags"
+doc = "Replace the downcast flag set wholesale. Lossless color-type and bit-depth downcast options. Each flag controls one optimization that detects when the input has fewer effective bits/channels/colors than its declared format. All are pure scans of the source pixels; the encoded output is always bit-exact for the chosen format. Disable individual flags for debugging or to skip the scan cost on inputs known not to benefit."
+
+[items."EncodeConfig::with_filter"]
+code = "pub fn with_filter(mut self, filter: Filter) -> Self; pub filter: Filter"
+doc = "Set row filter strategy. PNG row filter strategy."
+
+[items."EncodeConfig::with_internal_params"]
+code = "pub fn with_internal_params(mut self, params: InternalParams) -> Self"
+doc = "Apply an [`InternalParams`] bundle, overriding each axis whose field is `Some(_)` and leaving the rest untouched (partial-merge). Each `Some` field routes through the corresponding builder setter, so this is exactly equivalent to calling those setters by hand. Cross-codec uniformity entry point (`__expert`-gated): mirrors `zenjpeg`'s `EncoderConfig::with_internal_params` so external pipelines can drive every zen codec with one bundle shape."
+
+[items."EncodeConfig::with_last_modified"]
+code = "pub fn with_last_modified(mut self, time: PngTime) -> Self; pub last_modified: Option<PngTime>"
+doc = "Set last modification time (tIME chunk). Last modification time for tIME chunk."
+
+[items."EncodeConfig::with_mastering_display"]
+code = "pub fn with_mastering_display(mut self, mdcv: Option<MasteringDisplay>) -> Self; pub mastering_display: Option<MasteringDisplay>"
+doc = "Set mastering display color volume for the `mDCV` chunk (PNG-3 HDR). Only emitted when [`with_cicp`](Self::with_cicp) is also set. Mastering display color volume for the `mDCV` chunk (PNG-3 HDR). Written only alongside a [`cicp`](Self::cicp) chunk (PNG-3 §11.3.2.7)."
+
+[items."EncodeConfig::with_mastering_display_raw"]
+code = "pub fn with_mastering_display_raw(mut self, mdcv: Option<[u8; 24]>) -> Self; pub mastering_display_raw: Option<[u8; 24]>"
+doc = "Set exact PNG `mDCV` bytes without float rounding. Written only with cICP. Overrides the floating-point view; `None` restores that fallback. Exact 24-byte PNG `mDCV` payload, overriding the floating-point view. Written only alongside cICP. `None` uses the floating-point fallback."
+
+[items."EncodeConfig::with_min_effort_time_budget_ms"]
+code = "pub const fn with_min_effort_time_budget_ms(mut self, budget_ms: u32) -> Self"
+doc = "Set a portable small-image effort floor by time budget (in milliseconds). When non-zero, small images whose predicted p90 encode time fits inside `budget_ms` are automatically raised to a higher effort (up to effort 19) for smaller files. Never lowers the caller's configured [`compression`](Self::compression) effort. Default: `0` (disabled)."
+
+[items."EncodeConfig::with_near_lossless_bits"]
+code = "pub fn with_near_lossless_bits(mut self, bits: u8) -> Self; pub near_lossless_bits: u8"
+doc = "Set near-lossless bit rounding (0-4). Near-lossless: number of least-significant bits to round (0-4). When set to N > 0, each 8-bit sample has its lowest N bits rounded to the nearest multiple of 2^N. This creates more byte repetition that PNG filters and DEFLATE exploit for smaller files. Quality impact is imperceptible at 1-2 bits. At 3-4 bits, there's a visible but minor quality reduction, with significant compression gains (typically 20-50% smaller for photographic content). Default: 0 (lossless). Does not affect indexed (palette) encoding."
+
+[items."EncodeConfig::with_parallel"]
+code = "pub fn with_parallel(mut self, parallel: bool) -> Self; pub parallel: bool"
+doc = "Allow threads where they pay off (the default), or `false` for a single-threaded encode. Same output either way; see [`parallel`](Self::parallel). Use threads where they pay off. Default: true. The output is the same either way; only speed and memory change. Threads are used, up to [`max_threads`](Self::max_threads), only where they were measured to make the encode at least 1.5x faster at half the ideal efficiency or better: - Efforts 1-15 on images of 2 or more strips (about 512 KiB of filtered rows each): a thread per strip from effort 5, per 2 strips from 6 strips at efforts 2-4, per 6 strips from 12 (at most 4) at effort 1. 4096 px RGB8 at effort 13 runs about 7x faster on 8 cores. - Efforts 20-23: at most 3 threads (about 2x). - Efforts 16-19 and 24+ (single-threaded searches dominate) and images under 512 KiB of filtered rows: one thread. Each thread adds working memory: at 4096x3072 RGB8 with 4 threads, 38-74 MB more peak RSS at efforts 2-13."
+
+[items."EncodeConfig::with_phys"]
+code = "pub fn with_phys(mut self, ppux: u32, ppuy: u32, unit: PhysUnit) -> Self"
+doc = "Set physical pixel dimensions (pHYs chunk). Both X and Y must be set for the chunk to be written."
+
+[items."EncodeConfig::with_preserve_transparent_rgb"]
+code = "pub fn with_preserve_transparent_rgb(mut self, preserve: bool) -> Self; pub preserve_transparent_rgb: bool"
+doc = "Preserve RGB under zero alpha in still, row and truecolor APNG output. Exact APNG uses byte-based SOURCE delta rectangles instead of the blend/disposal search, whose choices are based on visible pixels. Keep RGB sample codes under zero alpha. Default false permits zeroing those invisible values for compression. This does not disable explicit near-lossless, quantization or color/precision conversion settings."
+
+[items."EncodeConfig::with_small_image_buffer_pixels"]
+code = "pub const fn with_small_image_buffer_pixels(mut self, max_pixels: u64) -> Self"
+doc = "Buffer small row-push images up to `max_pixels` at effort 0 (and raise the effort 1 threshold above its 256×256 default) so lossless downcasts run (`RGBA -> RGB`, `RGB -> Gray`, indexed, `alpha -> tRNS`, `16 -> 8`). When `max_pixels == 0` (the default), effort 0 remains true streaming (`OutputTiming::streaming(0)`) while effort 1 still buffers images up to 256×256 pixels whenever downcasts are enabled (costing zero extra memory vs pre-filtered buffering)."
+
+[items."EncodeConfig::with_source_gamma"]
+code = "pub fn with_source_gamma(mut self, gamma: Option<u32>) -> Self; pub source_gamma: Option<u32>"
+doc = "Set source gamma for gAMA chunk (scaled by 100000, e.g. 45455 = 1/2.2). Source gamma for gAMA chunk (scaled by 100000, e.g. 45455 = 1/2.2). Suppressed in output when sRGB, iCCP, or cICP is present (PNGv3 precedence)."
+
+[items."EncodeConfig::with_srgb_intent"]
+code = "pub fn with_srgb_intent(mut self, intent: Option<u8>) -> Self; pub srgb_intent: Option<u8>"
+doc = "Set sRGB rendering intent for sRGB chunk (0-3). sRGB rendering intent for sRGB chunk (0-3). Suppressed in output when iCCP or cICP is present (PNGv3 precedence). When written, suppresses gAMA and cHRM."
+
+[items."EncodeConfig::with_text"]
+code = "pub fn with_text(mut self, keyword: impl Into<String>, text: impl Into<String>) -> Self"
+doc = "Add a text chunk: `tEXt` when every character fits Latin-1 (it is encoded as Latin-1), otherwise an uncompressed `iTXt` holding the text as UTF-8. Can be called multiple times."
+
+[items.Filter]
+code = "pub enum Filter { #[default] Auto, }"
+doc = "PNG row filter strategy. Currently only automatic multi-strategy selection is supported. The encoder tries 8 strategies (5 single-filter + 3 adaptive heuristics) and keeps the smallest result."
+setting = false
+
+[items."PngDecodeConfig::default"]
+code = "impl Default for PngDecodeConfig { fn default() -> Self { Self { max_pixels: Some(Self::DEFAULT_MAX_PIXELS), max_memory_bytes: Some(Self::DEFAULT_MAX_MEMORY), skip_decompression_checksum: true, skip_critical_chunk_crc: true, max_threads: 0, collect_unknown_chunks: false, alloc_pref: zencodec::resources::AllocPreference::CodecDefault, } } }"
+setting = false
+
+[items."PngDecodeConfig::lenient"]
+code = "pub const fn lenient() -> Self { Self::none() }"
+doc = "Maximum permissiveness: no resource limits, skip all checksums. Equivalent to [`PngDecodeConfig::none()`] — and carries the same **removes-all-DoS-protection** caveat. Not for untrusted input."
+setting = false
+
+[items."PngDecodeConfig::max_memory_bytes"]
+code = "pub max_memory_bytes: Option<u64>"
+doc = "Maximum memory allocation in bytes. `None` = no limit."
+
+[items."PngDecodeConfig::none"]
+code = "pub const fn none() -> Self { Self { max_pixels: None, max_memory_bytes: None, skip_decompression_checksum: true, skip_critical_chunk_crc: true, max_threads: 0, collect_unknown_chunks: false, alloc_pref: zencodec::resources::AllocPreference::CodecDefault, } }"
+doc = "No resource limits, no checksum verification. # Server safety — removes ALL DoS protection `max_pixels` and `max_memory_bytes` are `None`, so [`decode`](crate::decode) / [`decode_apng`](crate::decode_apng) will try to allocate whatever a (possibly malicious) IHDR advertises — bounded only by `usize`-overflow rejection — and `decode_apng` accumulates up to 65 535 canvas-sized frames with **no** cumulative cap (the per-frame memory cap depends on `max_memory_bytes` being `Some`). **Do not hand this config untrusted input.** Use [`default`](Self::default) (120 MP / 4 GiB) for servers, or set [`with_max_pixels`](Self::with_max_pixels) / [`with_max_memory`](Self::with_max_memory) explicitly."
+setting = false
+
+[items."PngDecodeConfig::strict"]
+code = "pub const fn strict() -> Self { Self { max_pixels: None, max_memory_bytes: None, skip_decompression_checksum: false, skip_critical_chunk_crc: false, max_threads: 0, collect_unknown_chunks: false, alloc_pref: zencodec::resources::AllocPreference::CodecDefault, } }"
+doc = 'Strict checksums: verifies both Adler-32 and CRC-32. **Note:** "strict" refers only to checksum verification — this config still has **no resource limits** (`max_pixels`/`max_memory_bytes` are `None`). For untrusted input, start from [`default`](Self::default) or add [`with_max_pixels`](Self::with_max_pixels) / [`with_max_memory`](Self::with_max_memory).'
+setting = false
+
+[items."PngDecodeConfig::with_collect_unknown_chunks"]
+code = "pub const fn with_collect_unknown_chunks(mut self, collect: bool) -> Self; pub collect_unknown_chunks: bool"
+doc = "Collect ancillary chunks the decoder does not interpret into [`PngInfo::unknown_chunks`]. Default off: collection keeps a verbatim copy of each uninterpreted chunk's payload, so enabling it admits up to roughly one input-size of extra allocation that the pixel/memory budgets do not cover — the list is moved into `PngInfo`, not cloned, so peak stays a single copy. Leave it off for untrusted input unless the extra payload storage is wanted. [`crate::probe`] never fills the list. Collect uninterpreted ancillary chunks into [`PngInfo::unknown_chunks`]. Default off — see [`with_collect_unknown_chunks`](Self::with_collect_unknown_chunks)."
+
+[items."PngDecodeConfig::with_max_memory"]
+code = "pub const fn with_max_memory(mut self, max: u64) -> Self"
+doc = "Set maximum memory allocation in bytes."
+
+[items."PngDecodeConfig::with_max_pixels"]
+code = "pub const fn with_max_pixels(mut self, max: u64) -> Self; pub max_pixels: Option<u64>"
+doc = "Set maximum pixel count (width × height). Maximum total pixels (width × height). `None` = no limit."
+
+[items."PngDecodeConfig::with_max_threads"]
+code = "pub const fn with_max_threads(mut self, max_threads: usize) -> Self; pub max_threads: usize"
+doc = "Set the decode thread budget (see [`max_threads`](Self::max_threads)). `1` decodes on the calling thread only. Thread budget for decoding. - `0` (default): automatic. - `1`: always decode on the calling thread. - `N > 1`: at most `N` threads. PNGs with an `iDOT` segment table (written by Apple software, and by zenpng's encoder with [`EncodeConfig::with_decode_segments`](crate::EncodeConfig::with_decode_segments)) decode their segments in parallel when each thread gets about 1 MiB of filtered data. Other non-palette images of 8 bits or more inflate on a second thread once they are large enough for that to be at least 1.3x faster (on x86_64 from 1.7-10 MiB of filtered data by format, about 1-1.5 megapixels; elsewhere from 6.75-28 MiB). The output is byte-identical to a single-threaded decode; any `iDOT` segment that does not prove that falls back to the serial decoder."
+
+[items."PngDecodeConfig::with_skip_critical_chunk_crc"]
+code = "pub const fn with_skip_critical_chunk_crc(mut self, skip: bool) -> Self; pub skip_critical_chunk_crc: bool"
+doc = "Skip CRC verification on critical PNG chunks. When true (the default), CRC-32 is not computed or verified. Skip CRC verification on critical chunks (IHDR, PLTE, IDAT)."
+
+[items."PngDecodeConfig::with_skip_decompression_checksum"]
+code = "pub const fn with_skip_decompression_checksum(mut self, skip: bool) -> Self; pub skip_decompression_checksum: bool"
+doc = "Skip zlib decompression checksum (Adler-32) verification. When true, corrupt checksums produce a [`PngWarning::DecompressionChecksumSkipped`] instead of an error. Pixels are still decompressed and returned. Skip zlib Adler-32 checksum verification (still computed for reporting)."
+
+[cited]

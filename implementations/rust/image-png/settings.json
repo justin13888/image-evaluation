@@ -1,0 +1,47 @@
+{
+ "image-png-decode": [],
+ "image-png-encode": [
+  {
+   "choices": [
+    "uncompressed",
+    "fast",
+    "default",
+    "best"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "compression",
+   "upstream": [
+    "CompressionType"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 9.0,
+   "min": 1.0,
+   "name": "level",
+   "upstream": [
+    "CompressionType"
+   ]
+  },
+  {
+   "choices": [
+    "none",
+    "sub",
+    "up",
+    "average",
+    "paeth",
+    "adaptive"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "filter",
+   "upstream": [
+    "FilterType"
+   ]
+  }
+ ]
+}

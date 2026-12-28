@@ -9,6 +9,8 @@ from pathlib import Path
 from statistics import median
 
 from bench_lib.analysis import tables
+from bench_lib.analysis.columns import SpeedRow
+from bench_lib.execution.task import Row
 
 # A steady machine repeats a timing within a few percent.
 MAX_SPREAD = 5.0
@@ -61,49 +63,48 @@ EXPECTATIONS = (
 )
 
 
-def check(run: str | Path) -> list[str]:
-    found = []
-    rows = tables.load(run)
-    failed = [r for r in rows if r["error"]]
-    if failed:
-        found.append(f"{len(failed)} of {len(rows)} quality measurements failed")
-    inexact = sorted(
-        {r["impl"] for r in rows if r["lossless"] and r["bit_exact"] is False}
+def _lossless(rows: list[Row]) -> list[str]:
+    """Files that should hold the exact photo, and did not."""
+    changed = sorted(
+        {r["series"] for r in rows if r["lossless"] and r["bit_exact"] is False}
     )
-    if inexact:
-        found.append(f"lossless, but pixels changed: {', '.join(inexact)}")
+    return [f"lossless, but pixels changed: {', '.join(changed)}"] if changed else []
 
-    timed = tables.speed(run)
-    one = {(r["codec"], r["setting"]): r for r in timed}
 
-    unsteady = []
-    for (codec, setting), r in one.items():
-        if r["spread_percent"] > MAX_SPREAD:
-            unsteady.append((r["spread_percent"], f"{codec} ({setting})"))
-    if unsteady:
-        spread, worst = max(unsteady)
-        found.append(
-            f"{len(unsteady)} of {len(one)} timings vary by more than "
-            f"{MAX_SPREAD:.0f}%, the worst being {worst} at {spread:.0f}%. Something "
-            "else may have been running, so do not trust small differences in speed"
-        )
+def _unsteady(timed: list[SpeedRow]) -> list[str]:
+    shaky = [
+        (r["spread_percent"], f"{r['codec']} ({r['setting']})")
+        for r in timed
+        if r["spread_percent"] is not None and r["spread_percent"] > MAX_SPREAD
+    ]
+    if not shaky:
+        return []
+    spread, worst = max(shaky)
+    return [
+        f"{len(shaky)} of {len(timed)} timings vary by more than {MAX_SPREAD:.0f}%, "
+        f"the worst being {worst} at {spread:.0f}%. Something else may have been "
+        "running, so do not trust small differences in speed"
+    ]
 
+
+def _speeds(timed: list[SpeedRow]) -> list[str]:
+    """Codecs far from the others, or out of an order that is well known."""
+    found, instant = [], []
     empty = {
         r["operation"]: r["megapixels_per_second"]
-        for r in one.values()
+        for r in timed
         if r["codec"].startswith("null-cpp")
     }
-    groups = defaultdict(dict)
-    instant = []
-    for (codec, setting), r in one.items():
-        if codec.startswith("null-"):
+    groups: dict[tuple, dict[str, float]] = defaultdict(dict)
+    for r in timed:
+        value = r["megapixels_per_second"]
+        if value is None or r["codec"].startswith("null-"):
             continue
         floor = empty.get(r["operation"])
-        if floor and r["megapixels_per_second"] > floor / NULL_MARGIN:
-            instant.append(f"{codec} ({setting})")
-        key = (r["operation"], r["format"])
-        best = groups[key].get(codec, 0)
-        groups[key][codec] = max(best, r["megapixels_per_second"])
+        if floor and value > floor / NULL_MARGIN:
+            instant.append(f"{r['codec']} ({r['setting']})")
+        group = groups[r["operation"], r["format"]]
+        group[r["codec"]] = max(group.get(r["codec"], 0), value)
     if instant:
         found.append(
             "nearly as fast as doing nothing, so their time is mostly the harness: "
@@ -111,13 +112,12 @@ def check(run: str | Path) -> list[str]:
         )
     for (operation, fmt), speeds in groups.items():
         typical = median(speeds.values())
-        for codec, value in speeds.items():
-            if value * OUTLIER < typical:
-                found.append(
-                    f"{codec}: {typical / value:.0f} times slower than is typical "
-                    f"for {fmt} {operation}; check its build and settings"
-                )
-
+        found += [
+            f"{codec}: {typical / value:.0f} times slower than is typical for {fmt} "
+            f"{operation}; check its build and settings"
+            for codec, value in speeds.items()
+            if value * OUTLIER < typical
+        ]
     fastest = {codec: v for speeds in groups.values() for codec, v in speeds.items()}
     for e in EXPECTATIONS:
         if e.faster in fastest and e.slower in fastest:
@@ -128,3 +128,10 @@ def check(run: str | Path) -> list[str]:
                     f"{e.source}. Suspect our harness first"
                 )
     return found
+
+
+def check(run: str | Path) -> list[str]:
+    rows, timed = tables.load(run), tables.speed(run)
+    failed = [r for r in rows if r["error"] and not r["slow"]]
+    found = [f"{len(failed)} of {len(rows)} measurements failed"] if failed else []
+    return found + _lossless(rows) + _unsteady(timed) + _speeds(timed)

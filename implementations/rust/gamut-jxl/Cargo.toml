@@ -1,18 +1,28 @@
 [package]
 name = "bench-gamut-jxl"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-gamut-jxl-encode"
 path = "src/encode.rs"
 
+[[bin]]
+name = "bench-gamut-jxl-pure-encode"
+path = "src/encode_pure.rs"
+
+[[bin]]
+name = "bench-gamut-jxl-decode"
+path = "src/decode.rs"
+
 [dependencies]
 benchmark-harness = { path = "../../../harness/rust" }
-# gamut's JPEG XL encoder wraps libjxl, which gamut-jxl-sys builds from its own
-# bundled source. While that differs from vendor/libjxl, this series also measures
-# the libjxl version difference, and the report says so. The decoder is left out: it wraps jxl-rs, which
-# has its own series.
-gamut-jxl = { workspace = true, features = ["encode"] }
+# The encoder calls libjxl and the decoder calls jxl-rs, each in the version
+# gamut brings along. `encode-pure` is gamut's own.
+gamut-jxl = { workspace = true, features = ["encode", "encode-pure", "decode"] }
 gamut-core.workspace = true
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

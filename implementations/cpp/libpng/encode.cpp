@@ -1,81 +1,93 @@
 #include <png.h>
 #include <zlib.h>
 
-#include <cstring>
-#include <stdexcept>
-#include <vector>
+#include "harness.hpp"
 
-#include "benchmark_harness.hpp"
+struct Settings {
+  std::optional<int> compression;
+  std::optional<int> strategy;
+  std::optional<int> memory_level;
+  std::optional<int> window_bits;
+  std::optional<int> filter;
 
-class LibPngEncodeBench : public BenchmarkImplementation {
- public:
-  std::string name() const override { return "libpng-encode"; }
-
-  void prepare(const Args &args) override {
-    RGBImage img = decode_ppm_rgb8(args.input);
-    width = img.width;
-    height = img.height;
-    input_data = std::move(img.data);
-
-    // PNG is lossless; the only knob is the zlib compression level (0-9).
-    compression_level = param_int(args, "compression", 6);
+  static SettingList<Settings> list() {
+    SettingList<Settings> s;
+    s.number("compression", "upstream:png_set_compression_level",
+             &Settings::compression, 0, 9);
+    s.choice("strategy", "upstream:png_set_compression_strategy",
+             &Settings::strategy,
+             {{"default", Z_DEFAULT_STRATEGY},
+              {"filtered", Z_FILTERED},
+              {"huffman", Z_HUFFMAN_ONLY},
+              {"rle", Z_RLE},
+              {"fixed", Z_FIXED}});
+    s.number("memory_level", "upstream:png_set_compression_mem_level",
+             &Settings::memory_level, 1, 9);
+    s.number("window_bits", "upstream:png_set_compression_window_bits",
+             &Settings::window_bits, 8, 15);
+    s.choice("filter", "upstream:png_set_filter", &Settings::filter,
+             {{"none", PNG_FILTER_NONE},
+              {"sub", PNG_FILTER_SUB},
+              {"up", PNG_FILTER_UP},
+              {"avg", PNG_FILTER_AVG},
+              {"paeth", PNG_FILTER_PAETH},
+              {"fast", PNG_FAST_FILTERS},
+              {"all", PNG_ALL_FILTERS}});
+    return s;
   }
+};
 
-  std::vector<uint8_t> run(const Args &args) override {
-    std::vector<uint8_t> output;
+struct LibpngEncoder {
+  using Settings = ::Settings;
+  Rgb photo;
+  Settings settings;
 
-    png_structp png_ptr = png_create_write_struct(PNG_LIBPNG_VER_STRING,
-                                                  nullptr, nullptr, nullptr);
-    if (!png_ptr) throw std::runtime_error("png_create_write_struct failed");
+  LibpngEncoder(const std::string &input, const Settings &s, int)
+      : photo(read_ppm(input)), settings(s) {}
 
-    png_infop info_ptr = png_create_info_struct(png_ptr);
-    if (!info_ptr) {
-      png_destroy_write_struct(&png_ptr, nullptr);
-      throw std::runtime_error("png_create_info_struct failed");
-    }
-
-    if (setjmp(png_jmpbuf(png_ptr))) {
-      png_destroy_write_struct(&png_ptr, &info_ptr);
-      throw std::runtime_error("PNG encoding error");
-    }
-
-    // Custom write function
+  Bytes run() {
+    Bytes output;
+    // Without an error handler, libpng prints the message and aborts.
+    png_structp png = png_create_write_struct(PNG_LIBPNG_VER_STRING, nullptr,
+                                              nullptr, nullptr);
+    png_infop info = png_create_info_struct(png);
+    require(png && info, "cannot start libpng");
     png_set_write_fn(
-        png_ptr, &output,
-        [](png_structp png_ptr, png_bytep data, png_size_t length) {
-          auto *vec =
-              static_cast<std::vector<uint8_t> *>(png_get_io_ptr(png_ptr));
-          vec->insert(vec->end(), data, data + length);
+        png, &output,
+        [](png_structp p, png_bytep data, png_size_t length) {
+          auto *out = static_cast<Bytes *>(png_get_io_ptr(p));
+          out->insert(out->end(), data, data + length);
         },
         [](png_structp) {});
-
-    png_set_IHDR(png_ptr, info_ptr, width, height, 8, PNG_COLOR_TYPE_RGB,
+    png_set_IHDR(png, info, photo.width, photo.height, 8, PNG_COLOR_TYPE_RGB,
                  PNG_INTERLACE_NONE, PNG_COMPRESSION_TYPE_DEFAULT,
                  PNG_FILTER_TYPE_DEFAULT);
-
-    png_set_compression_level(png_ptr, compression_level);
-
-    png_write_info(png_ptr, info_ptr);
-
-    for (int y = 0; y < height; y++) {
-      png_write_row(png_ptr,
-                    const_cast<uint8_t *>(input_data.data() + y * width * 3));
+    if (settings.compression) {
+      png_set_compression_level(png, *settings.compression);
     }
-
-    png_write_end(png_ptr, nullptr);
-    png_destroy_write_struct(&png_ptr, &info_ptr);
-
+    if (settings.strategy) {
+      png_set_compression_strategy(png, *settings.strategy);
+    }
+    if (settings.memory_level) {
+      png_set_compression_mem_level(png, *settings.memory_level);
+    }
+    if (settings.window_bits) {
+      png_set_compression_window_bits(png, *settings.window_bits);
+    }
+    if (settings.filter) {
+      png_set_filter(png, PNG_FILTER_TYPE_BASE, *settings.filter);
+    }
+    png_write_info(png, info);
+    const size_t row_bytes = static_cast<size_t>(photo.width) * 3;
+    for (int y = 0; y < photo.height; ++y) {
+      png_write_row(png, photo.pixels.data() + y * row_bytes);
+    }
+    png_write_end(png, nullptr);
+    png_destroy_write_struct(&png, &info);
     return output;
   }
-
- private:
-  std::vector<uint8_t> input_data;
-  int width;
-  int height;
-  int compression_level;
 };
 
 int main(int argc, char **argv) {
-  LibPngEncodeBench bench;
-  return run_benchmark(argc, argv, bench);
+  return bench_main<LibpngEncoder>(argc, argv);
 }

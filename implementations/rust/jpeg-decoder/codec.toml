@@ -1,0 +1,12 @@
+format = "jpeg"
+language = "rust"
+about = "JPEG decoder in pure Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, with little or no gain in a quick test"
+
+[[upstream]]
+crate = "jpeg-decoder"
+types = ["Decoder"]
+
+[excluded]
+"Decoder::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."

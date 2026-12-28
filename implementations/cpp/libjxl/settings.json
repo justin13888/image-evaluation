@@ -1,0 +1,275 @@
+{
+ "libjxl-decode": [],
+ "libjxl-encode": [
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 25,
+   "min": 0,
+   "name": "distance",
+   "upstream": [
+    "JxlEncoderSetFrameDistance"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 10,
+   "min": 1,
+   "name": "effort",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_EFFORT"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4,
+   "min": 0,
+   "name": "decoding_speed",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_DECODING_SPEED"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 8,
+   "min": -1,
+   "name": "resampling",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_RESAMPLING"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 102400,
+   "min": 0,
+   "name": "photon_noise",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_PHOTON_NOISE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "dots",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_DOTS"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "patches",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_PATCHES"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": -1,
+   "name": "epf",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_EPF"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "gaborish",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_GABORISH"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "modular",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_MODULAR"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "group_order",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_GROUP_ORDER"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "responsive",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_RESPONSIVE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "progressive_ac",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_PROGRESSIVE_AC"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "qprogressive_ac",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_QPROGRESSIVE_AC"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2,
+   "min": -1,
+   "name": "progressive_dc",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_PROGRESSIVE_DC"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": -1,
+   "name": "channel_colors_global_percent",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_CHANNEL_COLORS_GLOBAL_PERCENT"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": -1,
+   "name": "channel_colors_group_percent",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_CHANNEL_COLORS_GROUP_PERCENT"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 70913,
+   "min": -1,
+   "name": "palette_colors",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_PALETTE_COLORS"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": -1,
+   "name": "lossy_palette",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_LOSSY_PALETTE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2,
+   "min": -1,
+   "name": "color_transform",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_COLOR_TRANSFORM"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 41,
+   "min": -1,
+   "name": "modular_color_space",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_MODULAR_COLOR_SPACE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": -1,
+   "name": "modular_group_size",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_MODULAR_GROUP_SIZE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15,
+   "min": -1,
+   "name": "modular_predictor",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_MODULAR_PREDICTOR"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1000,
+   "min": -1,
+   "name": "modular_ma_tree_learning_percent",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_MODULAR_MA_TREE_LEARNING_PERCENT"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 11,
+   "min": -1,
+   "name": "modular_nb_prev_channels",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_MODULAR_NB_PREV_CHANNELS"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3,
+   "min": -1,
+   "name": "buffering",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_BUFFERING"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1,
+   "min": 0,
+   "name": "disable_perceptual_heuristics",
+   "upstream": [
+    "JXL_ENC_FRAME_SETTING_DISABLE_PERCEPTUAL_HEURISTICS"
+   ]
+  }
+ ]
+}

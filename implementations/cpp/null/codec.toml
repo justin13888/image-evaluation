@@ -1,0 +1,5 @@
+# Reads its input and does nothing. Shows what starting a program costs.
+name = "null-cpp"
+language = "c++"
+about = "Reads the file and does nothing, to show what the measuring itself costs."
+threads = "No"

@@ -1,7 +1,8 @@
 [package]
 name = "bench-jpeg-decoder"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-jpeg-decoder-decode"
@@ -11,4 +12,6 @@ path = "src/decode.rs"
 benchmark-harness = { path = "../../../harness/rust" }
 jpeg-decoder = "0.3"
 anyhow = "1.0"
-image = { version = "0.25.10", default-features = false, features = ["pnm"] }
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

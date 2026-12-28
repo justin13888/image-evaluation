@@ -4,13 +4,13 @@ import { IN_FORMAT } from "../charts/axis.ts";
 import Figure from "../components/Figure.astro";
 import RateDistortion from "../components/RateDistortion.astro";
 import SizeRanges from "../components/SizeRanges.astro";
-import { encoderName, FORMAT_ORDER, formatName } from "../data.ts";
+import { compared, encoderName, FORMAT_ORDER, formatName } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
 
 const formats = FORMAT_ORDER.map((format) => ({
   format,
-  rows: data.sizes_in_format.filter((r) => r.format === format && r.series === "main"),
+  rows: data.sizes_in_format.filter((r) => r.format === format && compared(r)),
   curves: data.rate_distortion.filter((p) => p.format === format),
   points: data.by_quality.filter((p) => p.format === format),
 })).filter((f) => f.rows.length > 0);

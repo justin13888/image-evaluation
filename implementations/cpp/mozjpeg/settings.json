@@ -1,0 +1,261 @@
+{
+ "mozjpeg-decode": [],
+ "mozjpeg-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 1,
+   "name": "quality",
+   "upstream": [
+    "jpeg_set_quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "progressive",
+   "upstream": [
+    "jpeg_simple_progression"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "422",
+    "440",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "subsampling",
+   "upstream": [
+    "jpeg_compress_struct::comp_info"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "optimize_coding",
+   "upstream": [
+    "jpeg_compress_struct::optimize_coding"
+   ]
+  },
+  {
+   "choices": [
+    "islow",
+    "ifast",
+    "float"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "dct_method",
+   "upstream": [
+    "jpeg_compress_struct::dct_method"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "smoothing_factor",
+   "upstream": [
+    "jpeg_compress_struct::smoothing_factor"
+   ]
+  },
+  {
+   "choices": [
+    "max-compression",
+    "fastest"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "compress_profile",
+   "upstream": [
+    "JINT_COMPRESS_PROFILE"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "optimize_scans",
+   "upstream": [
+    "JBOOLEAN_OPTIMIZE_SCANS"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "trellis_quant",
+   "upstream": [
+    "JBOOLEAN_TRELLIS_QUANT"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "trellis_quant_dc",
+   "upstream": [
+    "JBOOLEAN_TRELLIS_QUANT_DC"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "trellis_eob_opt",
+   "upstream": [
+    "JBOOLEAN_TRELLIS_EOB_OPT"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "use_lambda_weight_tbl",
+   "upstream": [
+    "JBOOLEAN_USE_LAMBDA_WEIGHT_TBL"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "use_scans_in_trellis",
+   "upstream": [
+    "JBOOLEAN_USE_SCANS_IN_TRELLIS"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "trellis_q_opt",
+   "upstream": [
+    "JBOOLEAN_TRELLIS_Q_OPT"
+   ]
+  },
+  {
+   "choices": [
+    "true",
+    "false"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "overshoot_deringing",
+   "upstream": [
+    "JBOOLEAN_OVERSHOOT_DERINGING"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 8,
+   "min": 0,
+   "name": "base_quant_tbl_idx",
+   "upstream": [
+    "JINT_BASE_QUANT_TBL_IDX"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2,
+   "min": 0,
+   "name": "dc_scan_opt_mode",
+   "upstream": [
+    "JINT_DC_SCAN_OPT_MODE"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 63,
+   "min": 0,
+   "name": "trellis_freq_split",
+   "upstream": [
+    "JINT_TRELLIS_FREQ_SPLIT"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 50,
+   "min": 1,
+   "name": "trellis_num_loops",
+   "upstream": [
+    "JINT_TRELLIS_NUM_LOOPS"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 30,
+   "min": 0,
+   "name": "lambda_log_scale1",
+   "upstream": [
+    "JFLOAT_LAMBDA_LOG_SCALE1"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 30,
+   "min": 0,
+   "name": "lambda_log_scale2",
+   "upstream": [
+    "JFLOAT_LAMBDA_LOG_SCALE2"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 1,
+   "min": 0,
+   "name": "trellis_delta_dc_weight",
+   "upstream": [
+    "JFLOAT_TRELLIS_DELTA_DC_WEIGHT"
+   ]
+  }
+ ]
+}

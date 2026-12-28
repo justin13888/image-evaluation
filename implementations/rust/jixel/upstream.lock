@@ -1,0 +1,214 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+jixel = "0.6.0"
+
+[about.jixel]
+release = "0.6.0"
+license = "BSD-3-Clause OR Apache-2.0"
+
+[items.Arbiter]
+code = "pub enum Arbiter { #[default] Ssimulacra2, Cvvdp, }"
+doc = "The perceptual metric whose preferences settle the **lossy** encoder's decisions where metrics disagree. Ignored for lossless."
+setting = false
+
+[items.DecodingSpeed]
+code = "pub enum DecodingSpeed { Fastest, Fast, #[default] Slow, }"
+doc = "Decode-speed/density tradeoff for **lossless** encoding. Ignored for lossy."
+setting = false
+
+[items."EncodeConfig::default"]
+code = 'impl Default for EncodeConfig { fn default() -> Self { Self { distance: 1.0, color_encoding: ColorEncoding::default(), icc_profile: None, exif: None, xmp: None, brotli_compression: None, orientation: Orientation::Normal, lossless: false, lossless_slow_region_policy: true, lossless_extraslow_region_policy: false, fill_invisible: true, alpha_distance: None, function_fields: true, function_fields_portable: false, progressive: false, patches: false, patch_epf: false, upsampling: false, #[cfg(feature = "splines")] splines: false, #[cfg(feature = "splines")] edge_splines: false, #[cfg(feature = "splines")] dots: false, progressive_passes: None, progressive_shifts: None, intensity_target: None, min_nits: 0.0, relative_to_max_display: false, linear_below: 0.0, num_threads: available_parallelism() .unwrap_or(NonZero::new(1).unwrap()) .get(), speed: Speed::Fast, arbiter: Arbiter::Ssimulacra2, decoding_speed: DecodingSpeed::Slow, near_lossless: 0, lossy_modular: LossyModular::Off, modular_vertical_first: false, ink_layer: false, vector_layers: false, crop_frames: false, glyph_templates: false, progressive_dc: false, progressive_dc_levels: None, group_order: GroupOrder::Scanline, learned_rate: true, gain_map: None, coding_transform: CodingTransform::Xyb, grain: Grain::Off, templates_active: false, templates_ground_only: false, patches_lite: false, lossy_fallback: false, template_probe: None, gray: false, } } }'
+setting = false
+
+[items."EncodeConfig::progressive_passes"]
+code = "pub progressive_passes: Option<u32>"
+doc = "Number of VarDCT passes for **lossy** progressive encoding. `None` falls back to `progressive` (2 passes if set, else 1). `Some(1)` = single pass; `Some(n)` for n in 2..=4 = n-pass progressive with an automatic coarse-to-fine bit-shift schedule (`[n-1, .., 1, 0]`). Values above 4 are clamped (the per-pass shift field is 2 bits with no downsampling). Ignored when `lossless`. Overridden by `progressive_shifts` if set."
+
+[items."EncodeConfig::progressive_shifts"]
+code = "pub progressive_shifts: Option<Vec<u32>>"
+doc = "Explicit per-pass coefficient-shift schedule for lossy progressive encoding, overriding `progressive_passes`. The length is the pass count; each entry is the decoder left-shift for that pass (0..=3). A larger pass-0 shift makes the first (preview) pass smaller and coarser. Must end in 0 and contain only values 0..=3; otherwise it is ignored. Examples: `[1,0]` (default 2-pass), `[2,0]` / `[3,0]` (coarser thumbnail then full), `[2,1,0]` (3-step ramp). Ignored when `lossless`."
+
+[items."EncodeConfig::with_alpha_distance"]
+code = "pub fn with_alpha_distance(mut self, alpha_distance: f32) -> Self; pub alpha_distance: Option<f32>"
+doc = "Alpha distance of lossy frames (see [`EncodeConfig::alpha_distance`]); `0.0` keeps alpha lossless. Distance of the alpha channel in lossy frames, in the units of `distance`. `None` (the default) codes alpha at the frame distance; `Some(0.0)` keeps it lossless. Lossy alpha is a quantized Squeeze pyramid; the encoder keeps lossless alpha wherever that is no larger, so solid and hard-edged alpha stays exact. Values are clamped to `0.0..=25.0`; NaN means lossless. Ignored when `lossless` is true."
+
+[items."EncodeConfig::with_arbiter"]
+code = "pub fn with_arbiter(mut self, arbiter: Arbiter) -> Self; pub arbiter: Arbiter"
+doc = "Select the metric the lossy encoder tunes for (see [`Arbiter`]). Metric the lossy encoder tunes for (see [`Arbiter`]). Default [`Arbiter::Ssimulacra2`]."
+
+[items."EncodeConfig::with_brotli_compression"]
+code = "pub fn with_brotli_compression(mut self, compressor: Box<dyn BrotliCompression>) -> Self; pub brotli_compression: Option<Arc<dyn BrotliCompression>>"
+doc = "Compress EXIF and XMP metadata using a caller-provided Brotli encoder. Optional Brotli encoder for EXIF and XMP metadata boxes. When set, metadata is emitted in `brob` boxes. When absent, it remains in uncompressed `Exif` and `xml ` boxes."
+
+[items."EncodeConfig::with_coding_transform"]
+code = "pub fn with_coding_transform(mut self, transform: CodingTransform) -> Self; pub coding_transform: CodingTransform"
+doc = "Code lossy frames in `transform` (see [`CodingTransform`]). Color transform of lossy frames (see [`CodingTransform`])."
+
+[items."EncodeConfig::with_color_encoding"]
+code = "pub fn with_color_encoding(mut self, enc: ColorEncoding) -> Self; pub color_encoding: ColorEncoding"
+doc = "Replace the color encoding (white point / primaries / transfer / intent)."
+
+[items."EncodeConfig::with_crop_frames"]
+code = "pub fn with_crop_frames(mut self, crop_frames: bool) -> Self; pub crop_frames: bool"
+doc = "Crop frames for mixed composites (see [`EncodeConfig::crop_frames`]). Crop frames for mixed composites (slides, posters, screen captures with photos): flat rectangles of an image the whole-image layer arms reject are cut out as cropped frames on the XYB lattice over a VarDCT base filled smooth under them, raced against the ordinary encode. 8-bit RGB lossy XYB only. Defaults to false."
+
+[items."EncodeConfig::with_decoding_speed"]
+code = "pub fn with_decoding_speed(mut self, decoding_speed: DecodingSpeed) -> Self; pub decoding_speed: DecodingSpeed"
+doc = "Select the lossless decode-speed/density tradeoff (see [`DecodingSpeed`]). Decode-speed/density tradeoff for lossless encoding (see [`DecodingSpeed`]). Ignored for lossy."
+
+[items."EncodeConfig::with_distance"]
+code = "pub fn with_distance(mut self, distance: f32) -> Self; pub distance: f32"
+doc = "Convenience builder with the given butteraugli distance and otherwise default settings (sRGB primaries, linear transfer). Positive, finite lossy distance, clamped to a minimum of 0.05. Ignored when `lossless` is true."
+
+[items."EncodeConfig::with_dots"]
+code = "pub fn with_dots(mut self, dots: bool) -> Self; pub dots: bool"
+doc = "Experimental bright/dark dot coding for lossy VarDCT (see [`EncodeConfig::dots`]). Requires the `splines` Cargo feature. Experimental: detect isolated bright or dark spots and code them as signed Gaussian dots drawn from a small template atlas (additive patches), next to the lossy VarDCT image. Dots, templates and the whole set pass rate-distortion tests; unprofitable sets fall back to VarDCT. Slow speed and the default decoding speed only; costs encode time. Requires the `splines` Cargo feature. Defaults to false."
+
+[items."EncodeConfig::with_edge_splines"]
+code = "pub fn with_edge_splines(mut self, edge_splines: bool) -> Self; pub edge_splines: bool"
+doc = "Experimental coherent edge coding (see [`EncodeConfig::edge_splines`]). Requires the `splines` Cargo feature. Experimental: code coherent edge detail as signed pairs of JPEG XL splines. Tries bounded amplitudes against the native transform layout, including the spline section cost. Independent of `splines`, which detects thin lines. Requires Slow effort, XYB, distance > 1 and a single-pass, non-progressive frame; patched frames, alpha and the base of a layered stack take part, with each pixel weighted by what the decoder shows of it. Defaults to false; `ExtraSlow` codes them regardless, at a wider rate reserve."
+
+[items."EncodeConfig::with_exif"]
+code = "pub fn with_exif(mut self, exif: Vec<u8>) -> Self; pub exif: Option<Vec<u8>>"
+doc = 'Embed EXIF/TIFF metadata (raw TIFF bytes) via an `Exif` container box. EXIF/TIFF metadata to embed via an `Exif` container box. Forces the output into the JXL container form. Raw TIFF bytes (no "Exif\0\0" prefix).'
+
+[items."EncodeConfig::with_fill_invisible"]
+code = "pub fn with_fill_invisible(mut self, fill_invisible: bool) -> Self; pub fill_invisible: bool"
+doc = "Enable invisible-color preprocessing (see [`EncodeConfig::fill_invisible`]). Enabled by default; set to false to retain the original hidden colors as input to lossy encoding. Smooth color samples underneath fully transparent pixels before lossy encoding, using libjxl's neighbor fill, then flatten every fully transparent 8x8 block to its mean. Alpha and partially transparent source samples are unchanged by this preprocessing. Defaults to true. Ignored for lossless encoding and CMYK images."
+
+[items."EncodeConfig::with_function_fields"]
+code = "pub fn with_function_fields(mut self, enabled: bool) -> Self; pub function_fields: bool"
+doc = "Function-like extra-channel coding (see [`EncodeConfig::function_fields`]). Enabled by default. Nested Palette/profile coding of coherent alpha gradients (8- to 16-bit) and 8-bit CMYK black plates in single-pass VarDCT frames of at most 8 MP, at [`Speed::Medium`] and above, in any color space (with an ICC profile only the single-frame form below). Fits bounded whole-plane models and keeps the ordinary coding unless a model is smaller and passes the sample/perceptual checks. Lossless alpha permits only exact models. Defaults to true; planes without such structure are screened out in a few milliseconds. With lossy alpha, a plane that a function explains only in part (a glow around a hard-edged shape, rings) may instead be written as two layers: an undisplayed base frame holding the function and the displayed frame holding the lossy residual, added to it by the decoder (extra-channel `kAdd` blending). It is kept only when its coding is smaller and a multi-scale SSIM proxy, pooled over the alpha plane and its lightness composites over black and white, does not drop against the ordinary coding ([`Speed::ExtraSlow`] with the `extraslow` Cargo feature asks SSIMULACRA2 and CVVDP instead, on SDR sRGB input). The residual may also be coded with its misfits of one or two code values dropped. A plane that repeats one tile on a grid (a pattern mask) takes the same form with the tile as the function and the samples that break the repetition coded exactly; this one also applies to lossless alpha. Uses standard delta-palette syntax that jxl-oxide 0.12.6 does not decode correctly; libjxl and jxl-rs support it. See [`EncodeConfig::function_fields_portable`] for files that decoder reads."
+
+[items."EncodeConfig::with_function_fields_portable"]
+code = "pub fn with_function_fields_portable(mut self, enabled: bool) -> Self; pub function_fields_portable: bool"
+doc = "Restrict function fields to syntax jxl-oxide 0.12.6 decodes (see [`EncodeConfig::function_fields_portable`]). Disabled by default. Keep [`EncodeConfig::function_fields`] to syntax jxl-oxide 0.12.6 decodes: the function is written with one ordinary Palette and its coordinate plane coded directly, instead of through a second Palette with explicit deltas. A function under a residual goes into a modular frame of its own with 1024-pixel groups, where this costs about what the delta form does up to 1024x1024 and the axes once more per extra group beyond; a function that is the whole plane stays in the image frame's 256-pixel groups and wins less often. Off by default."
+
+[items."EncodeConfig::with_gain_map"]
+code = "pub fn with_gain_map(mut self, gain_map: GainMap) -> Self; pub gain_map: Option<GainMap>"
+doc = "Attach an HDR gain map (see [`GainMap`]). It is encoded as its own JPEG XL codestream and written into a `jhgm` container box. Optional HDR gain map (see [`GainMap`]). When set, the gain map is encoded as a second JPEG XL codestream and shipped in a `jhgm` container box together with its ISO 21496-1 metadata. Forces the output into the JXL container form."
+
+[items."EncodeConfig::with_glyph_templates"]
+code = "pub fn with_glyph_templates(mut self, glyph_templates: bool) -> Self; pub glyph_templates: bool"
+doc = "Glyph templates for text screenshots (see [`EncodeConfig::glyph_templates`]). Glyph templates for text screenshots: when the glyph patches find text recurring over different backgrounds (labels on panels, links on tinted rows), a second encode declares an opaque alpha channel and codes each such glyph once as a color-and-coverage template placed with alpha blending; the smaller file is kept. Images without such text pay nothing; images with it pay a second encode. Opaque integer RGB lossy input with [`EncodeConfig::patches`] only. Defaults to false; [`Speed::Medium`] and [`Speed::MediumSlow`] turn it on for glyphs over gradients alone."
+
+[items."EncodeConfig::with_grain"]
+code = "pub fn with_grain(mut self, grain: Grain) -> Self; pub grain: Grain"
+doc = "Decoder-side grain synthesis (see [`EncodeConfig::grain`]). Decoder-side grain synthesis over lossy VarDCT frames (see [`Grain`]). The decoder adds fine high-passed noise scaled per intensity; the frame carries only the 8-point strength table. Lossy modular frames and lossless encodes ignore it. Default [`Grain::Off`]."
+
+[items."EncodeConfig::with_group_order"]
+code = "pub fn with_group_order(mut self, order: GroupOrder) -> Self; pub group_order: GroupOrder"
+doc = "Store the lossy VarDCT groups in `order` (see [`GroupOrder`]). Codestream order of the lossy VarDCT groups (see [`GroupOrder`]). Default [`GroupOrder::Scanline`]."
+
+[items."EncodeConfig::with_icc_profile"]
+code = "pub fn with_icc_profile(mut self, icc: Vec<u8>) -> Self; pub icc_profile: Option<Vec<u8>>"
+doc = "The source's ICC profile, embedded in the codestream (predicted + entropy-coded ICC stream). A lossy XYB encode writes a profile that only restates [`EncodeConfig::color_encoding`] (sRGB, Display P3, Rec. 2020 or linear sRGB matrix/TRC profiles, D65) as that enum instead, with the profile's rendering intent, as libjxl does: the decoder converts XYB to the declared space either way. Set `color_encoding` to the profile's space for this to apply. Any other profile is embedded, and then the encode keeps to frames that libjxl can decode under it: no ink or crop-frame stacks, which libjxl cannot blend in an ICC-tagged XYB image. Lossless and non-XYB encodes always embed the profile. ICC profile of the source (see [`EncodeConfig::with_icc_profile`])."
+
+[items."EncodeConfig::with_ink_layer"]
+code = "pub fn with_ink_layer(mut self, ink_layer: bool) -> Self; pub ink_layer: bool"
+doc = "Experimental ink layer for cel and line art (see [`EncodeConfig::ink_layer`]). Experimental: lift line/text colors into one palette frame with coverage alpha, blended over a VarDCT base that is free under the ink. Source color and edge statistics select the decomposition before the base and ink frames are encoded once. Supports 8-bit RGB/RGBA in XYB; non-opaque pixels stay in the base and retain their original alpha. Layered RGB declares an opaque alpha channel. Lossless and progressive DC ignore it. Defaults to false."
+
+[items."EncodeConfig::with_intensity_target"]
+code = "pub fn with_intensity_target(mut self, nits: f32) -> Self; pub intensity_target: Option<f32>"
+doc = "Signal HDR peak display luminance (nits) in the tone-mapping metadata. HDR luminance signaling. When `Some(nits)`, the codestream's tone-mapping metadata declares this peak display luminance (`intensity_target`), e.g. `10000.0` for PQ/HDR10 or a measured mastering peak. `None` leaves the SDR default. Must be > 0."
+
+[items."EncodeConfig::with_learned_rate"]
+code = "pub fn with_learned_rate(mut self, learned_rate: bool) -> Self; pub learned_rate: bool"
+doc = "Price VarDCT transform candidates by the image's own coefficient statistics (see [`EncodeConfig::learned_rate`]). Choose VarDCT transforms by what each candidate costs under the image's own coefficient statistics instead of a fixed rate model. Patterned and synthetic content compresses much better; photographs are about unchanged. Takes effect at [`Speed::MediumSlow`] and above, where it costs encode time. Defaults to true."
+
+[items."EncodeConfig::with_linear_below"]
+code = "pub fn with_linear_below(mut self, v: f32) -> Self; pub linear_below: f32"
+doc = "Set ToneMapping `linear_below` (nits, or 0..1 when relative). ToneMapping `linear_below` (nits, or 0..1 if relative). Default 0."
+
+[items."EncodeConfig::with_lossless"]
+code = "pub fn with_lossless(mut self, lossless: bool) -> Self; pub lossless: bool"
+doc = "If true, encode losslessly via the modular encoder. `distance` is then ignored. RGB and alpha both round-trip bit-perfectly."
+
+[items."EncodeConfig::with_lossless_extraslow_region_policy"]
+code = "pub fn with_lossless_extraslow_region_policy(mut self, enabled: bool) -> Self; pub lossless_extraslow_region_policy: bool"
+doc = "Let a model fitted at [`Speed::ExtraSlow`] select a small region split when the whole frame has a glyph patch plan. The eligible inputs match [`EncodeConfig::with_lossless_slow_region_policy`]. Requires the `extraslow` feature and defaults to false. The encoded size can change, and the decoded pixels remain exact. Use a fitted region decision for supported lossless ExtraSlow RGB frames. Defaults to false. See [`EncodeConfig::with_lossless_extraslow_region_policy`]."
+
+[items."EncodeConfig::with_lossless_slow_region_policy"]
+code = "pub fn with_lossless_slow_region_policy(mut self, enabled: bool) -> Self; pub lossless_slow_region_policy: bool"
+doc = "Let a fitted model select a small region split in a close race at [`Speed::Slow`] when the whole frame has a glyph patch plan. Applies to regular lossless RGB8 frames through [`encode_image`] with [`DecodingSpeed::Slow`], without alpha, progressive encoding or upsampling. Defaults to true. Pass `false` to compare both complete encodes in close races. The encoded size can change, and the decoded pixels remain exact. Use a fitted region decision for supported lossless Slow RGB frames. Defaults to true. See [`EncodeConfig::with_lossless_slow_region_policy`]."
+
+[items."EncodeConfig::with_lossy_modular"]
+code = "pub fn with_lossy_modular(mut self, mode: LossyModular) -> Self; pub lossy_modular: LossyModular"
+doc = "Select the lossy encoding arm (see [`LossyModular`]). Lossy encoding arm selection (see [`LossyModular`]). Default `Off`."
+
+[items."EncodeConfig::with_min_nits"]
+code = "pub fn with_min_nits(mut self, nits: f32) -> Self; pub min_nits: f32"
+doc = "HDR mastering black level in nits (ToneMapping `min_nits`). HDR mastering black level in nits (ToneMapping `min_nits`). Default 0."
+
+[items."EncodeConfig::with_modular_vertical_first"]
+code = "pub fn with_modular_vertical_first(mut self, enabled: bool) -> Self; pub modular_vertical_first: bool"
+doc = "Start the shared XYB Squeeze pyramid vertically when forcing lossy Modular. See [EncodeConfig::modular_vertical_first]. Start the shared Squeeze pyramid vertically in XYB frames encoded with [LossyModular::Force]. This opt-in can change the decoded reconstruction. Defaults to false (start along the longer dimension)."
+
+[items."EncodeConfig::with_near_lossless"]
+code = "pub fn with_near_lossless(mut self, max_error: u16) -> Self; pub near_lossless: u16"
+doc = "Bound the per-channel error of a lossless encode (see [`EncodeConfig::near_lossless`]). Near-lossless bound for `lossless` encodes: the maximum absolute error per channel, in input code values. `0` (default) keeps every sample exact. Alpha always stays exact. Ignored for lossy."
+
+[items."EncodeConfig::with_num_threads"]
+code = "pub fn with_num_threads(mut self, n: usize) -> Self; pub num_threads: usize"
+doc = "Set the worker-thread count (see `EncodeConfig::num_threads`)."
+
+[items."EncodeConfig::with_orientation"]
+code = "pub fn with_orientation(mut self, orientation: Orientation) -> Self; pub orientation: Orientation"
+doc = "Set the image [`Orientation`]. Image orientation: how the decoder should rotate/flip the stored pixels for display (default [`Orientation::Normal`])."
+
+[items."EncodeConfig::with_patch_epf"]
+code = "pub fn with_patch_epf(mut self, enabled: bool) -> Self; pub patch_epf: bool"
+doc = "Fit the edge-preserving filter with glyph patches in the reconstruction (see [`EncodeConfig::patch_epf`]). Edge-preserving filter fitting for final, single-pass XYB VarDCT frames with glyph patches, and for the base frames under ink stacks and crop frames. The fit scores glyphs and glyph templates over the filtered base, and what later frames lay over a base (ink by its coverage, crops over their boxes). When the frame also uses replacement tiles, the score uses the tile atlas's source luma. Text screenshots, web pages and inked art gain 1–3 % at equal quality (more on some art) for up to 10 % more encode time. Requires [`Speed::MediumSlow`] or higher and [`EncodeConfig::patches`]. Defaults to false; [`Speed::Slow`] and [`Speed::ExtraSlow`] turn it on with the patches."
+
+[items."EncodeConfig::with_patches"]
+code = "pub fn with_patches(mut self, patches: bool) -> Self; pub patches: bool"
+doc = "Enable exact patch-dictionary matching with full rate comparison. Encode repeated content through the JPEG XL patch dictionary: glyphs and other small marks on flat backgrounds at any position, and repeated grid-aligned tiles. Supported for both lossless Modular and lossy VarDCT encoding. Lossless keeps patches only when they reduce the final size; lossy takes a plan on its coverage, since the patched frame is also the sharper one, and photographic content finds none."
+
+[items."EncodeConfig::with_progressive"]
+code = "pub fn with_progressive(mut self, progressive: bool) -> Self; pub progressive: bool"
+doc = "Enable progressive lossless. Only effective when `lossless`. If true (and lossless), use the progressive Squeeze transform: a low-res preview that refines to bit-exact. Works at any size (single- and multi-group) and with alpha. For lossy (`!lossless`) encoding, `true` selects 2-pass progressive VarDCT (equivalent to `progressive_passes = Some(2)`)."
+
+[items."EncodeConfig::with_progressive_dc"]
+code = "pub fn with_progressive_dc(mut self, progressive_dc: bool) -> Self; pub progressive_dc: bool"
+doc = "Code the lossy DC as a progressive DC frame (see [`EncodeConfig::progressive_dc`]). Progressive DC for lossy VarDCT: the 1:8 DC image is coded as its own squeezed modular frame ahead of the main frame, so a decoder can show previews refining from 1:256 to 1:8 before any AC data arrives. Costs some size. XYB frames without alpha only; other frames ignore it. Defaults to false."
+
+[items."EncodeConfig::with_progressive_dc_levels"]
+code = "pub fn with_progressive_dc_levels(mut self, levels: u32) -> Self; pub progressive_dc_levels: Option<u32>"
+doc = "Limit the progressive DC frame to its `levels` finest squeeze levels (see [`EncodeConfig::progressive_dc_levels`]). Squeeze levels of the progressive DC frame, finest first; each level halves the preview resolution. `None` (default) squeezes down to an 8x8 preview. `Some(n)` keeps the `n` finest levels, clamped to between one and the most the image allows; fewer levels give fewer, larger previews. A single level costs noticeably more size; two or more cost about the same as the full pyramid. Used only with `progressive_dc`."
+
+[items."EncodeConfig::with_quality"]
+code = "pub fn with_quality(self, quality: f32) -> Self"
+doc = "Convenience builder with quality on a libjpeg-like 0..=100 scale. See [`distance_from_quality`] for the mapping."
+
+[items."EncodeConfig::with_relative_to_max_display"]
+code = "pub fn with_relative_to_max_display(mut self, rel: bool) -> Self; pub relative_to_max_display: bool"
+doc = "Set ToneMapping `relative_to_max_display`. ToneMapping `relative_to_max_display`. Default false."
+
+[items."EncodeConfig::with_speed"]
+code = "pub fn with_speed(mut self, speed: Speed) -> Self; pub speed: Speed"
+doc = "Select the encode-speed/density tradeoff (see [`Speed`]). [`Speed::Slow`] and [`Speed::ExtraSlow`] also turn on [`EncodeConfig::patches`], [`EncodeConfig::glyph_templates`], [`EncodeConfig::patch_epf`], [`EncodeConfig::vector_layers`] and [`EncodeConfig::crop_frames`]; [`Speed::Medium`] and above turn on [`EncodeConfig::ink_layer`]. [`Speed::Medium`] and [`Speed::MediumSlow`] turn on a lite form of [`EncodeConfig::patches`] for lossy encodes (no lattice search, templates or patch EPF; lossless encodes keep patches off); [`EncodeConfig::with_patches`] after this call overrides it."
+
+[items."EncodeConfig::with_splines"]
+code = "pub fn with_splines(mut self, splines: bool) -> Self; pub splines: bool"
+doc = "Experimental spline coding for lossy VarDCT (see [`EncodeConfig::splines`]). Requires the `splines` Cargo feature. Experimental: detect thin curvilinear structures (wires, veins, ink lines) and code them as JPEG XL splines next to the lossy VarDCT image. Every spline passes a rate-distortion test against the VarDCT cost of the same pixels. Slow speed and the default decoding speed only; costs encode time and some decode time. Requires the `splines` Cargo feature. Defaults to false."
+
+[items."EncodeConfig::with_upsampling"]
+code = "pub fn with_upsampling(mut self, upsampling: bool) -> Self; pub upsampling: bool"
+doc = "Decoder-side nearest-neighbor upsampling of integer-upscaled content (see [`EncodeConfig::upsampling`]). Code integer-upscaled content at its cell grid and let the decoder scale it back with a nearest-neighbor kernel: a `lossless` image whose 2x2, 4x4 or 8x8 cells are all one color (pixel art, a 2x asset) is coded at a half, quarter or eighth of its size, and such a region inside an image becomes a layer blended over the rest, which then gains an opaque alpha channel. Exact. The search costs about 30 ms per megapixel. Defaults to false. Ignored for lossy and progressive encodes."
+
+[items."EncodeConfig::with_vector_layers"]
+code = "pub fn with_vector_layers(mut self, vector_layers: bool) -> Self; pub vector_layers: bool"
+doc = "Experimental vector layers for flat-color art (see [`EncodeConfig::vector_layers`]). Experimental: flat-color art with antialiased edges is split in one pass into a lossless palette base and a lossless coverage frame (kBlend) that carries the antialiasing; other images are coded as usual. 8-bit RGB input only; the output is near-lossless and independent of `distance`. Defaults to false."
+
+[items."EncodeConfig::with_xmp"]
+code = "pub fn with_xmp(mut self, xmp: Vec<u8>) -> Self; pub xmp: Option<Vec<u8>>"
+doc = "Embed an XMP packet via an uncompressed `xml ` container box. XMP packet to embed via an `xml ` container box, or a `brob` box when a Brotli implementation is supplied. Forces the output into container form."
+
+[items.Speed]
+code = "pub enum Speed { UltraFast, Fastest, #[default] Fast, Medium, MediumSlow, Slow, ExtraSlow, }"
+doc = "Encoder speed/density tradeoff, ordered from fastest to densest."
+setting = false
+
+[cited]
+"jixel/src/encode_image.rs" = "7d3e8c76e2d25802"

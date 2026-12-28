@@ -1,0 +1,18 @@
+format = "png"
+language = "c"
+about = "A PNG library made for speed."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+vendor = "spng"
+license = "BSD-2-Clause"
+types = ["spng_option", "spng_decode_flags"]
+bodies = ["spng_filter_choice"]
+files = ["spng/spng.h"]
+cited = ["docs/encode.md"]
+
+[excluded]
+"SPNG_{CHUNK_COUNT_LIMIT,KEEP_UNKNOWN_CHUNKS,TEXT_*}" = "Text and other extra chunks."
+"SPNG_ENCODE_TO_BUFFER" = "Where the output goes."
+"SPNG_DECODE_*" = "Transparency, gamma and row-by-row reading, which photos do not need."

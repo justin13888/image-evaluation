@@ -1,78 +1,58 @@
-use anyhow::{bail, Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use anyhow::{Context, Result, bail};
+use benchmark_harness::{Codec, NoSettings, Threads, read_file, write_ppm};
 use jxl::api::{
     Event, JxlColorType, JxlDataFormat, JxlDecoder, JxlDecoderOptions, JxlOutputBuffer,
     JxlPixelFormat,
 };
-use std::fs;
+use std::path::Path;
 
-struct JxlRsBench;
-
-struct BenchContext {
-    input_data: Vec<u8>,
+struct Decoder {
+    file: Vec<u8>,
 }
 
-impl BenchmarkImplementation for JxlRsBench {
-    fn name(&self) -> &'static str {
-        "jxl-rs-decode"
+impl Codec for Decoder {
+    type Settings = NoSettings;
+
+    fn prepare(input: &Path, _: NoSettings, _: Threads) -> Result<Self> {
+        Ok(Self {
+            file: read_file(input)?,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let input_data = fs::read(&args.input).context("Failed to read input file")?;
+    fn run(&mut self) -> Result<Vec<u8>> {
+        // The whole file is in memory, so "need more input" means it is cut off.
+        let mut input = self.file.as_slice();
 
-        Ok(Box::new(BenchContext { input_data }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        // The whole file is in memory, so the decoder never needs more input.
-        let mut input: &[u8] = &ctx.input_data;
-
-        // Stage 1: decode the image header to obtain basic info.
         let mut decoder = JxlDecoder::new(JxlDecoderOptions::default());
         decoder.process(&mut input, None, None)?;
-        let (width, height) = decoder
-            .basic_info()
-            .context("JXL input truncated (header)")?
-            .size;
+        let info = decoder.basic_info().context("no image header")?;
+        let (width, height) = info.size;
 
-        // Request interleaved 8-bit RGB and ignore any extra channels (e.g. alpha),
-        // mirroring jxl-oxide's `to_rgb8()` so decoders are compared on the same output.
-        let extra_channel_format = decoder
-            .current_pixel_format()
-            .context("JXL pixel format unavailable after the header")?
-            .extra_channel_format
-            .iter()
-            .map(|_| None)
-            .collect();
+        // 8-bit RGB without the extra channels, as jxl-oxide returns it.
+        let format = decoder.current_pixel_format().context("no pixel format")?;
+        let extra_channels = format.extra_channel_format.len();
         decoder.set_pixel_format(JxlPixelFormat {
             color_type: JxlColorType::Rgb,
             color_data_format: Some(JxlDataFormat::U8 { bit_depth: 8 }),
-            extra_channel_format,
+            extra_channel_format: vec![None; extra_channels],
         })?;
 
-        // Stage 2: read the frame header.
         if let Event::NeedMoreInput { .. } = decoder.process(&mut input, None, None)? {
-            bail!("JXL input truncated (frame header)");
+            bail!("no frame header");
         }
 
-        // Stage 3: decode the frame's pixels straight into one contiguous RGB buffer.
-        let bytes_per_row = width * JxlColorType::Rgb.samples_per_pixel();
-        let mut rgb = vec![0u8; bytes_per_row * height];
-        let mut buffers = [JxlOutputBuffer::new(&mut rgb, height, bytes_per_row)];
+        let row = width * JxlColorType::Rgb.samples_per_pixel();
+        let mut rgb = vec![0; row * height];
+        let mut buffers = [JxlOutputBuffer::new(&mut rgb, height, row)];
         if let Event::NeedMoreInput { .. } =
             decoder.process(&mut input, Some(&mut buffers), None)?
         {
-            bail!("JXL input truncated (frame data)");
+            bail!("the frame is cut off");
         }
-
-        benchmark_harness::encode_ppm_rgb8(width as u32, height as u32, &rgb)
+        write_ppm(width as u32, height as u32, &rgb)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(JxlRsBench)
+    benchmark_harness::main::<Decoder>()
 }

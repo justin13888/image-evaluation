@@ -1,79 +1,84 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use anyhow::Result;
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
 use gamut_core::{Dimensions, EncodeImage, ImageRef, Rgb8};
 use gamut_jpeg::{
-    jpegli_quality_to_distance, ChromaSubsampling, JpegColorMode, JpegEncoder, JpegliConfig,
-    Process, ProgressiveScript, RdOptimization,
+    ChromaSubsampling, JpegColorMode, JpegEncoder, JpegliConfig, Process, ProgressiveScript,
+    RdOptimization, jpegli_quality_to_distance,
 };
+use std::path::Path;
 
-struct GamutJpegEncodeBench;
+benchmark_harness::settings! {
+    quality: u8, "upstream:JpegEncoder::with_quality", 1..=100;
+    // jpegli's quantization instead of libjpeg's. The next two belong to it.
+    jpegli: bool, "upstream:JpegEncoder::with_jpegli";
+    adaptive_quantization: bool, "upstream:JpegliConfig::with_adaptive_quantization";
+    standard_tables: bool, "upstream:JpegliConfig::with_standard_tables";
+    trellis: RdOptimization, "upstream:JpegEncoder::with_rd_optimization", {
+        "none" => RdOptimization::None,
+        "trellis" => RdOptimization::Trellis,
+        "adaptive" => RdOptimization::TrellisAdaptive,
+    };
+    process: Process, "upstream:JpegEncoder::with_process", {
+        "baseline" => Process::Baseline,
+        "optimized" => Process::Optimized,
+        "progressive-libjpeg" => Process::Progressive(ProgressiveScript::Libjpeg),
+        "progressive-mozjpeg" => Process::Progressive(ProgressiveScript::Mozjpeg),
+    };
+    subsampling: ChromaSubsampling, "upstream:JpegEncoder::with_subsampling", {
+        "420" => ChromaSubsampling::Cs420,
+        "422" => ChromaSubsampling::Cs422,
+        "440" => ChromaSubsampling::Cs440,
+        "444" => ChromaSubsampling::Cs444,
+    };
+    color: JpegColorMode, "upstream:JpegEncoder::with_color_mode",
+        {"ycbcr" => JpegColorMode::Ycbcr, "xyb" => JpegColorMode::Xyb};
+}
 
-struct BenchContext {
-    rgb: Vec<u8>,
-    dims: Dimensions,
+struct Encoder {
+    photo: Rgb,
     encoder: JpegEncoder,
 }
 
-impl BenchmarkImplementation for GamutJpegEncodeBench {
-    fn name(&self) -> &'static str {
-        "gamut-jpeg-encode"
-    }
+impl Codec for Encoder {
+    type Settings = Settings;
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        let dims = Dimensions::new(width, height)?;
-        let quality = args.param_u32("quality", 80).clamp(1, 100) as u8;
-        let subsampling = match args.param_str("subsampling", "420").as_str() {
-            "444" => ChromaSubsampling::Cs444,
-            "422" => ChromaSubsampling::Cs422,
-            "440" => ChromaSubsampling::Cs440,
-            "420" => ChromaSubsampling::Cs420,
-            other => anyhow::bail!("Unknown subsampling: {other}"),
-        };
-        // Both processes fit their Huffman tables to the image, as every other
-        // JPEG encoder here does.
-        let process = if args.param_bool("progressive", true) {
-            Process::Progressive(ProgressiveScript::Mozjpeg)
+    fn prepare(input: &Path, settings: Settings, _: Threads) -> Result<Self> {
+        let encoder = JpegEncoder::new();
+        let encoder = if settings.jpegli == Some(true) {
+            let distance = jpegli_quality_to_distance(settings.quality.unwrap_or(75));
+            let jpegli = JpegliConfig::new(distance)?;
+            benchmark_harness::apply!(jpegli, settings:
+                adaptive_quantization => with_adaptive_quantization,
+                standard_tables => with_standard_tables,
+            );
+            encoder.with_jpegli(jpegli)
         } else {
-            Process::Optimized
+            anyhow::ensure!(
+                settings.adaptive_quantization.is_none() && settings.standard_tables.is_none(),
+                "adaptive_quantization and standard_tables need jpegli=true"
+            );
+            benchmark_harness::apply!(encoder, settings: quality => with_quality);
+            encoder
         };
-        let color_mode = match args.param_str("color", "ycbcr").as_str() {
-            "xyb" => JpegColorMode::Xyb,
-            "ycbcr" => JpegColorMode::Ycbcr,
-            other => anyhow::bail!("Unknown color: {other}"),
-        };
-        // gamut has two quantization pipelines: jpegli's distance-driven tables
-        // with adaptive quantization, and libjpeg's quality scale with trellis.
-        let encoder = JpegEncoder::new()
-            .with_subsampling(subsampling)
-            .with_process(process)
-            .with_color_mode(color_mode);
-        let encoder = match args.param_str("quantization", "jpegli").as_str() {
-            "jpegli" => encoder.with_jpegli(
-                JpegliConfig::new(jpegli_quality_to_distance(quality))?
-                    // gamut rejects adaptive quantization in XYB mode.
-                    .with_adaptive_quantization(color_mode == JpegColorMode::Ycbcr),
-            ),
-            "trellis" => encoder
-                .with_quality(quality)
-                .with_rd_optimization(RdOptimization::TrellisAdaptive),
-            other => anyhow::bail!("Unknown quantization: {other}"),
-        };
-        Ok(Box::new(BenchContext { rgb, dims, encoder }))
+        benchmark_harness::apply!(encoder, settings:
+            trellis => with_rd_optimization,
+            process => with_process,
+            subsampling => with_subsampling,
+            color => with_color_mode,
+        );
+        Ok(Self {
+            photo: read_ppm(input)?,
+            encoder,
+        })
     }
 
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let image = ImageRef::<Rgb8>::new(&ctx.rgb, ctx.dims)?;
-        ctx.encoder
-            .encode_to_vec(image)
-            .context("gamut-jpeg-encode failed")
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let size = Dimensions::new(self.photo.width, self.photo.height)?;
+        let image = ImageRef::<Rgb8>::new(&self.photo.pixels, size)?;
+        Ok(self.encoder.encode_to_vec(image)?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(GamutJpegEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

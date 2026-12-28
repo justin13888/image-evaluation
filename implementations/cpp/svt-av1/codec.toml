@@ -1,0 +1,54 @@
+format = "avif"
+language = "c"
+about = "Intel and Netflix's AV1 encoder, called through libavif."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, not measured"
+
+[[upstream]]
+vendor = "libavif"
+license = "BSD-2-Clause"
+types = ["avifEncoder", "avifImage", "avifRGBImage"]
+bodies = ["avifEncoderCreate"]
+files = ["include/avif/avif.h", "src/write.c"]
+cited = ["src/codec_svt.c"]
+
+[[upstream]]
+vendor = "SVT-AV1"
+license = "BSD-3-Clause-Clear"
+types = ["EbSvtAv1EncConfiguration"]
+files = ["Source/API/EbSvtAv1Enc.h"]
+cited = ["Docs/Parameters.md"]
+
+[excluded]
+"avifEncoder::{codecChoice,maxThreads,csOptions,data,diag,ioStats}" = "Set by the benchmark, or internal."
+"avifEncoder::{keyframeInterval,timescale,repetitionCount,creationTime,modificationTime,extraLayerCount}" = "For animations and layered files."
+"avifEncoder::{minQuantizer*,maxQuantizer*}" = "Deprecated by libavif in favour of quality."
+"avifEncoder::{qualityAlpha,qualityGainMap}" = "The photos have no alpha and no gain map."
+"avifEncoder::{scalingMode,headerFormat,sampleTransformRecipe}" = "Another picture size, or a file most readers cannot open."
+"avifImage::{width,height,yuvRange,yuvChromaSamplePosition,yuvPlanes,yuvRowBytes,imageOwns*,alpha*,colorPrimaries,transferCharacteristics,icc,exif,xmp,clli,clap,pasp,irot,imir,transformFlags,gainMap,properties,numProperties}" = "The picture and its metadata."
+"avifRGBImage::chromaDownsampling" = "Sharp conversion needs libsharpyuv, which libavif leaves out unless asked."
+"avifRGBImage::{width,height,depth,format,chromaUpsampling,avoidLibYUV,ignoreAlpha,alphaPremultiplied,isFloat,maxThreads,pixels,rowBytes}" = "The picture, and how it is read back."
+"avifImage::{yuvFormat,matrixCoefficients}" = "SVT-AV1 only encodes 4:2:0, so not a lossless file either."
+"EbSvtAv1EncConfiguration::{enc_mode,qp,lossless,avif,tile_columns,tile_rows,level_of_parallelism,extended_crf_qindex_offset,rate_control_mode,force_key_frames,pred_structure}" = "Set by libavif from speed, quality, tiles and threads."
+"EbSvtAv1EncConfiguration::{source_*,forced_max_frame_*,encoder_bit_depth,encoder_color_format,profile,tier,level,color_primaries,transfer_characteristics,matrix_coefficients,color_range,mastering_display,content_light_level,chroma_sample_position}" = "Describes the picture."
+"EbSvtAv1EncConfiguration::{intra_*,hierarchical_levels,max_hierarchical_levels,frame_rate_*,target_bit_rate,max_bit_rate,*_section_pct,*_shoot_pct,*_buffer_*,rc_stats_buffer,pass,enable_mfmv,scene_change_detection,look_ahead_distance,recode_loop,enable_tf,enable_tf_key,tf_strength,enable_overlays,sframe_*,multiply_keyint,gop_constraint_rc,enable_dg,startup_*,rtc,qp_scale_compress_strength,max_intra_bitrate_pct,max_inter_bitrate_pct,max_managed_refs,max_allowed_consecutive_frames_skips,lambda_scale_factors,key_frame_*,use_fixed_qindex_offsets,qindex_offsets,chroma_qindex_offsets}" = "Only for video."
+"EbSvtAv1EncConfiguration::{min_qp_allowed,max_qp_allowed,use_qp_file}" = "quality sets the quantizer."
+"EbSvtAv1EncConfiguration::{superres_*,resize_*,frame_scale_evts}" = "Another picture size."
+"EbSvtAv1EncConfiguration::{enable_roi_map,fgs_table}" = "Needs a file next to the photo."
+"EbSvtAv1EncConfiguration::{use_cpu_flags,stat_report,recon_enabled,fast_decode_user_opts,padding}" = "For testing the library, or internal."
+
+[[recommended]]
+encoder = "svt-av1-encode"
+settings = { tune = "iq" }
+says = "The only tune described as “still image only”."
+source = "SVT-AV1/Docs/Parameters.md"
+
+[[tuned_on]]
+when = { tune = "iq" }
+metric = "Still images, metric not stated"
+source = "SVT-AV1/Docs/Parameters.md"
+
+[[tuned_on]]
+when = { tune = "psnr" }
+metric = "PSNR"
+source = "SVT-AV1/Docs/Parameters.md"

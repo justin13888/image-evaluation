@@ -1,0 +1,20 @@
+format = "avif"
+language = "c++"
+about = "Google's AV1 decoder, called through libavif."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, not measured"
+
+[[upstream]]
+vendor = "libavif"
+license = "BSD-2-Clause"
+types = ["avifDecoder"]
+files = ["include/avif/avif.h"]
+
+[[upstream]]
+vendor = "libgav1"
+license = "Apache-2.0"
+types = ["Libgav1DecoderSettings"]
+files = ["src/gav1/decoder_settings.h"]
+
+[excluded]
+"{avifDecoder,Libgav1DecoderSettings}::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."

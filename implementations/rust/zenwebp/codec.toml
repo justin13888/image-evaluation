@@ -1,0 +1,27 @@
+format = "webp"
+language = "rust"
+about = "WebP in pure Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "zenwebp"
+types = ["LossyConfig", "LosslessConfig"]
+files = ["src/encoder/config.rs"]
+cited = ["src/encoder/api.rs"]
+
+[excluded]
+"{LosslessConfig,LossyConfig}::with_{limits,max_dimensions,max_memory}" = "Limits."
+"{LosslessConfig::with_{alpha_quality,exact},LossyConfig::with_alpha_*}" = "The photos are opaque."
+"LosslessConfig::with_target_size" = "Not used, says zenwebp."
+"LossyConfig::with_{cost_model,internal_params,multi_pass_stats,partition_limit,sharp_yuv,sharp_yuv_config,smooth_segment_map}" = "For experts only, says zenwebp, and behind a private Cargo feature."
+
+[[recommended]]
+encoder = "zenwebp-encode"
+settings = { preset = "photo" }
+says = "“Best for landscapes, nature, and outdoor scenes.”"
+source = "zenwebp/src/encoder/api.rs"
+
+[[tuned_on]]
+metric = "Butteraugli and SSIMULACRA2"
+source = "zenwebp/src/encoder/api.rs"

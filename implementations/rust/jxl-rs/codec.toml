@@ -1,0 +1,12 @@
+format = "jxl"
+language = "rust"
+about = "The libjxl authors' decoder in Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "jxl"
+types = ["JxlDecoderOptions"]
+
+[excluded]
+"JxlDecoderOptions::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."

@@ -1,0 +1,330 @@
+{
+ "contract": 1,
+ "study": {
+  "$defs": {
+   "Effort": {
+    "additionalProperties": false,
+    "properties": {
+     "megapixels": {
+      "default": 1.0,
+      "title": "Megapixels",
+      "type": "number"
+     },
+     "photos": {
+      "default": 4,
+      "title": "Photos",
+      "type": "integer"
+     },
+     "series": {
+      "items": {
+       "$ref": "#/$defs/Series"
+      },
+      "title": "Series",
+      "type": "array"
+     }
+    },
+    "required": [
+     "series"
+    ],
+    "title": "Effort",
+    "type": "object"
+   },
+   "Inputs": {
+    "additionalProperties": false,
+    "properties": {
+     "made_by": {
+      "$ref": "#/$defs/Series"
+     },
+     "needs": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Needs"
+     }
+    },
+    "required": [
+     "made_by"
+    ],
+    "title": "Inputs",
+    "type": "object"
+   },
+   "Scaling": {
+    "additionalProperties": false,
+    "properties": {
+     "megapixels": {
+      "default": [
+       0.25,
+       0.5,
+       1.0,
+       2.0
+      ],
+      "items": {
+       "type": "number"
+      },
+      "title": "Megapixels",
+      "type": "array"
+     },
+     "photos": {
+      "default": 3,
+      "title": "Photos",
+      "type": "integer"
+     }
+    },
+    "title": "Scaling",
+    "type": "object"
+   },
+   "Series": {
+    "additionalProperties": false,
+    "properties": {
+     "about": {
+      "default": "",
+      "title": "About",
+      "type": "string"
+     },
+     "axis": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Axis"
+     },
+     "harder_than": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Harder Than"
+     },
+     "lossless": {
+      "default": false,
+      "title": "Lossless",
+      "type": "boolean"
+     },
+     "name": {
+      "title": "Name",
+      "type": "string"
+     },
+     "role": {
+      "default": "usual",
+      "enum": [
+       "usual",
+       "variant",
+       "speed",
+       "recommended"
+      ],
+      "title": "Role",
+      "type": "string"
+     },
+     "scored_by": {
+      "anyOf": [
+       {
+        "type": "string"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": null,
+      "title": "Scored By"
+     },
+     "settings": "one class per codec",
+     "source": {
+      "default": "",
+      "title": "Source",
+      "type": "string"
+     },
+     "values": {
+      "default": [],
+      "items": {
+       "anyOf": [
+        {
+         "type": "boolean"
+        },
+        {
+         "type": "integer"
+        },
+        {
+         "type": "number"
+        },
+        {
+         "type": "string"
+        }
+       ]
+      },
+      "title": "Values",
+      "type": "array"
+     }
+    },
+    "required": [
+     "name",
+     "settings"
+    ],
+    "title": "Series",
+    "type": "object"
+   },
+   "Timing": {
+    "additionalProperties": false,
+    "properties": {
+     "memory": {
+      "default": true,
+      "title": "Memory",
+      "type": "boolean"
+     },
+     "passes": {
+      "default": 10,
+      "minimum": 1,
+      "title": "Passes",
+      "type": "integer"
+     },
+     "photos": {
+      "anyOf": [
+       {
+        "type": "integer"
+       },
+       {
+        "type": "null"
+       }
+      ],
+      "default": 5,
+      "title": "Photos"
+     },
+     "which": {
+      "default": "usual",
+      "enum": [
+       "usual",
+       "all"
+      ],
+      "title": "Which",
+      "type": "string"
+     }
+    },
+    "title": "Timing",
+    "type": "object"
+   }
+  },
+  "additionalProperties": false,
+  "properties": {
+   "about": {
+    "default": "",
+    "title": "About",
+    "type": "string"
+   },
+   "contract": {
+    "const": 1,
+    "default": 1,
+    "title": "Contract",
+    "type": "integer"
+   },
+   "dataset": {
+    "title": "Dataset",
+    "type": "string"
+   },
+   "decoders": {
+    "default": [],
+    "items": {
+     "type": "string"
+    },
+    "title": "Decoders",
+    "type": "array"
+   },
+   "effort": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/Effort"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null
+   },
+   "encoders": {
+    "default": [],
+    "items": {
+     "$ref": "#/$defs/Series"
+    },
+    "title": "Encoders",
+    "type": "array"
+   },
+   "inputs": {
+    "default": [],
+    "items": {
+     "$ref": "#/$defs/Inputs"
+    },
+    "title": "Inputs",
+    "type": "array"
+   },
+   "limit_s": {
+    "default": 10.0,
+    "exclusiveMinimum": 0,
+    "title": "Limit S",
+    "type": "number"
+   },
+   "name": {
+    "title": "Name",
+    "type": "string"
+   },
+   "photos": {
+    "anyOf": [
+     {
+      "type": "integer"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null,
+    "title": "Photos"
+   },
+   "scaling": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/Scaling"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": null
+   },
+   "timing": {
+    "anyOf": [
+     {
+      "$ref": "#/$defs/Timing"
+     },
+     {
+      "type": "null"
+     }
+    ],
+    "default": {
+     "memory": true,
+     "passes": 10,
+     "photos": 5,
+     "which": "usual"
+    }
+   }
+  },
+  "required": [
+   "name",
+   "dataset"
+  ],
+  "title": "Study",
+  "type": "object"
+ }
+}

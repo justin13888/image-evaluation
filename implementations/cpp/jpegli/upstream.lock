@@ -1,0 +1,105 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+jpegli = "c7d342c25d3587ac0110c915989ad94f414b6c8d"
+
+[about.jpegli]
+release = ""
+license = "BSD-3-Clause"
+
+[items."JpegSettings::app_data"]
+code = "std::vector<uint8_t> app_data;"
+doc = "If not empty, must contain concatenated APP marker segments. In this case, these and only these APP marker segments will be written to the JPEG output. In xyb mode app_data must not contain an ICC profile, in this case an additional APP2 ICC profile for the XYB colorspace will be emitted."
+
+[items."JpegSettings::chroma_subsampling"]
+code = "std::string chroma_subsampling;"
+
+[items."JpegSettings::distance"]
+code = "float distance = 1.f;"
+
+[items."JpegSettings::libjpeg_chroma_subsampling"]
+code = "std::string libjpeg_chroma_subsampling;"
+
+[items."JpegSettings::libjpeg_quality"]
+code = "int libjpeg_quality = 0;"
+
+[items."JpegSettings::max_distance"]
+code = "float max_distance = 25.0f;"
+
+[items."JpegSettings::min_distance"]
+code = "float min_distance = 0.1f;"
+
+[items."JpegSettings::optimize_coding"]
+code = "bool optimize_coding = true;"
+
+[items."JpegSettings::progressive_level"]
+code = "int progressive_level = 2;"
+
+[items."JpegSettings::psnr_target"]
+code = "float psnr_target = 0.0f;"
+doc = "Parameters for selecting distance based on PSNR target."
+
+[items."JpegSettings::quality"]
+code = "float quality = 0.0f;"
+
+[items."JpegSettings::search_tolerance"]
+code = "float search_tolerance = 0.01;"
+
+[items."JpegSettings::target_size"]
+code = "size_t target_size = 0;"
+
+[items."JpegSettings::use_adaptive_quantization"]
+code = "bool use_adaptive_quantization = true;"
+
+[items."JpegSettings::use_std_quant_tables"]
+code = "bool use_std_quant_tables = false;"
+
+[items."JpegSettings::xyb"]
+code = "bool xyb = false;"
+
+[items.jpegli_enable_adaptive_quantization]
+code = "void jpegli_enable_adaptive_quantization(j_compress_ptr cinfo, boolean value) | void jpegli_enable_adaptive_quantization(j_compress_ptr cinfo, boolean value);"
+
+[items.jpegli_quality_to_distance]
+code = "float jpegli_quality_to_distance(int quality) { return (quality >= 100 ? 0.01f : quality >= 30 ? 0.1f + (100 - quality) * 0.09f : 53.0f / 3000.0f * quality * quality - 23.0f / 20.0f * quality + 25.0f); } | float jpegli_quality_to_distance(int quality);"
+setting = false
+
+[items.jpegli_set_cicp_transfer_function]
+code = "void jpegli_set_cicp_transfer_function(j_compress_ptr cinfo, int code) | void jpegli_set_cicp_transfer_function(j_compress_ptr cinfo, int code);"
+
+[items.jpegli_set_colorspace]
+code = "void jpegli_set_colorspace(j_compress_ptr cinfo, J_COLOR_SPACE colorspace) | void jpegli_set_colorspace(j_compress_ptr cinfo, J_COLOR_SPACE colorspace);"
+
+[items.jpegli_set_defaults]
+code = "void jpegli_set_defaults(j_compress_ptr cinfo) { CheckState(cinfo, jpegli::kEncStart); jpegli::InitializeCompressParams(cinfo); jpegli_default_colorspace(cinfo); jpegli_set_quality(cinfo, 90, TRUE); jpegli_set_progressive_level(cinfo, jpegli::kDefaultProgressiveLevel); jpegli::AddStandardHuffmanTables(reinterpret_cast<j_common_ptr>(cinfo), false); jpegli::AddStandardHuffmanTables(reinterpret_cast<j_common_ptr>(cinfo), true); } | void jpegli_set_defaults(j_compress_ptr cinfo);"
+setting = false
+
+[items.jpegli_set_distance]
+code = "void jpegli_set_distance(j_compress_ptr cinfo, float distance, boolean force_baseline) | void jpegli_set_distance(j_compress_ptr cinfo, float distance, boolean force_baseline);"
+
+[items.jpegli_set_input_format]
+code = "void jpegli_set_input_format(j_compress_ptr cinfo, JpegliDataType data_type, JpegliEndianness endianness) | void jpegli_set_input_format(j_compress_ptr cinfo, JpegliDataType data_type, JpegliEndianness endianness);"
+
+[items.jpegli_set_linear_quality]
+code = "void jpegli_set_linear_quality(j_compress_ptr cinfo, int scale_factor, boolean force_baseline) | void jpegli_set_linear_quality(j_compress_ptr cinfo, int scale_factor, boolean force_baseline);"
+
+[items.jpegli_set_progressive_level]
+code = "void jpegli_set_progressive_level(j_compress_ptr cinfo, int level) | void jpegli_set_progressive_level(j_compress_ptr cinfo, int level);"
+
+[items.jpegli_set_psnr]
+code = "void jpegli_set_psnr(j_compress_ptr cinfo, float psnr, float tolerance, float min_distance, float max_distance) | void jpegli_set_psnr(j_compress_ptr cinfo, float psnr, float tolerance, float min_distance, float max_distance);"
+
+[items.jpegli_set_quality]
+code = "void jpegli_set_quality(j_compress_ptr cinfo, int quality, boolean force_baseline) | void jpegli_set_quality(j_compress_ptr cinfo, int quality, boolean force_baseline);"
+
+[items.jpegli_set_xyb_mode]
+code = "void jpegli_set_xyb_mode(j_compress_ptr cinfo) | void jpegli_set_xyb_mode(j_compress_ptr cinfo);"
+
+[items.jpegli_simple_progression]
+code = "void jpegli_simple_progression(j_compress_ptr cinfo) | void jpegli_simple_progression(j_compress_ptr cinfo);"
+
+[items.jpegli_use_standard_quant_tables]
+code = "void jpegli_use_standard_quant_tables(j_compress_ptr cinfo) | void jpegli_use_standard_quant_tables(j_compress_ptr cinfo);"
+
+[cited]
+"jpegli/tools/cjpegli.cc" = "4faa97a6bc5d01df"

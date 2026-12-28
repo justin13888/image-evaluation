@@ -1,37 +1,29 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use anyhow::Result;
+use benchmark_harness::{Codec, NoSettings, Threads, read_file, write_ppm};
 use gamut_core::{DecodeImage, ImageBuf, Rgb8};
 use gamut_webp::WebpDecoder;
+use std::path::Path;
 
-struct GamutWebpDecodeBench;
-
-struct BenchContext {
-    input_data: Vec<u8>,
+struct Decoder {
+    file: Vec<u8>,
 }
 
-impl BenchmarkImplementation for GamutWebpDecodeBench {
-    fn name(&self) -> &'static str {
-        "gamut-webp-decode"
+impl Codec for Decoder {
+    type Settings = NoSettings;
+
+    fn prepare(input: &Path, _: NoSettings, _: Threads) -> Result<Self> {
+        Ok(Self {
+            file: read_file(input)?,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let input_data = std::fs::read(&args.input).context("Failed to read input file")?;
-        Ok(Box::new(BenchContext { input_data }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let image: ImageBuf<Rgb8> = WebpDecoder::new()
-            .decode_image(&ctx.input_data)
-            .context("gamut-webp decode failed")?;
-        let dims = image.dimensions();
-        benchmark_harness::encode_ppm_rgb8(dims.width(), dims.height(), image.as_samples())
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let image: ImageBuf<Rgb8> = WebpDecoder::new().decode_image(&self.file)?;
+        let size = image.dimensions();
+        write_ppm(size.width(), size.height(), image.as_samples())
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(GamutWebpDecodeBench)
+    benchmark_harness::main::<Decoder>()
 }

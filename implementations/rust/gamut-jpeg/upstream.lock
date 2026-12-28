@@ -1,0 +1,162 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+gamut-jpeg = "45dad9c91ba5fcda6a810b4c4985add556f1a238"
+
+[about.gamut-jpeg]
+release = "1.0.0"
+license = "MIT OR Apache-2.0"
+
+[items.JpegColorMode]
+code = "pub enum JpegColorMode { #[default] Ycbcr = 0, Xyb = 1, }"
+doc = "The colour space the encoder codes an [`Rgb8`] image in ([`JpegEncoder::with_color_mode`]). The discriminants are permanent and append-only (the workspace C-ABI contract for fieldless enums)."
+setting = false
+
+[items."JpegDecoder::default"]
+code = "impl Default for JpegDecoder { fn default() -> Self { Self::new() } }"
+setting = false
+
+[items."JpegDecoder::new"]
+code = "pub fn new() -> Self { Self { limits: DecodeLimits::new(), backends: DecoderRegistry::new(), policy: ConvertPolicy::lossless(), upsampling: ChromaUpsampling::Interpolated, tables: None, color: JpegColorInterpretation::Declared, } }"
+doc = "Creates a decoder with the default limits ([`DecodeLimits::new`]: 32768 per side, 16384 × 16384 pixels, no byte budget, 500 scans per frame), libjpeg-turbo's fancy chroma upsampling ([`ChromaUpsampling::Interpolated`]) and no pluggable backends: every stream is decoded by the built-in decoder."
+setting = false
+
+[items."JpegDecoder::with_backend"]
+code = "pub fn with_backend(mut self, backend: impl JpegCodestreamDecoder + Send + 'static) -> Self"
+doc = "Appends a [`JpegCodestreamDecoder`] backend to this decoder's registry and returns the decoder. Backends are consulted in **push order** for every decode, each being offered the crate-parsed [`JpegStreamInfo`] through [`JpegCodestreamDecoder::supports`]; the first to accept receives the **whole** SOI..EOI stream. The built-in decoder is the implicit tail, used only when every backend declines; a backend that accepts and then fails returns its error unchanged. APPn metadata ([`Self::metadata`]) is always read crate-side. `Send` is bound here, where the backend is inserted, rather than on the trait, so the decoder stays `Send + Sync`. # Cloning shares backends Backends are stored behind `Arc<Mutex<..>>`, so **cloning a `JpegDecoder` shares them with the clone** rather than duplicating them: a stateful backend sees the decodes of every clone, and its lock serializes concurrent ones. A backend added to one decoder after the clone is not seen by the other."
+
+[items."JpegDecoder::with_chroma_upsampling"]
+code = "pub fn with_chroma_upsampling(mut self, upsampling: ChromaUpsampling) -> Self"
+doc = "Selects how the built-in decoder reconstructs components coded at reduced resolution. Defaults to [`ChromaUpsampling::Interpolated`]: libjpeg-turbo's fancy upsampling, so the output is byte-identical to `djpeg`'s default decode. [`ChromaUpsampling::Nearest`] replicates each sample instead, which is cheaper. A pushed backend presents its own raster and ignores this setting."
+
+[items."JpegDecoder::with_color_interpretation"]
+code = "pub fn with_color_interpretation(mut self, color: JpegColorInterpretation) -> Self"
+doc = "Selects where the colour space of the components comes from: the stream's own markers (the default) or the caller, for a container such as TIFF that states it outside the stream. Any setting but [`JpegColorInterpretation::Declared`] keeps pushed backends out of the decode: a [`JpegStreamInfo`] cannot carry it."
+
+[items."JpegDecoder::with_convert_policy"]
+code = "pub fn with_convert_policy(mut self, policy: ConvertPolicy) -> Self"
+doc = "Selects which lossy conversions a typed decode may perform. Defaults to [`ConvertPolicy::lossless`]: a colour stream cannot be decoded as [`Gray8`], since inventing a luminance from colour is a choice only the caller can make. Grayscale still replicates into RGB, which loses nothing."
+
+[items."JpegDecoder::with_limits"]
+code = "pub fn with_limits(mut self, limits: DecodeLimits) -> Self"
+doc = "Sets the resource bounds ([`DecodeLimits`]) the decoder enforces. The width, height and pixel-count bounds refuse a wider SOF, or a known taller or larger one, before any frame-sized allocation; a DNL-deferred height is bounded while its first scan is decoded and checked exactly when the DNL arrives. The byte bound caps the image's **native** interleaved 8-bit raster, `width × height × frame components`, independently of the requested presentation type: a one-component grayscale JPEG costs one byte per pixel even when decoded as [`Rgb8`]. For a DNL-deferred height the decoder derives a safe MCU-row ceiling from that budget before growing its sample planes. The scan bound ([`DecodeLimits::max_scans`]) counts the frame's scans as the built-in decoder reaches them and refuses the first one past it before decoding it: a progressive scan walks the component's whole block grid whatever its entropy data holds, so a frame's decode time is its grid times its scan count. The bound caps that count, not the product. The product is held to the input by the format itself, independently of these limits: a scan that walks more blocks than its entropy bytes could code (about 17 476 per byte, T.81 §G.1.2.2's longest EOB run per its cheapest code) is refused as invalid input, but a conformant scan of a few hundred bytes can still cover a 16384² grid, so a caller decoding untrusted input lowers the pixel bound or `max_scans` as well. A breach is an [`ErrorKind::Unsupported`](gamut_core::ErrorKind::Unsupported) error. The default, [`DecodeLimits::new`], caps each side at 32768 and the frame at 16384 × 16384 pixels, sets no byte budget, and admits at most 500 scans ([`DecodeLimits::DEFAULT_MAX_SCANS`], libjpeg-turbo's fuzzer scan limit). T.81 sets no maximum and its §G.1.1.1 progression admits up to 896 scans per component, so a progressive stream with more than 500 scans is refused by default; no known encoder writes one (libjpeg's default script is about ten, jpegtran/mozjpeg scripts tens). A sequential frame codes each component in exactly one scan, so it never reaches the default."
+
+[items."JpegDecoder::with_tables"]
+code = "pub fn with_tables(mut self, stream: &[u8]) -> Result<Self>"
+doc = "Supplies the tables of an abbreviated table-specification datastream (T.81 §B.5: SOI, DQT and DHT segments, EOI), such as the `JPEGTables` field of a TIFF or DNG, so that this decoder reads abbreviated image datastreams (§B.4) that leave them out. The tables, and a restart interval if the stream defines one, are in force at the start of every image decoded; a segment in the image stream itself supersedes them. A later call replaces the earlier tables whole. While set, pushed backends are not consulted: they are handed the image stream alone, which an abbreviated one does not suffice to decode. # Errors [`ErrorKind::InvalidInput`](gamut_core::ErrorKind::InvalidInput) if `stream` is malformed or holds anything but tables and miscellaneous segments, and [`ErrorKind::Unsupported`](gamut_core::ErrorKind::Unsupported) if it conditions arithmetic coding."
+
+[items."JpegEncoder::default"]
+code = "impl Default for JpegEncoder { fn default() -> Self { Self::new() } }"
+setting = false
+
+[items."JpegEncoder::new"]
+code = "pub fn new() -> Self { Self { quality: 75, jpegli: None, subsampling: ChromaSubsampling::Cs420, restart_interval: 0, density_unit: DensityUnit::AspectRatio, x_density: 1, y_density: 1, process: Process::Baseline, quant_tables: None, rd: RdOptimization::None, color_mode: JpegColorMode::Ycbcr, exif: None, xmp: None, icc: None, backends: EncoderRegistry::new(), } }"
+doc = "Creates an encoder with quality 75, [`ChromaSubsampling::Cs420`], [`Process::Baseline`], no restart interval, and a 1:1 aspect-ratio pixel density (JFIF `units = 0`)."
+setting = false
+
+[items."JpegEncoder::with_backend"]
+code = "pub fn with_backend(mut self, backend: impl JpegCodestreamEncoder + Send + 'static) -> Self"
+doc = "Appends a [`JpegCodestreamEncoder`] backend to this encoder's registry and returns the encoder. Backends are consulted in **push order** for every encode; the first whose [`JpegCodestreamEncoder::supports`] accepts the [`JpegEncodeRequest`] produces the whole JFIF interchange stream. The built-in encoder is the implicit tail, used only when every backend declines; a backend that accepts and then fails returns its error unchanged. An encoder configured with [`Self::with_quant_tables`], [`Self::with_rd_optimization`], the XYB colour mode or a non-default [`ProgressiveScript`] skips the registry entirely — a [`JpegEncodeRequest`] cannot carry them, so the job is pinned to the built-in path. The crate then **patches its APPn metadata into the produced stream** — any EXIF/XMP/`ICC_PROFILE` segment the backend emitted is replaced by this encoder's configured [`with_exif`](Self::with_exif) / [`with_xmp`](Self::with_xmp) / [`with_icc_profile`](Self::with_icc_profile) payloads (validated against their caps *before* any backend runs). `Send` is bound here, where the backend is inserted, rather than on the trait, so the encoder stays `Send + Sync`. # Cloning shares backends Backends are stored behind `Arc<Mutex<..>>`, so **cloning a `JpegEncoder` shares them with the clone** rather than duplicating them: a stateful backend sees the encodes of every clone, and its lock serializes concurrent ones. A backend added to one encoder after the clone is not seen by the other."
+
+[items."JpegEncoder::with_color_mode"]
+code = "pub fn with_color_mode(mut self, mode: JpegColorMode) -> Self"
+doc = "Selects the colour space colour ([`Rgb8`]) input is coded in ([`JpegColorMode`]). The default [`JpegColorMode::Ycbcr`] is the frozen JFIF path. [`JpegColorMode::Xyb`] codes jpegli-style XYB samples with [`XYB_ICC_PROFILE`] embedded — a perceptual space that out-compresses YCbCr on an ICC-aware pipeline. In XYB mode: [`Self::with_subsampling`] subsamples the **B** channel alone (the stored B−Y) by the variant's ratio while X and Y stay at full resolution, so the default [`ChromaSubsampling::Cs420`] is jpegli's own XYB default — sampling factors X 2×2, Y 2×2, B 1×1 (`jpegli_set_colorspace`, libjxl `lib/jpegli/encode.cc`) — and [`ChromaSubsampling::Cs444`] codes all three channels at full resolution (X carries opponent-colour detail jpegli never subsamples, so no variant touches it), [`Self::with_density`] is inert (no JFIF APP0 is written), [`Self::with_icc_profile`] is rejected at encode time (a caller profile would misdescribe the XYB samples; EXIF/XMP stay available), grayscale ([`Gray8`]) input is rejected as unsupported, and pushed backends are not consulted. Progressive mode, restart intervals, optimized tables, custom quantization tables, and RD optimization all compose. Decoding an XYB stream (with this crate's decoder or any other) yields the scaled-XYB samples presented as RGB plus the embedded profile via [`JpegDecoder::metadata`](crate::JpegDecoder::metadata); applying the profile is a CMM's job — with the `cmm` feature, `JpegDecoder::decode_srgb` does it through `gamut-cmm`. The samples come from `f64` colour math, so — unlike the default path — XYB-mode output bytes are **not** bit-reproducible across platforms (gamut-color's Tier-1 determinism); the embedded profile bytes are static and platform-independent."
+
+[items."JpegEncoder::with_density"]
+code = "pub fn with_density(mut self, unit: DensityUnit, x_density: u16, y_density: u16) -> Self"
+doc = "Sets the JFIF pixel density written to the APP0 segment: the [`DensityUnit`] and the horizontal/vertical densities. Each density is clamped to be non-zero, as T.871 §10.1 requires."
+
+[items."JpegEncoder::with_exif"]
+code = "pub fn with_exif(mut self, exif: &[u8]) -> Self"
+doc = 'Embeds EXIF metadata as an APP1 segment (`"Exif\0\0"` + TIFF stream, Exif 3.0 §4.7.2). `exif` is the TIFF stream beginning `II`/`MM` — e.g. `gamut-exif` output; a blob already carrying the `"Exif\0\0"` signature is accepted and not double-prefixed, so bytes read by [`JpegDecoder::metadata`](crate::JpegDecoder::metadata) round-trip verbatim. Must fit the single APP1 segment (at most 65527 bytes), checked at encode time.'
+
+[items."JpegEncoder::with_icc_profile"]
+code = "pub fn with_icc_profile(mut self, profile: &[u8]) -> Self"
+doc = "Embeds an ICC profile across one or more APP2 `ICC_PROFILE` segments (ICC.1:2001-04 Annex B.4): 65519-byte chunks carrying a 1-based index and the total count, so up to 16 707 345 profile bytes (255 chunks), checked at encode time. If this crate has another major version, this method will be renamed `with_icc`."
+
+[items."JpegEncoder::with_jpegli"]
+code = "pub fn with_jpegli(mut self, jpegli: JpegliConfig) -> Self"
+doc = "Selects jpegli's quality control: the quantization tables `jpegli_set_distance` builds for the [`JpegliConfig`]'s butteraugli distance, instead of the quality-scaled Annex K tables of [`Self::with_quality`]. The tables are jpegli's own (libjxl v0.11.2 `lib/jpegli/quant.cc`, cited in `references/jpegli/`), entry for entry what `cjpegli --distance` writes, in every colour mode: YCbCr gets three tables — Y, Cb and Cr each at its own destination, the chroma pair rescaled for [`ChromaSubsampling::Cs420`] — [`JpegColorMode::Xyb`] one per channel (X, Y, B, jpegli's XYB-tuned tables), and grayscale the Annex K luminance table scaled linearly. Every entry is clamped to `1..=255` (jpegli's `force_baseline`), so a sequential frame stays baseline (SOF0). By default only the tables are jpegli's: coefficients are chosen by this encoder's own integer quantizer (or [`Self::with_rd_optimization`]), so the coded bytes differ from `cjpegli`'s. [`JpegliConfig::with_adaptive_quantization`] opts into jpegli's own coefficient pipeline. The tables are computed in `f32` with the platform's `powf`, as jpegli's are, so — unlike the frozen quality contract — they are not guaranteed byte-stable across platforms. The configuration is replaced whole by a later call. [`Self::with_quality`] called afterwards clears it, [`Self::with_quant_tables`] overrides it (its adaptive quantization included), and pushed backends are not consulted (a [`JpegEncodeRequest`] cannot carry it)."
+
+[items."JpegEncoder::with_process"]
+code = "pub fn with_process(mut self, process: Process) -> Self"
+doc = "Selects the coding [`Process`]: baseline with the typical tables (the default), baseline with tables fitted to the image ([`Process::Optimized`]), or progressive with a [`ProgressiveScript`] ([`Process::Progressive`]). The quantized coefficients — and therefore the decoded image — are identical whichever is chosen at the same `(quality, subsampling)`; only the stream structure and size differ. [`ProgressiveScript::Libjpeg`] is the frozen progressive script, whose byte stream is stable; [`ProgressiveScript::Mozjpeg`] trades it for mozjpeg's maximum-compression script, usually a little smaller, and pins the encode to the **built-in** encoder — a [`JpegEncodeRequest`] offered to a backend never carries a script other than the frozen one."
+
+[items."JpegEncoder::with_quality"]
+code = "pub fn with_quality(mut self, quality: u8) -> Self"
+doc = "Sets the quality, **clamped** to `1..=100` (higher is better/larger). Quality 50 uses the Annex K tables verbatim; 100 uses all-1 tables. Clamping (rather than rejecting) matches libjpeg's `jpeg_set_quality`. Ignored when [`Self::with_quant_tables`] is set. Quality and [`Self::with_jpegli`] are the two quality controls; whichever is set last governs, so this clears a jpegli configuration set earlier."
+
+[items."JpegEncoder::with_quant_tables"]
+code = "pub fn with_quant_tables(mut self, tables: QuantTables) -> Self"
+doc = "Quantizes with `tables` **verbatim** instead of the quality-scaled Annex K tables, replacing the only lever [`Self::with_quality`] offers — the frozen IJG mapping — with full caller control (perceptually-tuned tables, near-lossless all-1 tables, or [`QuantTables::scaled`] re-scaling of an arbitrary base). While set, `with_quality` has no effect on the emitted tables or coefficients, and the encode is pinned to the **built-in** encoder: pushed backends are not consulted, because a [`JpegEncodeRequest`] cannot carry custom tables. Grayscale uses only the luma table. In [`JpegColorMode::Xyb`] a [`QuantTables::with_xyb_x`] table quantizes the X channel at its own destination (`Tq = 2`); other modes ignore it. A table the stream emits with any entry above 255 is written 16-bit (`Pq = 1`) and makes a sequential frame extended (SOF1) instead of baseline ([`QuantTables`]). The frozen quality contract is unaffected — it continues to govern the default path."
+
+[items."JpegEncoder::with_rd_optimization"]
+code = "pub fn with_rd_optimization(mut self, rd: RdOptimization) -> Self"
+doc = "Selects how quantized coefficients are chosen ([`RdOptimization`]): plain nearest rounding (the default — output bytes unchanged), per-block AC trellis, or trellis with per-block adaptive λ. Rate–distortion optimization changes the coefficients (that is its point), so it is opt-in and produces different — spec-valid — bytes; the frozen quality contract continues to bind only the default [`RdOptimization::None`] path. It composes with every other builder: custom [`Self::with_quant_tables`], [`Process::Optimized`] (rates are still costed against the typical-table proxy; the emitted tables then fit whatever the trellis chose), and [`Process::Progressive`] (the progressive stream carries the same trellis-chosen coefficients as the baseline stream, preserving the exactness invariant). While set to a non-`None` mode the encode is pinned to the **built-in** encoder — a [`JpegEncodeRequest`] cannot carry the RD configuration."
+
+[items."JpegEncoder::with_restart_interval"]
+code = "pub fn with_restart_interval(mut self, mcus: u16) -> Self"
+doc = "Sets the restart interval in MCUs: a restart marker (RSTn) is inserted every `mcus` MCUs, letting a decoder resynchronize. `0` (the default) disables restarts, emitting no DRI segment."
+
+[items."JpegEncoder::with_subsampling"]
+code = "pub fn with_subsampling(mut self, subsampling: ChromaSubsampling) -> Self"
+doc = "Sets the chroma [`ChromaSubsampling`] used for colour ([`Rgb8`]) input. No effect on grayscale. In [`JpegColorMode::Xyb`] it subsamples the B channel alone ([`Self::with_color_mode`])."
+
+[items."JpegEncoder::with_xmp"]
+code = "pub fn with_xmp(mut self, xmp: &[u8]) -> Self"
+doc = "Embeds an XMP `xpacket` as an APP1 segment (XMP Part 3 §1.1.3). Takes bytes rather than `&str` because a packet may open with a BOM. The packet must fit the single StandardXMP segment (at most 65502 bytes, the spec-stated cap), checked at encode time; the ExtendedXMP continuation scheme is not supported."
+
+[items."JpegliConfig::new"]
+code = 'pub fn new(distance: f32) -> Result<Self> { if !(distance.is_finite() && distance >= 0.0) { return Err(Error::invalid_input( env!("CARGO_PKG_NAME"), "JPEG: distance must be finite and non-negative", )); } Ok(Self { distance, standard_tables: false, input_transfer: TransferCharacteristics::Unspecified, adaptive_quantization: false, }) }'
+doc = "A configuration at a butteraugli `distance` (lower is better/larger; `1.0` is about visually lossless, `0.0` the finest), with jpegli's own tables, no transfer function named and no adaptive quantization. [`jpegli_quality_to_distance`](crate::jpegli_quality_to_distance) maps a `cjpegli -q` quality to its distance. # Errors [`ErrorKind::InvalidInput`](gamut_core::ErrorKind::InvalidInput) unless `distance` is finite and non-negative."
+setting = false
+
+[items."JpegliConfig::with_adaptive_quantization"]
+code = "pub fn with_adaptive_quantization(mut self, adaptive: bool) -> Self"
+doc = "Selects jpegli's adaptive quantization (`jpegli_enable_adaptive_quantization`, on by default in `cjpegli`): the coefficients come from jpegli's own pipeline — `float` colour conversion and box downsampling, its `float` DCT, and a per-coefficient zero-bias threshold raised per block by a quantization field computed from the luma plane — instead of gamut's integer transform and nearest rounding. Blocks the field rates as masked (busy texture) drop more small coefficients, so a file is smaller at the same distance; the quantization tables are unchanged. The coefficients are checked against jpegli's own (`tooling/jpegli-oracle`); `STATUS.md` records how closely they agree. It costs a float pass over every plane and the field's per-sample kernels, several times the integer pipeline's work. Off by default. It applies to grayscale and YCbCr; the encode fails with `Unsupported` in [`JpegColorMode::Xyb`] (its float input path is not reproduced) and with `InvalidInput` beside [`JpegEncoder::with_rd_optimization`], which would choose the same coefficients another way."
+
+[items."JpegliConfig::with_input_transfer"]
+code = "pub fn with_input_transfer(mut self, transfer: TransferCharacteristics) -> Self"
+doc = "Names the transfer function of the input samples (`jpegli_set_cicp_transfer_function`; `cjpegli` derives it from the input's colour encoding). jpegli codes HDR signals more finely: [`TransferCharacteristics::Pq`] multiplies the YCbCr tables' global scale by 0.4 and [`TransferCharacteristics::Hlg`] by 0.5; every other value, including the default [`TransferCharacteristics::Unspecified`], leaves the tables as they are. This only tunes the quantization tables. Nothing about the transfer function is written to the stream (signal it through [`JpegEncoder::with_icc_profile`]), and it changes nothing for grayscale or [`JpegColorMode::Xyb`], or under [`Self::with_standard_tables`], matching where jpegli applies it."
+
+[items."JpegliConfig::with_standard_tables"]
+code = "pub fn with_standard_tables(mut self, standard: bool) -> Self"
+doc = "Selects jpegli's standard-table mode (`jpegli_use_standard_quant_tables`, what `cjpegli --std_quant` sets): a YCbCr frame takes the T.81 Annex K luminance and chrominance tables ([`LUMINANCE`](crate::LUMINANCE), [`CHROMINANCE`](crate::CHROMINANCE)) scaled linearly with distance — the scaling grayscale always uses — in place of jpegli's own YCbCr tables. Cb and Cr then share the chrominance table (destination 1), and neither the 4:2:0 rescale nor [`Self::with_input_transfer`] applies, exactly as in jpegli. Off by default. It changes nothing for grayscale (already on the standard tables) or [`JpegColorMode::Xyb`] (jpegli's XYB tables win, as `cjpegli` ignores `--std_quant` under `--xyb`)."
+
+[items."LosslessEncoder::default"]
+code = "impl Default for LosslessEncoder { fn default() -> Self { Self::new() } }"
+setting = false
+
+[items."LosslessEncoder::new"]
+code = "pub fn new() -> Self { Self { predictor: Predictor::Left, point_transform: 0, restart_interval: 0, } }"
+doc = "An encoder with [`Predictor::Left`], no point transform and no restart interval. The fields are spelled out rather than taken from `Default`, which delegates here (the `JpegEncoder` shape): a `new() -> Default::default()` replacement then recurses instead of returning the identical value."
+setting = false
+
+[items."LosslessEncoder::with_point_transform"]
+code = "pub fn with_point_transform(mut self, pt: u8) -> Self"
+doc = "Sets the point transform `Pt` (§A.4, written as the scan header's `Al`): every sample is divided by `2^Pt` before coding, so its low `Pt` bits are **discarded** and a decoder returns `(sample >> Pt) << Pt`. `0` (the default) is truly lossless. Must be below the sample precision, checked by [`Self::encode`]."
+
+[items."LosslessEncoder::with_predictor"]
+code = "pub fn with_predictor(mut self, predictor: Predictor) -> Self"
+doc = "Selects the [`Predictor`] (`Ss`) every sample past the first line and column is coded against."
+
+[items."LosslessEncoder::with_restart_interval"]
+code = "pub fn with_restart_interval(mut self, mcus: u16) -> Self"
+doc = "Sets the restart interval `Ri` in MCUs — for this interleaved coder, one sample of every component — written as the `DRI` segment; a restart marker (`RSTn`) then separates every `mcus` MCUs and the prediction resets at each. `0` (the default) writes no `DRI`. T.81 §H.1.1 requires a lossless restart interval to be a whole number of lines, so a non-zero value must be a multiple of the frame width, checked by [`Self::encode`]."
+
+[items.Process]
+code = "pub enum Process { #[default] Baseline, Optimized, Progressive(ProgressiveScript), }"
+doc = "The coding process the encoder writes ([`JpegEncoder::with_process`]). All three code the same quantized coefficients, so the decoded image is identical whichever is chosen; they differ in stream structure and size."
+setting = false
+
+[items.ProgressiveScript]
+code = "pub enum ProgressiveScript { #[default] Libjpeg = 0, Mozjpeg = 1, }"
+doc = "The scan script a progressive stream is coded with ([`Process::Progressive`]). Both scripts deliver every coefficient bit, so the decoded image is identical to the baseline encoding of the same input whichever is chosen; they differ only in how the coefficients are split into scans, and therefore in stream size and in how a progressive preview refines. The discriminants are permanent and append-only (the workspace C-ABI contract for fieldless enums)."
+setting = false
+
+[items.RdOptimization]
+code = "pub enum RdOptimization { #[default] None = 0, Trellis = 1, TrellisAdaptive = 2, }"
+doc = "Rate–distortion optimization mode ([`JpegEncoder::with_rd_optimization`]): how quantized coefficients are chosen from the DCT output. The discriminants are permanent and append-only (the workspace C-ABI contract for fieldless enums); future refinements are new variants, never renumberings."
+setting = false
+
+[cited]

@@ -1,0 +1,36 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+image = "0.25.10"
+image-webp = "0.2.5"
+
+[about.image]
+release = "0.25.10"
+license = "MIT OR Apache-2.0"
+
+[about.image-webp]
+release = "0.2.5"
+license = "MIT OR Apache-2.0"
+
+[items."EncoderParams::default"]
+code = "impl Default for EncoderParams { fn default() -> Self { Self { use_predictor_transform: true, use_lossy: false, lossy_quality: 95, } } }"
+setting = false
+
+[items."EncoderParams::lossy_quality"]
+code = "pub lossy_quality: u8"
+doc = "A quality value for the lossy encoding that must be between 0 and 100. Defaults to 95."
+
+[items."EncoderParams::use_lossy"]
+code = "pub use_lossy: bool"
+doc = "Use the lossy encoding to encode the image using the VP8 compression format."
+
+[items."EncoderParams::use_predictor_transform"]
+code = "pub use_predictor_transform: bool"
+doc = "Use a predictor transform. Enabled by default."
+
+[items."WebPEncoder::new_lossless"]
+code = "pub fn new_lossless(w: W) -> Self { Self { inner: image_webp::WebPEncoder::new(w), } }"
+doc = 'Create a new encoder that writes its output to `w`. Uses "VP8L" lossless encoding.'
+setting = false
+
+[cited]

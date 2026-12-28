@@ -1,53 +1,54 @@
 use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
 use gamut_core::{Dimensions, EncodeImage, ImageRef, Rgb8};
-use gamut_webp::{Effort, WebpConfig, WebpEncoder};
-use std::num::NonZeroUsize;
+use gamut_webp::{Effort, LosslessPreset, NearLossless, WebpConfig, WebpEncoder};
+use std::path::Path;
 
-struct GamutWebpLosslessEncodeBench;
+benchmark_harness::settings! {
+    // Sets quality and method, like `cwebp -z`. Those that are given too win.
+    preset: u8, "upstream:WebpConfig::with_lossless_preset", 0..=9;
+    // How long to search, not how close to the photo.
+    quality: u8, "upstream:WebpConfig::quality", 0..=100;
+    method: u8, "upstream:WebpConfig::effort", 0..=6;
+    // Changes pixels: 99 a little, 0 the most.
+    near_lossless: u8, "upstream:WebpConfig::near_lossless", 0..=99;
+}
 
-struct BenchContext {
-    rgb: Vec<u8>,
-    dims: Dimensions,
+struct Encoder {
+    photo: Rgb,
     encoder: WebpEncoder,
 }
 
-impl BenchmarkImplementation for GamutWebpLosslessEncodeBench {
-    fn name(&self) -> &'static str {
-        "gamut-webp-lossless-encode"
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, threads: Threads) -> Result<Self> {
+        let mut config = WebpConfig::default(); // lossless
+        config.threads = threads.non_zero();
+        if let Some(level) = settings.preset {
+            let preset = LosslessPreset::from_level(level).context("no such preset")?;
+            config = config.with_lossless_preset(preset);
+        }
+        if let Some(level) = settings.method {
+            config.effort = Effort::from_level(level).context("no such method")?;
+        }
+        if let Some(strength) = settings.near_lossless {
+            config.near_lossless = Some(NearLossless::new(strength)?);
+        }
+        benchmark_harness::assign!(config, settings: quality);
+        Ok(Self {
+            photo: read_ppm(input)?,
+            encoder: WebpEncoder::from_config(config),
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        let dims = Dimensions::new(width, height)?;
-        // As in libwebp, lossless `quality` is a search budget, not a fidelity.
-        let mut config = WebpConfig::default();
-        config.quality = args.param_u32("quality", 100).min(100) as u8;
-        let effort = Effort::from_level(args.param_u32("method", 4).min(6) as u8)
-            .context("method out of range")?;
-        // `--threads 0` means all cores. The output does not depend on the count.
-        let threads = match args.threads {
-            0 => std::thread::available_parallelism()?,
-            n => NonZeroUsize::new(n).expect("n is non-zero"),
-        };
-        let encoder = WebpEncoder::from_config(config)
-            .with_effort(effort)
-            .with_threads(threads);
-        Ok(Box::new(BenchContext { rgb, dims, encoder }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let image = ImageRef::<Rgb8>::new(&ctx.rgb, ctx.dims)?;
-        ctx.encoder
-            .encode_to_vec(image)
-            .context("gamut-webp-lossless-encode failed")
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let size = Dimensions::new(self.photo.width, self.photo.height)?;
+        let image = ImageRef::<Rgb8>::new(&self.photo.pixels, size)?;
+        Ok(self.encoder.encode_to_vec(image)?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(GamutWebpLosslessEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

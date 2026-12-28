@@ -1,76 +1,81 @@
-use anyhow::Result;
-use benchmark_harness::{Args, BenchmarkImplementation};
+use anyhow::{Result, ensure};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
+use oxipng::{BitDepth, ColorType, Deflater, FilterStrategy, Options, RawImage, ZopfliOptions};
+use std::num::NonZeroU64;
+use std::path::Path;
 
-struct OxipngEncodeBench;
-
-struct BenchContext {
-    rgb: Vec<u8>,
-    width: u32,
-    height: u32,
-    level: Option<u8>, // None => max_compression (-o max)
-    zopfli: bool,
-    interlace: bool,
+benchmark_harness::settings! {
+    // Sets the filters and compression below. Those that are given too win.
+    level: u8, "upstream:Options::from_preset", 0..=6;
+    compression: u8, "upstream:Options::deflater Deflater", 0..=12;
+    // Use Zopfli, with this many iterations.
+    zopfli: u64, "upstream:Options::deflater Deflater", 1..=1000;
+    // Try only this filter.
+    filter: FilterStrategy, "upstream:Options::filters", {
+        "none" => FilterStrategy::NONE,
+        "sub" => FilterStrategy::SUB,
+        "up" => FilterStrategy::UP,
+        "average" => FilterStrategy::AVERAGE,
+        "paeth" => FilterStrategy::PAETH,
+        "min-sum" => FilterStrategy::MinSum,
+        "entropy" => FilterStrategy::Entropy,
+        "bigrams" => FilterStrategy::Bigrams,
+        "big-ent" => FilterStrategy::BigEnt,
+    };
+    fast_evaluation: bool, "upstream:Options::fast_evaluation";
+    interlace: bool, "upstream:Options::interlace";
 }
 
-impl BenchmarkImplementation for OxipngEncodeBench {
-    fn name(&self) -> &'static str {
-        "oxipng-encode"
-    }
+struct Encoder {
+    photo: Rgb,
+    options: Options,
+}
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        // oxipng's quality-relevant axis is its optimization level: 0..=6 -> from_preset,
-        // "max" -> max_compression(). Default -o 2 matches oxipng's own default.
-        let level = match args.param_str("level", "2").as_str() {
-            "max" => None,
-            other => Some(other.parse::<u8>().unwrap_or(2).min(6)),
-        };
-        // DEFLATE backend: libdeflate (fast, default) vs Zopfli (much slower, smaller).
-        let zopfli = args.param_str("deflate", "libdeflate") == "zopfli";
-        let interlace = args.param_bool("interlace", false);
-        Ok(Box::new(BenchContext {
-            rgb,
-            width,
-            height,
-            level,
-            zopfli,
-            interlace,
-        }))
-    }
+impl Codec for Encoder {
+    type Settings = Settings;
 
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let mut opts = match ctx.level {
-            Some(n) => oxipng::Options::from_preset(n),
-            None => oxipng::Options::max_compression(),
-        };
-        if ctx.zopfli {
-            opts.deflater = oxipng::Deflater::Zopfli(Default::default());
+    fn prepare(input: &Path, settings: Settings, _: Threads) -> Result<Self> {
+        let mut options = settings
+            .level
+            .map_or_else(Options::default, Options::from_preset);
+        ensure!(
+            settings.compression.is_none() || settings.zopfli.is_none(),
+            "give either compression or zopfli"
+        );
+        if let Some(compression) = settings.compression {
+            options.deflater = Deflater::Libdeflater { compression };
         }
-        opts.interlace = Some(ctx.interlace);
+        if let Some(iteration_count) = settings.zopfli.and_then(NonZeroU64::new) {
+            options.deflater = Deflater::Zopfli(ZopfliOptions {
+                iteration_count,
+                ..Default::default()
+            });
+        }
+        if let Some(filter) = settings.filter.clone() {
+            options.filters = std::iter::once(filter).collect();
+        }
+        benchmark_harness::assign!(options, settings: fast_evaluation, interlace);
+        Ok(Self {
+            photo: read_ppm(input)?,
+            options,
+        })
+    }
 
-        // RawImage encodes an optimized PNG directly from raw pixels (no baseline PNG
-        // needed); it consumes the Vec, so clone the prepared pixels each iteration -- a
-        // pixel memcpy that is negligible next to oxipng's filter/deflate trials.
-        let raw = oxipng::RawImage::new(
-            ctx.width,
-            ctx.height,
-            oxipng::ColorType::RGB {
+    fn run(&mut self) -> Result<Vec<u8>> {
+        // RawImage takes the pixels. Copying them is quick next to the rest.
+        let image = RawImage::new(
+            self.photo.width,
+            self.photo.height,
+            ColorType::RGB {
                 transparent_color: None,
             },
-            oxipng::BitDepth::Eight,
-            ctx.rgb.clone(),
-        )
-        .map_err(|e| anyhow::anyhow!("oxipng RawImage failed: {e}"))?;
-
-        raw.create_optimized_png(&opts)
-            .map_err(|e| anyhow::anyhow!("oxipng optimize failed: {e}"))
+            BitDepth::Eight,
+            self.photo.pixels.clone(),
+        )?;
+        Ok(image.create_optimized_png(&self.options)?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(OxipngEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

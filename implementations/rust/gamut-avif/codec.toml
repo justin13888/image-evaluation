@@ -1,0 +1,21 @@
+format = "avif"
+language = "rust"
+about = "AVIF in pure Rust. Its API is not frozen yet. Its conversion to RGB is its own and can differ by one level."
+# Whether it can use more than one, at this version and as built here.
+threads = "Only for images split into tiles, which is off unless asked"
+
+[[upstream]]
+crate = "gamut-avif"
+types = ["AvifEncoder", "AvifDecoder"]
+bodies = ["AvifMode"]
+cited = ["STATUS.md"]
+
+[excluded]
+"AvifDecoder::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"AvifEncoder::with_{backend,threads}" = "Set by the benchmark."
+"AvifEncoder::with_{alpha_mode,alpha_quality,opaque_alpha}" = "The photos are opaque."
+"AvifEncoder::with_{c2pa*,exif,xmp,icc_profile,thumbnail,orientation,pixel_aspect_ratio,clean_aperture,content_light_level,mastering_display,primaries,transfer}" = "Describes the picture."
+
+[[tuned_on]]
+metric = "SSIMULACRA2 and PSNR"
+source = "gamut-avif/STATUS.md"

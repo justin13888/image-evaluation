@@ -12,9 +12,8 @@ from typing import Any, Dict, Optional
 from bench_lib.paths import PROJECT_ROOT
 from bench_lib.toolchain import compiler_env
 
-VENDOR_COMMON = os.path.join(PROJECT_ROOT, "vendor", "install", "common")
-VENDOR_MOZJPEG = os.path.join(PROJECT_ROOT, "vendor", "install", "mozjpeg")
-VENDOR_LIBJPEG_TURBO = os.path.join(PROJECT_ROOT, "vendor", "install", "libjpeg-turbo")
+# Computes the metrics. From crates.io, installed into target/bin.
+IQA_CLI_VERSION = "1.2.1"
 
 
 def get_system_info() -> Dict[str, Any]:
@@ -273,104 +272,25 @@ def get_compiler_versions() -> Dict[str, str]:
     return versions
 
 
-def detect_mimalloc_version() -> str:
-    """Parse mimalloc version from the vendored header (MI_MALLOC_VERSION)."""
+def _mimalloc_version() -> str:
     header = os.path.join(PROJECT_ROOT, "vendor", "mimalloc", "include", "mimalloc.h")
-    try:
-        with open(header) as f:
-            for line in f:
-                if "MI_MALLOC_VERSION" in line and "#define" in line:
-                    # major + 2 digits minor + 2 digits patch, e.g. 30703 = 3.7.3
-                    raw = int(line.split()[2])
-                    return f"{raw // 10000}.{raw // 100 % 100}.{raw % 100}"
-    except Exception:
-        pass
-    return "unknown"
-
-
-def _detect_jpegli_version() -> str:
-    """jpegli publishes no releases, so identify it by its vendored commit."""
-    try:
-        sha = subprocess.check_output(
-            ["git", "-C", PROJECT_ROOT, "ls-tree", "HEAD", "vendor/jpegli"], text=True
-        ).split()[2]
-        return f"git-{sha[:12]}"
-    except Exception:
+    found = re.search(r"#define MI_MALLOC_VERSION\s+(\d+)", _read(header) or "")
+    if not found:
         return "unknown"
+    raw = int(found[1])  # 30703 is 3.7.3
+    return f"{raw // 10000}.{raw // 100 % 100}.{raw % 100}"
 
 
-def _find_pc_file(prefix: str, module_name: str) -> Optional[str]:
-    """Search for <module_name>.pc under a vendor install prefix.
-
-    Checks the three standard pkgconfig locations first, then falls back to a
-    glob over multiarch lib paths (e.g. lib/x86_64-linux-gnu/pkgconfig) that
-    Meson may use on Debian/Ubuntu even with a custom --prefix.
-    """
-    pc_name = f"{module_name}.pc"
-    for subdir in ("lib/pkgconfig", "lib64/pkgconfig", "share/pkgconfig"):
-        candidate = os.path.join(prefix, subdir, pc_name)
-        if os.path.exists(candidate):
-            return candidate
-    # Multiarch fallback: lib/<triplet>/pkgconfig/<module>.pc
-    for candidate in glob.glob(os.path.join(prefix, "lib", "*", "pkgconfig", pc_name)):
-        return candidate
-    return None
-
-
-def _parse_pc_version(pc_path: str) -> str:
-    """Extract Version from a .pc file."""
+def get_tool_versions() -> dict[str, str]:
+    """What every codec is linked with and measured by. The codecs themselves are in
+    their ``upstream.lock``."""
     try:
-        with open(pc_path) as f:
-            for line in f:
-                if line.startswith("Version:"):
-                    return line.split(":", 1)[1].strip()
-    except Exception:
-        pass
-    return "unknown"
-
-
-def get_library_versions() -> Dict[str, str]:
-    """Attempt to determine versions of image libraries."""
-    libraries = {}
-
-    # Libraries installed under VENDOR_COMMON
-    common_libs = [
-        ("libpng", "libpng"),
-        ("libwebp", "libwebp"),
-        ("libavif", "libavif"),
-        ("dav1d", "dav1d"),
-        ("libjxl", "libjxl"),
-        ("spng", "libspng"),
-        ("aom", "aom"),
-        ("svt-av1", "SvtAv1Enc"),
-        ("libgav1", "libgav1"),
-        ("zlib", "zlib"),
-    ]
-    for display_name, module_name in common_libs:
-        pc = _find_pc_file(VENDOR_COMMON, module_name)
-        libraries[display_name] = _parse_pc_version(pc) if pc else "unknown"
-
-    # libjpeg-turbo installs to its own prefix; .pc module is libturbojpeg
-    pc = _find_pc_file(VENDOR_LIBJPEG_TURBO, "libturbojpeg")
-    libraries["libjpeg-turbo"] = _parse_pc_version(pc) if pc else "unknown"
-
-    # mozjpeg installs to its own prefix; .pc module is libjpeg
-    pc = _find_pc_file(VENDOR_MOZJPEG, "libjpeg")
-    libraries["mozjpeg"] = _parse_pc_version(pc) if pc else "unknown"
-
-    libraries["jpegli"] = _detect_jpegli_version()
-
-    libraries["mimalloc"] = detect_mimalloc_version()
-    libraries["hyperfine"] = "unknown"
-
-    try:
-        hf_version = (
-            subprocess.check_output(["hyperfine", "--version"]).decode().strip()
-        )
-        libraries["hyperfine"] = (
-            hf_version.split()[1] if len(hf_version.split()) > 1 else hf_version
-        )
-    except Exception:
-        pass
-
-    return libraries
+        out = subprocess.check_output(["hyperfine", "--version"], text=True)
+        hyperfine = out.split()[1]
+    except OSError, subprocess.SubprocessError, IndexError:
+        hyperfine = "none"
+    return {
+        "mimalloc": _mimalloc_version(),
+        "hyperfine": hyperfine,
+        "iqa-cli": IQA_CLI_VERSION,
+    }

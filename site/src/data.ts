@@ -1,120 +1,7 @@
-export interface SizeRow {
-  encoder: string;
-  format: string;
-  series: "main" | "effort";
-  tuned_on: string;
-  against: string;
-  band: string;
-  verdict: "smaller" | "larger" | "no clear difference" | "too few images";
-  ssimulacra2_percent: number | null;
-  ssimulacra2_low: number | null;
-  ssimulacra2_high: number | null;
-  ssimulacra2_images: string;
-  iw_ssim_percent: number | null;
-  iw_ssim_low: number | null;
-  iw_ssim_high: number | null;
-  iw_ssim_images: string;
-  butteraugli_percent: number | null;
-  butteraugli_low: number | null;
-  butteraugli_high: number | null;
-  butteraugli_images: string | null;
-}
-export interface Band {
-  name: string;
-  low: number;
-  high: number;
-  metrics: string[];
-}
-export interface Photo {
-  camera: string;
-  file: string;
-  sensor?: string;
-  cfa?: string;
-  iso?: number;
-  recording?: string;
-  scene?: string;
-}
-export interface SpeedRow {
-  codec: string;
-  format: string;
-  operation: "encode" | "decode";
-  setting: string;
-  megapixels_per_second: number;
-  spread_percent: number;
-  bytes_per_pixel: number | null;
-  images: number;
-}
+export type * from "./tables.ts";
+import type { Band, CodecRow, SizeRow } from "./tables.ts";
+
 export type Metric = "ssimulacra2" | "iw_ssim" | "butteraugli" | "psnr";
-export interface RdPoint extends Record<Metric, number | null> {
-  photo: string;
-  encoder: string;
-  format: string;
-  setting: string;
-  bpp: number;
-}
-export interface QualityPoint {
-  encoder: string;
-  format: string;
-  against: string;
-  ssimulacra2: number;
-  percent: number;
-  images: string;
-}
-export interface LosslessRow {
-  encoder: string;
-  format: string;
-  setting: string;
-  verdict: "identical" | "pixels changed" | "failed";
-  identical: string;
-  bpp: number | null;
-  images: string;
-}
-export interface LosslessCheck {
-  encoder: string;
-  format: string;
-  files: number;
-  identical: number;
-  pixels_changed: number;
-  failed: number;
-}
-export interface DecoderRow {
-  decoder: string;
-  format: string;
-  input: "lossless" | "lossy";
-  verdict: "exact" | "differs, as the format allows" | "not checked" | "wrong pixels" | "failed";
-  exact: string | null;
-  largest_rgb_difference: number | null;
-  lowest_psnr: number | null;
-}
-export interface RunData {
-  run: {
-    dataset: string;
-    dataset_description: string;
-    dataset_homepage: string;
-    dataset_license: string;
-    processing: string[];
-    photos: Photo[];
-    images: number;
-    image_names: string[];
-    measurements: number;
-    date: string;
-    commit: string;
-    cpu: string;
-    virtual_machine: boolean | null;
-    libraries: Record<string, string>;
-    limits: string[];
-  };
-  bands: Band[];
-  targets: Record<string, { tuned_on: string; evidence: string }>;
-  rate_distortion: RdPoint[];
-  sizes: SizeRow[];
-  sizes_in_format: SizeRow[];
-  by_quality: QualityPoint[];
-  lossless: LosslessRow[];
-  lossless_checks: LosslessCheck[];
-  speed: SpeedRow[];
-  decoders: DecoderRow[];
-}
 
 const FORMATS: Record<string, string> = {
   jpeg: "JPEG",
@@ -126,16 +13,26 @@ const FORMATS: Record<string, string> = {
 export const FORMAT_ORDER = ["jpeg", "webp", "avif", "jxl", "png"];
 export const formatName = (format: string) => FORMATS[format] ?? format;
 
-/** What most software already uses for each format. */
-export const USUAL = ["mozjpeg-encode", "libwebp-encode", "libavif-encode", "libjxl-encode"];
-/** `jpegli-encode@xyb` is a setting of `jpegli-encode`. */
+/** What follows an @ is a setting of the encoder before it. */
 export const baseEncoder = (id: string) => id.split("@")[0] ?? id;
 
-/** `jpegli-encode@xyb` is shown as `jpegli (xyb)`. */
+/** `name-encode@setting` is shown as `name (setting)`. */
 export function encoderName(id: string): string {
   const [base = id, variant] = id.split("@");
   const name = base.replace(/-(en|de)code$/, "").replace(/-lossless$/, "");
   return variant ? `${name} (${variant})` : name;
+}
+
+/** Shown in the encoder comparisons. Faster and slower settings are on the speed page. */
+export const compared = (row: SizeRow) => row.role !== "speed";
+
+/** How measuring something went, in words. */
+export function outcome({ measured, over_limit, failed }: CodecRow, limit: number): string {
+  const parts = [];
+  if (over_limit > 0) parts.push(`${over_limit} over ${limit} s`);
+  if (failed > 0) parts.push(`${failed} failed`);
+  if (parts.length === 0) return "✓ all measured";
+  return `${measured} measured, ${parts.join(", ")}`;
 }
 
 /** The range of the results a reader should look at first: photos on the web. */

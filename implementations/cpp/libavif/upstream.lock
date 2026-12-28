@@ -1,0 +1,1034 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+aom = "b141d9c45db236335351c8a4b2a14b3ade27c937"
+libavif = "c5240fc79fe5c2407e10afd35f5505ef6333ea49"
+
+[about.aom]
+release = "3.15.3"
+license = "BSD-2-Clause"
+
+[about.libavif]
+release = "1.4.2"
+license = "BSD-2-Clause"
+
+[items.AOME_GET_LAST_QUANTIZER]
+code = "AOME_GET_LAST_QUANTIZER = AOME_SET_STATIC_THRESHOLD + 2"
+doc = '\brief Codec control function to get last quantizer chosen by the encoder, int* parameter Return value uses internal quantizer scale defined by the codec. 19'
+
+[items.AOME_GET_LAST_QUANTIZER_64]
+code = "AOME_GET_LAST_QUANTIZER_64 = 20"
+doc = '\brief Codec control function to get last quantizer chosen by the encoder, int* parameter Return value uses the 0..63 scale as used by the rc_*_quantizer config parameters.'
+
+[items.AOME_GET_LOOPFILTER_LEVEL]
+code = "AOME_GET_LOOPFILTER_LEVEL = 150"
+doc = '\brief Codec control function to get the loopfilter chosen by the encoder, int* parameter'
+
+[items.AOME_SET_ACTIVEMAP]
+code = "AOME_SET_ACTIVEMAP = 9"
+doc = '\brief Codec control function to pass an Active map to encoder, aom_active_map_t* parameter.'
+
+[items.AOME_SET_ARNR_MAXFRAMES]
+code = "AOME_SET_ARNR_MAXFRAMES = 21"
+doc = '\brief Codec control function to set the max no of frames to create arf, unsigned int parameter'
+
+[items.AOME_SET_ARNR_STRENGTH]
+code = "AOME_SET_ARNR_STRENGTH = 22"
+doc = '\brief Codec control function to set the filter strength for the arf, unsigned int parameter'
+
+[items.AOME_SET_CPUUSED]
+code = "AOME_SET_CPUUSED = 13"
+doc = '\brief Codec control function to set encoder internal speed settings, int parameter Changes in this value influences the complexity of algorithms used in encoding process, values greater than 0 will increase encoder speed at the expense of quality. Valid range: 0..12. 0 runs the slowest, and 12 runs the fastest; quality improves as speed decreases (since more compression possibilities are explored). NOTE: 10 - 12 are only allowed in AOM_USAGE_REALTIME. In AOM_USAGE_GOOD_QUALITY and AOM_USAGE_ALL_INTRA, 9 is the highest allowed value. However, AOM_USAGE_GOOD_QUALITY treats 7..9 the same as 6. Also, AOM_USAGE_REALTIME treats 0..4 the same as 5.'
+
+[items.AOME_SET_CQ_LEVEL]
+code = "AOME_SET_CQ_LEVEL = 25"
+doc = '\brief Codec control function to set constrained / constant quality level, unsigned int parameter Valid range: 0..63 \attention For this value to be used aom_codec_enc_cfg_t::rc_end_usage must be set to #AOM_CQ or #AOM_Q.'
+
+[items.AOME_SET_ENABLEAUTOALTREF]
+code = "AOME_SET_ENABLEAUTOALTREF = 14"
+doc = '\brief Codec control function to enable automatic set and use arf frames, unsigned int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AOME_SET_ENABLEAUTOBWDREF]
+code = "AOME_SET_ENABLEAUTOBWDREF = 57"
+doc = '\brief Codec control function to enable automatic set and use of bwd-pred frames, unsigned int parameter - 0 = disable (default) - 1 = enable'
+
+[items.AOME_SET_MAX_INTRA_BITRATE_PCT]
+code = "AOME_SET_MAX_INTRA_BITRATE_PCT = 26"
+doc = '''\brief Codec control function to set max data rate for intra frames, unsigned int parameter This value controls additional clamping on the maximum size of a keyframe. It is expressed as a percentage of the average per-frame bitrate, with the special (and default) value 0 meaning unlimited, or no additional clamping beyond the codec's built-in algorithm. For example, to allocate no more than 4.5 frames worth of bitrate to a keyframe, set this to 450.'''
+
+[items.AOME_SET_NUMBER_SPATIAL_LAYERS]
+code = "AOME_SET_NUMBER_SPATIAL_LAYERS = 27"
+doc = '\brief Codec control function to set number of spatial layers, int parameter Valid range: \li When using #AV1E_SET_SVC_REF_FRAME_CONFIG: [1, #AOM_MAX_SS_LAYERS] \li When \em not using #AV1E_SET_SVC_REF_FRAME_CONFIG: [1, 3]'
+
+[items.AOME_SET_ROI_MAP]
+code = "AOME_SET_ROI_MAP = 8"
+doc = '\brief Codec control function to pass an ROI map to encoder, aom_roi_map_t* parameter.'
+
+[items.AOME_SET_SCALEMODE]
+code = "AOME_SET_SCALEMODE = 11"
+doc = '\brief Codec control function to set encoder scaling mode for the next frame to be coded, aom_scaling_mode_t* parameter.'
+
+[items.AOME_SET_SHARPNESS]
+code = "AOME_SET_SHARPNESS = AOME_SET_ENABLEAUTOALTREF + 2"
+doc = '\brief Codec control function to set the sharpness parameter, unsigned int parameter. This parameter controls the level at which rate-distortion optimization of transform coefficients favors sharpness in the block. Valid range: 0..7. The default is 0. Values 1-7 will avoid eob and skip block optimization and will change rdmult in favor of block sharpness. In all-intra mode: it also sets the `loop_filter_sharpness` syntax element in the bitstream. Larger values increasingly reduce how much the filtering can change the sample values on block edges to favor perceived sharpness. 16'
+
+[items.AOME_SET_SPATIAL_LAYER_ID]
+code = "AOME_SET_SPATIAL_LAYER_ID = 12"
+doc = '\brief Codec control function to set encoder spatial layer id, int parameter. Spatial layer id must be within valid range of 0 to the allowed number of spatial layers, set via the control AV1E_SET_SVC_PARAMS, or via AOME_SET_NUMBER_SPATIAL_LAYERS.'
+
+[items.AOME_SET_STATIC_THRESHOLD]
+code = "AOME_SET_STATIC_THRESHOLD = 17"
+doc = '\brief Codec control function to set the threshold for MBs treated static, unsigned int parameter'
+
+[items.AOME_SET_TUNING]
+code = "AOME_SET_TUNING = AOME_SET_ARNR_STRENGTH + 2"
+doc = '\brief Codec control function to set visual tuning, aom_tune_metric (int) parameter The default is AOM_TUNE_PSNR. 24'
+
+[items.AOME_SET_VALIDATE_HBD_INPUT]
+code = "AOME_SET_VALIDATE_HBD_INPUT = 175"
+doc = '\brief Codec control function to validate HBD input, int parameter. AV1 allows the encoder to validate the high bitdepth (HBD) input and ensure that every pixel is within the valid range. To disable/enable, set this parameter to 0/1. The default value is set to be 1.'
+
+[items.AOME_USE_REFERENCE]
+code = "AOME_USE_REFERENCE = 7"
+doc = '\brief Codec control function to set which reference frame encoder can use, int parameter.'
+
+[items.AV1E_ENABLE_EXT_TILE_DEBUG]
+code = "AV1E_ENABLE_EXT_TILE_DEBUG = 135"
+doc = '\brief Codec control function to enable EXT_TILE_DEBUG in AV1 encoder, unsigned int parameter - 0 = disable (default) - 1 = enable \note This is only used in lightfield example test.'
+
+[items.AV1E_ENABLE_MOTION_VECTOR_UNIT_TEST]
+code = "AV1E_ENABLE_MOTION_VECTOR_UNIT_TEST = 110"
+doc = '\brief Codec control function to enable the extreme motion vector unit test, unsigned int parameter - 0 = off - 1 = MAX_EXTREME_MV - 2 = MIN_EXTREME_MV \note This is only used in motion vector unit test.'
+
+[items.AV1E_ENABLE_RATE_GUIDE_DELTAQ]
+code = "AV1E_ENABLE_RATE_GUIDE_DELTAQ = 160"
+doc = '\brief Codec control to enable the rate distribution guided delta quantization in all intra mode, unsigned int parameter - 0 = disable (default) - 1 = enable \attention This feature requires --deltaq-mode=3, also an input file which contains rate distribution for each 16x16 block, passed in by --rate-distribution-info=rate_distribution.txt.'
+
+[items.AV1E_ENABLE_SB_MULTIPASS_UNIT_TEST]
+code = "AV1E_ENABLE_SB_MULTIPASS_UNIT_TEST = 136"
+doc = '\brief Codec control function to enable the superblock multipass unit test in AV1 to ensure that the encoder does not leak state between different passes. unsigned int parameter. - 0 = disable (default) - 1 = enable \note This is only used in sb_multipass unit test.'
+
+[items.AV1E_ENABLE_SB_QP_SWEEP]
+code = "AV1E_ENABLE_SB_QP_SWEEP = 158"
+doc = '\brief Codec control function to enable the superblock level qp sweep in AV1 to ensure that end-to-end test runs well, unsigned int parameter. - 0 = disable (default) - 1 = enable \note This is only used in sb_qp_sweep unit test.'
+
+[items.AV1E_GET_ACTIVEMAP]
+code = "AV1E_GET_ACTIVEMAP = 51"
+doc = '\brief Codec control function to get an active map back from the encoder, aom_active_map_t* parameter'
+
+[items.AV1E_GET_BASELINE_GF_INTERVAL]
+code = "AV1E_GET_BASELINE_GF_INTERVAL = 139"
+doc = '\brief Control to get baseline gf interval'
+
+[items.AV1E_GET_GOP_INFO]
+code = "AV1E_GET_GOP_INFO = 174"
+doc = '\brief Codec control function to get GOP structure from the encoder. args: a pointer to aom_gop_info_t \attention Experimental. Not part of the stable API.'
+
+[items.AV1E_GET_HIGH_MOTION_CONTENT_SCREEN_RTC]
+code = "AV1E_GET_HIGH_MOTION_CONTENT_SCREEN_RTC = 167"
+doc = '\brief Codec control to get the high motion content flag, used for screen content realtime (RTC) encoding, int * parameter. Returns an integer. 1 means high motion content flag is set to 1, 0 means set to 0.'
+
+[items.AV1E_GET_LUMA_CDEF_STRENGTH]
+code = "AV1E_GET_LUMA_CDEF_STRENGTH = 162"
+doc = '\brief Codec control to get the CDEF strength for Y / luma plane, int * parameter. Returns an integer array of CDEF_MAX_STRENGTHS elements.'
+
+[items.AV1E_GET_NUM_OPERATING_POINTS]
+code = "AV1E_GET_NUM_OPERATING_POINTS = 156"
+doc = '\brief Codec control function to get the number of operating points. int* parameter.'
+
+[items.AV1E_GET_SEQ_LEVEL_IDX]
+code = "AV1E_GET_SEQ_LEVEL_IDX = 55"
+doc = '\brief Codec control function to get sequence level index for each operating point. int* parameter. There can be at most 32 operating points. The results will be written into a provided integer array of sufficient size.'
+
+[items.AV1E_GET_TARGET_SEQ_LEVEL_IDX]
+code = "AV1E_GET_TARGET_SEQ_LEVEL_IDX = 155"
+doc = '\brief Codec control function to get the target sequence level index for each operating point. int* parameter. There can be at most 32 operating points. The results will be written into a provided integer array of sufficient size. If a target level is not set, the result will be 31. Please refer to https://aomediacodec.github.io/av1-spec/#levels for more details on level definitions and indices.'
+
+[items.AV1E_SET_ALLOW_REF_FRAME_MVS]
+code = "AV1E_SET_ALLOW_REF_FRAME_MVS = 85"
+doc = '\brief Codec control function to set temporal mv prediction enabling/disabling at frame level, int parameter \attention If AV1E_SET_ENABLE_REF_FRAME_MVS is 0, then this flag is forced to 0. - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ALLOW_WARPED_MOTION]
+code = "AV1E_SET_ALLOW_WARPED_MOTION = 97"
+doc = '\brief Codec control function to turn on / off warped motion usage at frame level, int parameter \attention If AV1E_SET_ENABLE_WARPED_MOTION is 0, then this flag is forced to 0. - 0 = disable - 1 = enable (default) \note Excluded from CONFIG_REALTIME_ONLY build.'
+
+[items.AV1E_SET_AQ_MODE]
+code = "AV1E_SET_AQ_MODE = 40"
+doc = '\brief Codec control function to set adaptive quantization mode, unsigned int parameter AV1 has a segment based feature that allows encoder to adaptively change quantization parameter for each segment within a frame to improve the subjective quality. This control makes encoder operate in one of the several AQ modes supported. - 0 = disable (default) - 1 = variance - 2 = complexity - 3 = cyclic refresh'
+
+[items.AV1E_SET_AUTO_INTRA_TOOLS_OFF]
+code = "AV1E_SET_AUTO_INTRA_TOOLS_OFF = 151"
+doc = '\brief Codec control to automatically turn off several intra coding tools, unsigned int parameter - 0 = do not use the feature - 1 = enable the automatic decision to turn off several intra tools'
+
+[items.AV1E_SET_AUTO_TILES]
+code = "AV1E_SET_AUTO_TILES = 166"
+doc = '\brief Codec control to set auto tiling, unsigned int parameter. Value of 1 means encoder will set number of tile_columns and tile_rows, based on the number of threads and resolution. This will override any settings set via SET_TILE_COLUMNS/ROWS. If the value is 0 no change is done, the previous setting (if any) for tile_columns/rows is preserved.'
+
+[items.AV1E_SET_BITRATE_ONE_PASS_CBR]
+code = "AV1E_SET_BITRATE_ONE_PASS_CBR = 163"
+doc = '\brief Codec control to set the target bitrate in kilobits per second, unsigned int parameter. For 1 pass CBR mode, single layer encoding. This controls replaces the call aom_codec_enc_config_set(&codec, &cfg) when only target bitrate is changed, and so is much cheaper as it bypasses a lot of unneeded code checks.'
+
+[items.AV1E_SET_CDF_UPDATE_MODE]
+code = "AV1E_SET_CDF_UPDATE_MODE = 44"
+doc = '\brief Codec control function to set CDF update mode, unsigned int parameter - 0: no update - 1: update on every frame (default) - 2: selectively update'
+
+[items.AV1E_SET_CHROMA_SAMPLE_POSITION]
+code = "AV1E_SET_CHROMA_SAMPLE_POSITION = 48"
+doc = '\brief Codec control function to set chroma 4:2:0 sample position info, aom_chroma_sample_position_t parameter AOM_CSP_UNKNOWN is default'
+
+[items.AV1E_SET_CHROMA_SUBSAMPLING_X]
+code = "AV1E_SET_CHROMA_SUBSAMPLING_X = 116"
+doc = '\brief Sets the chroma subsampling x value, unsigned int parameter'
+
+[items.AV1E_SET_CHROMA_SUBSAMPLING_Y]
+code = "AV1E_SET_CHROMA_SUBSAMPLING_Y = 117"
+doc = '\brief Sets the chroma subsampling y value, unsigned int parameter'
+
+[items.AV1E_SET_COEFF_COST_UPD_FREQ]
+code = "AV1E_SET_COEFF_COST_UPD_FREQ = 126"
+doc = '\brief Control to set frequency of the cost updates for coefficients, unsigned int parameter - 0 = update at SB level (default) - 1 = update at SB row level in tile - 2 = update at tile level - 3 = turn off'
+
+[items.AV1E_SET_COLOR_PRIMARIES]
+code = "AV1E_SET_COLOR_PRIMARIES = 45"
+doc = '\brief Codec control function to set color space info, int parameter - 0 = For future use - 1 = BT.709 - 2 = Unspecified (default) - 3 = For future use - 4 = BT.470 System M (historical) - 5 = BT.470 System B, G (historical) - 6 = BT.601 - 7 = SMPTE 240 - 8 = Generic film (color filters using illuminant C) - 9 = BT.2020, BT.2100 - 10 = SMPTE 428 (CIE 1921 XYZ) - 11 = SMPTE RP 431-2 - 12 = SMPTE EG 432-1 - 13..21 = For future use - 22 = EBU Tech. 3213-E - 23 = For future use'
+
+[items.AV1E_SET_COLOR_RANGE]
+code = "AV1E_SET_COLOR_RANGE = 52"
+doc = '\brief Codec control function to set color range bit, int parameter - 0 = Limited range, 16..235 or HBD equivalent (default) - 1 = Full range, 0..255 or HBD equivalent'
+
+[items.AV1E_SET_DELTALF_MODE]
+code = "AV1E_SET_DELTALF_MODE = 108"
+doc = '\brief Codec control function to turn on/off loopfilter modulation when delta q modulation is enabled, unsigned int parameter. \attention AV1 only supports loopfilter modulation when delta q modulation is enabled as well.'
+
+[items.AV1E_SET_DELTAQ_MODE]
+code = "AV1E_SET_DELTAQ_MODE = 107"
+doc = '\brief Codec control function to set the delta q mode, unsigned int parameter AV1 supports a delta q mode feature, that allows modulating q per superblock. - 0 = deltaq signaling off - 1 = use modulation to maximize objective quality (default) - 2 = use modulation for local test - 3 = use modulation for key frame perceptual quality optimization - 4 = use modulation for user rating based perceptual quality optimization - 5 = use modulation for HDR video - 6 = use modulation for all intra using Variance Boost \attention Delta q modes 1-5 are unsupported and are silently ignored in non-RD mode. Non-RD mode is enabled by setting cpu-used >= 8 (all intra usage) and cpu-used >= 7 (realtime usage).'
+
+[items.AV1E_SET_DELTAQ_STRENGTH]
+code = "AV1E_SET_DELTAQ_STRENGTH = 148"
+doc = '\brief Set --deltaq-mode strength, where the value is a percentage, unsigned int parameter. Valid range: [0, 1000]'
+
+[items.AV1E_SET_DENOISE_BLOCK_SIZE]
+code = "AV1E_SET_DENOISE_BLOCK_SIZE = 115"
+doc = '\brief Sets the denoisers block size, unsigned int parameter'
+
+[items.AV1E_SET_DENOISE_NOISE_LEVEL]
+code = "AV1E_SET_DENOISE_NOISE_LEVEL = 114"
+doc = '\brief Sets the noise level, int parameter'
+
+[items.AV1E_SET_DISABLE_TRELLIS_QUANT]
+code = "AV1E_SET_DISABLE_TRELLIS_QUANT = 62"
+doc = '\brief Codec control function to encode without trellis quantization, unsigned int parameter - 0 = apply trellis quantization (default) - 1 = do not apply trellis quantization - 2 = disable trellis quantization in rd search - 3 = disable trellis quantization in estimate yrd'
+
+[items.AV1E_SET_DV_COST_UPD_FREQ]
+code = "AV1E_SET_DV_COST_UPD_FREQ = 142"
+doc = '\brief Control to set frequency of the cost updates for intrabc motion vectors, unsigned int parameter - 0 = update at SB level (default) - 1 = update at SB row level in tile - 2 = update at tile level - 3 = turn off'
+
+[items.AV1E_SET_ENABLE_1TO4_PARTITIONS]
+code = "AV1E_SET_ENABLE_1TO4_PARTITIONS = 75"
+doc = '\brief Codec control function to enable/disable 1:4 and 4:1 partitions, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_AB_PARTITIONS]
+code = "AV1E_SET_ENABLE_AB_PARTITIONS = 74"
+doc = '\brief Codec control function to enable/disable AB partitions, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_ADAPTIVE_SHARPNESS]
+code = "AV1E_SET_ENABLE_ADAPTIVE_SHARPNESS = 172"
+doc = '\brief Codec control to enable adaptive sharpness, which modulates sharpness based on frame QP, unsigned int parameter. Adaptive sharpness helps mitigate blocking artifacts in the low to medium quality range. - 0 = disable (default) - 1 = enable \note When adaptive sharpness is enabled, AOME_SET_SHARPNESS acts as a "maximum sharpness" value. Adaptive sharpness can still modulate effective sharpness between 0 and the maximum sharpness. As a consequence, adaptive sharpness only has effects when sharpness is greater than 0.'
+
+[items.AV1E_SET_ENABLE_ANGLE_DELTA]
+code = "AV1E_SET_ENABLE_ANGLE_DELTA = 106"
+doc = '\brief Codec control function to turn on/off intra angle delta, int parameter'
+
+[items.AV1E_SET_ENABLE_CDEF]
+code = "AV1E_SET_ENABLE_CDEF = 58"
+doc = '\brief Codec control function to encode with CDEF, unsigned int parameter CDEF is the constrained directional enhancement filter which is an in-loop filter aiming to remove coding artifacts - 0 = disable - 1 = enable for all frames (default) - 2 = disable for non-reference frames - 3 = enable adaptively based on frame qindex'
+
+[items.AV1E_SET_ENABLE_CFL_INTRA]
+code = "AV1E_SET_ENABLE_CFL_INTRA = 101"
+doc = '\brief Codec control function to turn on / off CFL uv intra mode usage, int parameter This will enable or disable usage of chroma-from-luma intra mode. - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_CHROMA_DELTAQ]
+code = "AV1E_SET_ENABLE_CHROMA_DELTAQ = 87"
+doc = '\brief Codec control function to turn on / off delta quantization in chroma planes for a sequence, int parameter - 0 = disable (default) - 1 = enable'
+
+[items.AV1E_SET_ENABLE_DIAGONAL_INTRA]
+code = "AV1E_SET_ENABLE_DIAGONAL_INTRA = 141"
+doc = '\brief Codec control function to turn on / off D45 to D203 intra mode usage, int parameter This will enable or disable usage of D45 to D203 intra modes, which are a subset of directional modes. This control has no effect if directional modes are disabled (AV1E_SET_ENABLE_DIRECTIONAL_INTRA set to 0). - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_DIFF_WTD_COMP]
+code = "AV1E_SET_ENABLE_DIFF_WTD_COMP = 92"
+doc = '\brief Codec control function to turn on / off difference weighted compound, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_DIRECTIONAL_INTRA]
+code = "AV1E_SET_ENABLE_DIRECTIONAL_INTRA = 145"
+doc = '\brief Codec control function to turn on / off directional intra mode usage, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_DIST_WTD_COMP]
+code = "AV1E_SET_ENABLE_DIST_WTD_COMP = 83"
+doc = '\brief Codec control function to turn on / off dist-wtd compound mode at sequence level, int parameter This will enable or disable distance-weighted compound mode. \attention If AV1E_SET_ENABLE_ORDER_HINT is 0, then this flag is forced to 0. - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_DNL_DENOISING]
+code = "AV1E_SET_ENABLE_DNL_DENOISING = 140"
+doc = '\brief Control to set encoding the denoised frame from denoise-noise-level - 0 = disabled/encode the original frame - 1 = enabled/encode the denoised frame (default)'
+
+[items.AV1E_SET_ENABLE_DUAL_FILTER]
+code = "AV1E_SET_ENABLE_DUAL_FILTER = 86"
+doc = '\brief Codec control function to turn on / off dual interpolation filter for a sequence, int parameter - 0 = disable - 1 = enable'
+
+[items.AV1E_SET_ENABLE_FILTER_INTRA]
+code = "AV1E_SET_ENABLE_FILTER_INTRA = 98"
+doc = '\brief Codec control function to turn on / off filter intra usage at sequence level, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_FLIP_IDTX]
+code = "AV1E_SET_ENABLE_FLIP_IDTX = 81"
+doc = '\brief Codec control function to turn on / off flip and identity transforms, int parameter This will enable or disable usage of flip and identity transform types in any direction. If enabled, this includes: - FLIPADST_DCT - DCT_FLIPADST - FLIPADST_FLIPADST - ADST_FLIPADST - FLIPADST_ADST - IDTX - V_DCT - H_DCT - V_ADST - H_ADST - V_FLIPADST - H_FLIPADST Valid values: - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_GLOBAL_MOTION]
+code = "AV1E_SET_ENABLE_GLOBAL_MOTION = 95"
+doc = '\brief Codec control function to turn on / off global motion usage for a sequence, int parameter - 0 = disable - 1 = enable (default) \note Excluded from CONFIG_REALTIME_ONLY build.'
+
+[items.AV1E_SET_ENABLE_INTERINTER_WEDGE]
+code = "AV1E_SET_ENABLE_INTERINTER_WEDGE = 93"
+doc = '\brief Codec control function to turn on / off interinter wedge compound, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_INTERINTRA_COMP]
+code = "AV1E_SET_ENABLE_INTERINTRA_COMP = 90"
+doc = '\brief Codec control function to turn on / off interintra compound for a sequence, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_INTERINTRA_WEDGE]
+code = "AV1E_SET_ENABLE_INTERINTRA_WEDGE = 94"
+doc = '\brief Codec control function to turn on / off interintra wedge compound, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_INTRABC]
+code = "AV1E_SET_ENABLE_INTRABC = 105"
+doc = '\brief Codec control function to turn on/off intra block copy mode, int parameter'
+
+[items.AV1E_SET_ENABLE_INTRA_EDGE_FILTER]
+code = "AV1E_SET_ENABLE_INTRA_EDGE_FILTER = 78"
+doc = '\brief Codec control function to turn on / off intra edge filter at sequence level, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_KEYFRAME_FILTERING]
+code = "AV1E_SET_ENABLE_KEYFRAME_FILTERING = 36"
+doc = '\brief Codec control function to enable temporal filtering on key frame, unsigned int parameter - 0 = disable - 1 = enable without overlay (default) - 2 = enable with overlay'
+
+[items.AV1E_SET_ENABLE_LOW_COMPLEXITY_DECODE]
+code = "AV1E_SET_ENABLE_LOW_COMPLEXITY_DECODE = 170"
+doc = '\brief Codec control to enable the low complexity decode mode, unsigned int parameter. Value of zero means this mode is disabled.'
+
+[items.AV1E_SET_ENABLE_MASKED_COMP]
+code = "AV1E_SET_ENABLE_MASKED_COMP = 88"
+doc = '\brief Codec control function to turn on / off masked compound usage (wedge and diff-wtd compound modes) for a sequence, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_OBMC]
+code = "AV1E_SET_ENABLE_OBMC = 61"
+doc = '\brief Codec control function to predict with OBMC mode, unsigned int parameter - 0 = disable - 1 = enable (default) \note Excluded from CONFIG_REALTIME_ONLY build.'
+
+[items.AV1E_SET_ENABLE_ONESIDED_COMP]
+code = "AV1E_SET_ENABLE_ONESIDED_COMP = 89"
+doc = '\brief Codec control function to turn on / off one sided compound usage for a sequence, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_ORDER_HINT]
+code = "AV1E_SET_ENABLE_ORDER_HINT = 79"
+doc = '\brief Codec control function to turn on / off frame order hint (int parameter). Affects: joint compound mode, motion field motion vector, ref frame sign bias - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_OVERLAY]
+code = "AV1E_SET_ENABLE_OVERLAY = 103"
+doc = '\brief Codec control function to turn on / off overlay frames for filtered ALTREF frames, int parameter This will enable or disable coding of overlay frames for filtered ALTREF frames. When set to 0, overlay frames are not used but show existing frame is used to display the filtered ALTREF frame as is. As a result the decoded frame rate remains the same as the display frame rate. The default is 1.'
+
+[items.AV1E_SET_ENABLE_PAETH_INTRA]
+code = "AV1E_SET_ENABLE_PAETH_INTRA = 100"
+doc = '\brief Codec control function to turn on / off Paeth intra mode usage, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_PALETTE]
+code = "AV1E_SET_ENABLE_PALETTE = 104"
+doc = '\brief Codec control function to turn on/off palette mode, int parameter'
+
+[items.AV1E_SET_ENABLE_QM]
+code = "AV1E_SET_ENABLE_QM = 63"
+doc = '\brief Codec control function to encode with quantisation matrices, unsigned int parameter AOM can operate with default quantisation matrices dependent on quantisation level and block type. - 0 = disable (default) - 1 = enable'
+
+[items.AV1E_SET_ENABLE_RECT_PARTITIONS]
+code = "AV1E_SET_ENABLE_RECT_PARTITIONS = 73"
+doc = '\brief Codec control function to enable/disable rectangular partitions, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_RECT_TX]
+code = "AV1E_SET_ENABLE_RECT_TX = 82"
+doc = '\brief Codec control function to turn on / off rectangular transforms, int parameter This will enable or disable usage of rectangular transforms. NOTE: Rectangular transforms only enabled when corresponding rectangular partitions are. - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_REF_FRAME_MVS]
+code = "AV1E_SET_ENABLE_REF_FRAME_MVS = 84"
+doc = '\brief Codec control function to turn on / off ref frame mvs (mfmv) usage at sequence level, int parameter \attention If AV1E_SET_ENABLE_ORDER_HINT is 0, then this flag is forced to 0. - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_RESTORATION]
+code = "AV1E_SET_ENABLE_RESTORATION = 59"
+doc = '\brief Codec control function to encode with Loop Restoration Filter, unsigned int parameter - 0 = disable - 1 = enable (default) \note Excluded from CONFIG_REALTIME_ONLY build.'
+
+[items.AV1E_SET_ENABLE_SMOOTH_INTERINTRA]
+code = "AV1E_SET_ENABLE_SMOOTH_INTERINTRA = 91"
+doc = '\brief Codec control function to turn on / off smooth inter-intra mode for a sequence, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_SMOOTH_INTRA]
+code = "AV1E_SET_ENABLE_SMOOTH_INTRA = 99"
+doc = '\brief Codec control function to turn on / off smooth intra modes usage, int parameter This will enable or disable usage of smooth, smooth_h and smooth_v intra modes. - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_SUPERRES]
+code = "AV1E_SET_ENABLE_SUPERRES = 102"
+doc = '\brief Codec control function to turn on / off frame superresolution, int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_TPL_MODEL]
+code = "AV1E_SET_ENABLE_TPL_MODEL = 35"
+doc = '\brief Codec control function to enable RDO modulated by frame temporal dependency, unsigned int parameter - 0 = disable - 1 = enable (default) \note Excluded from CONFIG_REALTIME_ONLY build.'
+
+[items.AV1E_SET_ENABLE_TX64]
+code = "AV1E_SET_ENABLE_TX64 = 80"
+doc = '\brief Codec control function to turn on / off 64-length transforms, int parameter This will enable or disable usage of length 64 transforms in any direction. - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_ENABLE_TX_SIZE_SEARCH]
+code = "AV1E_SET_ENABLE_TX_SIZE_SEARCH = 146"
+doc = '\brief Control to turn on / off transform size search. Note: it can not work with non RD pick mode in real-time encoding, where the max transform size is only 16x16. It will be ignored if non RD pick mode is set. - 0 = disable, transforms always have the largest possible size - 1 = enable, search for the best transform size for each block (default)'
+
+[items.AV1E_SET_ENABLE_WARPED_MOTION]
+code = "AV1E_SET_ENABLE_WARPED_MOTION = 96"
+doc = '\brief Codec control function to turn on / off warped motion usage at sequence level, int parameter - 0 = disable - 1 = enable (default) \note Excluded from CONFIG_REALTIME_ONLY build.'
+
+[items.AV1E_SET_ERROR_RESILIENT_MODE]
+code = "AV1E_SET_ERROR_RESILIENT_MODE = 38"
+doc = '\brief Codec control function to enable error_resilient_mode, int parameter AV1 has a bitstream feature to guarantee parsability of a frame by turning on the error_resilient_decoding mode, even though the reference buffers are unreliable or not received. - 0 = disable (default) - 1 = enable'
+
+[items.AV1E_SET_EXTERNAL_PARTITION]
+code = "AV1E_SET_EXTERNAL_PARTITION = 144"
+doc = '\brief Codec control to use an external partition model A set of callback functions is passed through this control to let the encoder encode with given partitions.'
+
+[items.AV1E_SET_EXTERNAL_RATE_CONTROL]
+code = "AV1E_SET_EXTERNAL_RATE_CONTROL = 173"
+doc = '\brief Codec control function to enable external rate control library. args: a pointer to aom_rc_funcs_t that contains implementation of callbacks \attention Experimental. Not part of the stable API.'
+
+[items.AV1E_SET_FILM_GRAIN_TABLE]
+code = "AV1E_SET_FILM_GRAIN_TABLE = 113"
+doc = '\brief Codec control function to set the path to the film grain parameters, const char* parameter'
+
+[items.AV1E_SET_FILM_GRAIN_TEST_VECTOR]
+code = "AV1E_SET_FILM_GRAIN_TEST_VECTOR = 112"
+doc = '\brief Codec control function to add film grain parameters (one of several preset types) info in the bitstream, int parameter Valid range: 0..16, 0 is unknown, 1..16 are test vectors'
+
+[items.AV1E_SET_FORCE_VIDEO_MODE]
+code = "AV1E_SET_FORCE_VIDEO_MODE = 60"
+doc = '\brief Codec control function to force video mode, unsigned int parameter - 0 = do not force video mode (default) - 1 = force video mode even for a single frame'
+
+[items.AV1E_SET_FP_MT]
+code = "AV1E_SET_FP_MT = 153"
+doc = '\brief Codec control function to enable frame parallel multi-threading of the encoder, unsigned int parameter - 0 = disable (default) - 1 = enable'
+
+[items.AV1E_SET_FP_MT_UNIT_TEST]
+code = "AV1E_SET_FP_MT_UNIT_TEST = 154"
+doc = '\brief Codec control to enable actual frame parallel encode or simulation of frame parallel encode in FPMT unit test, unsigned int parameter - 0 = simulate frame parallel encode - 1 = actual frame parallel encode (default) \note This is only used in FPMT unit test.'
+
+[items.AV1E_SET_FRAME_PARALLEL_DECODING]
+code = "AV1E_SET_FRAME_PARALLEL_DECODING = 37"
+doc = '\brief Codec control function to enable frame parallel decoding feature, unsigned int parameter AV1 has a bitstream feature to reduce decoding dependency between frames by turning off backward update of probability context used in encoding and decoding. This allows staged parallel processing of more than one video frames in the decoder. This control function provides a means to turn this feature on or off for bitstreams produced by encoder. - 0 = disable (default) - 1 = enable'
+
+[items.AV1E_SET_FRAME_PERIODIC_BOOST]
+code = "AV1E_SET_FRAME_PERIODIC_BOOST = 41"
+doc = '\brief Codec control function to enable/disable periodic Q boost, unsigned int parameter One AV1 encoder speed feature is to enable quality boost by lowering frame level Q periodically. This control function provides a means to turn on/off this feature. - 0 = disable (default) - 1 = enable'
+
+[items.AV1E_SET_GF_CBR_BOOST_PCT]
+code = "AV1E_SET_GF_CBR_BOOST_PCT = 29"
+doc = '\brief Boost percentage for Golden Frame in CBR mode, unsigned int parameter This value controls the amount of boost given to Golden Frame in CBR mode. It is expressed as a percentage of the average per-frame bitrate, with the special (and default) value 0 meaning the feature is off, i.e., no golden frame boost in CBR mode and average bitrate target is used. For example, to allow 100% more bits, i.e, 2X, in a golden frame than average frame, set this to 100.'
+
+[items.AV1E_SET_GF_MAX_PYRAMID_HEIGHT]
+code = "AV1E_SET_GF_MAX_PYRAMID_HEIGHT = 123"
+doc = '\brief Control to select maximum height for the GF group pyramid structure, unsigned int parameter Valid range: 0..5'
+
+[items.AV1E_SET_GF_MIN_PYRAMID_HEIGHT]
+code = "AV1E_SET_GF_MIN_PYRAMID_HEIGHT = 137"
+doc = '\brief Control to select minimum height for the GF group pyramid structure, unsigned int parameter Valid values: 0..5'
+
+[items.AV1E_SET_INTER_DCT_ONLY]
+code = "AV1E_SET_INTER_DCT_ONLY = 120"
+doc = '\brief Control to use dct only for inter modes, int parameter'
+
+[items.AV1E_SET_INTRA_DCT_ONLY]
+code = "AV1E_SET_INTRA_DCT_ONLY = 119"
+doc = '\brief Control to use dct only for intra modes, int parameter'
+
+[items.AV1E_SET_INTRA_DEFAULT_TX_ONLY]
+code = "AV1E_SET_INTRA_DEFAULT_TX_ONLY = 121"
+doc = '\brief Control to use default tx type only for intra modes, int parameter'
+
+[items.AV1E_SET_LOOPFILTER_CONTROL]
+code = "AV1E_SET_LOOPFILTER_CONTROL = 149"
+doc = '\brief Codec control to control loop filter - 0 = Loop filter is disabled for all frames - 1 = Loop filter is enabled for all frames - 2 = Loop filter is disabled for non-reference frames - 3 = Loop filter is disabled for the frames with low motion'
+
+[items.AV1E_SET_LOSSLESS]
+code = "AV1E_SET_LOSSLESS = AV1E_SET_GF_CBR_BOOST_PCT + 2"
+doc = '\brief Codec control function to set lossless encoding mode, unsigned int parameter AV1 can operate in lossless encoding mode, in which the bitstream produced will be able to decode and reconstruct a perfect copy of input source. - 0 = normal coding mode, may be lossy (default) - 1 = lossless coding mode 31'
+
+[items.AV1E_SET_MATRIX_COEFFICIENTS]
+code = "AV1E_SET_MATRIX_COEFFICIENTS = 47"
+doc = '\brief Codec control function to set transfer function info, int parameter - 0 = Identity matrix - 1 = BT.709 - 2 = Unspecified (default) - 3 = For future use - 4 = US FCC 73.628 - 5 = BT.470 System B, G (historical) - 6 = BT.601 - 7 = SMPTE 240 M - 8 = YCgCo - 9 = BT.2020 non-constant luminance, BT.2100 YCbCr - 10 = BT.2020 constant luminance - 11 = SMPTE ST 2085 YDzDx - 12 = Chromaticity-derived non-constant luminance - 13 = Chromaticity-derived constant luminance - 14 = BT.2100 ICtCp - 15 = For future use'
+
+[items.AV1E_SET_MAX_CONSEC_FRAME_DROP_CBR]
+code = "AV1E_SET_MAX_CONSEC_FRAME_DROP_CBR = 164"
+doc = '\brief Codec control to set the maximum number of consecutive frame drops, in units of frames, allowed for the frame dropper in 1 pass CBR mode, int parameter. Value of zero has no effect. \deprecated Use the new control AV1E_SET_MAX_CONSEC_FRAME_DROP_MS_CBR.'
+
+[items.AV1E_SET_MAX_CONSEC_FRAME_DROP_MS_CBR]
+code = "AV1E_SET_MAX_CONSEC_FRAME_DROP_MS_CBR = 169"
+doc = '\brief Codec control to set the maximum number of consecutive frame drops, in units of time (milliseconds), allowed for the frame dropper in 1 pass CBR mode, int parameter. Value of zero has no effect.'
+
+[items.AV1E_SET_MAX_GF_INTERVAL]
+code = "AV1E_SET_MAX_GF_INTERVAL = 50"
+doc = '\brief Codec control function to set minimum interval between GF/ARF frames, unsigned int parameter By default the value is set as 16.'
+
+[items.AV1E_SET_MAX_INTER_BITRATE_PCT]
+code = "AV1E_SET_MAX_INTER_BITRATE_PCT = AOME_SET_MAX_INTRA_BITRATE_PCT + 2"
+doc = '''\brief Codec control function to set max data rate for inter frames, unsigned int parameter This value controls additional clamping on the maximum size of an inter frame. It is expressed as a percentage of the average per-frame bitrate, with the special (and default) value 0 meaning unlimited, or no additional clamping beyond the codec's built-in algorithm. For example, to allow no more than 4.5 frames worth of bitrate to an inter frame, set this to 450. 28'''
+
+[items.AV1E_SET_MAX_PARTITION_SIZE]
+code = "AV1E_SET_MAX_PARTITION_SIZE = 77"
+doc = '\brief Codec control function to set max partition size, int parameter max_partition_size is applied to both width and height of the partition. i.e, both width and height of a partition can not be larger than the max_partition_size. Valid values:[4, 8, 16, 32, 64, 128] The default value is 128 for 128x128.'
+
+[items.AV1E_SET_MAX_REFERENCE_FRAMES]
+code = "AV1E_SET_MAX_REFERENCE_FRAMES = 124"
+doc = '\brief Control to select maximum reference frames allowed per frame, int parameter Valid range: 3..7'
+
+[items.AV1E_SET_MIN_CR]
+code = "AV1E_SET_MIN_CR = 130"
+doc = '\brief Control to set minimum compression ratio, unsigned int parameter Take integer values. If non-zero, encoder will try to keep the compression ratio of each frame to be higher than the given value divided by 100. E.g. 850 means minimum compression ratio of 8.5.'
+
+[items.AV1E_SET_MIN_GF_INTERVAL]
+code = "AV1E_SET_MIN_GF_INTERVAL = 49"
+doc = '\brief Codec control function to set minimum interval between GF/ARF frames, unsigned int parameter By default the value is set as 4.'
+
+[items.AV1E_SET_MIN_PARTITION_SIZE]
+code = "AV1E_SET_MIN_PARTITION_SIZE = 76"
+doc = '\brief Codec control function to set min partition size, int parameter min_partition_size is applied to both width and height of the partition. i.e, both width and height of a partition can not be smaller than the min_partition_size, except the partition at the picture boundary. Valid values: [4, 8, 16, 32, 64, 128]. The default value is 4 for 4x4.'
+
+[items.AV1E_SET_MODE_COST_UPD_FREQ]
+code = "AV1E_SET_MODE_COST_UPD_FREQ = 127"
+doc = '\brief Control to set frequency of the cost updates for mode, unsigned int parameter - 0 = update at SB level (default) - 1 = update at SB row level in tile - 2 = update at tile level - 3 = turn off'
+
+[items.AV1E_SET_MODE_REF_DELTA_ENABLED]
+code = "AV1E_SET_MODE_REF_DELTA_ENABLED = 176"
+doc = '\brief Codec control function to toggle loopfilter mode_ref_delta_enabled, int parameter. - 0 = disable - 1 = enable (default) \note This is only used in loopfilter control unit test.'
+
+[items.AV1E_SET_MTU]
+code = "AV1E_SET_MTU = 71"
+doc = '\brief Codec control function to set an MTU size for a tile group, unsigned int parameter This will set the maximum number of bytes in a tile group. This can be exceeded only if a single tile is larger than this amount. By default, the value is 0, in which case a fixed number of tile groups is used.'
+
+[items.AV1E_SET_MV_COST_UPD_FREQ]
+code = "AV1E_SET_MV_COST_UPD_FREQ = 128"
+doc = '\brief Control to set frequency of the cost updates for motion vectors, unsigned int parameter - 0 = update at SB level (default) - 1 = update at SB row level in tile - 2 = update at tile level - 3 = turn off'
+
+[items.AV1E_SET_NOISE_SENSITIVITY]
+code = "AV1E_SET_NOISE_SENSITIVITY = 42"
+doc = '\brief Codec control function to set noise sensitivity, unsigned int parameter - 0 = disable (default) - 1 = enable (Y only)'
+
+[items.AV1E_SET_NUM_TG]
+code = "AV1E_SET_NUM_TG = 70"
+doc = '\brief Codec control function to set a maximum number of tile groups, unsigned int parameter This will set the maximum number of tile groups. This will be overridden if an MTU size is set. The default value is 1.'
+
+[items.AV1E_SET_PARTITION_INFO_PATH]
+code = "AV1E_SET_PARTITION_INFO_PATH = 143"
+doc = '\brief Codec control to set the path for partition stats read and write. const char * parameter.'
+
+[items.AV1E_SET_POSTENCODE_DROP_RTC]
+code = "AV1E_SET_POSTENCODE_DROP_RTC = 168"
+doc = '\brief Codec control to enable post encode frame drop for RTC encoding, int parameter. Value of 1 means encoder will enable post encode drop. Default is 0 (not enabled). Post encode drop is only allowed when frame dropping is enabled (aom_codec_enc_cfg::rc_dropframe_thresh > 0).'
+
+[items.AV1E_SET_QM_MAX]
+code = "AV1E_SET_QM_MAX = 65"
+doc = '\brief Codec control function to set the max quant matrix flatness, unsigned int parameter AOM can operate with different ranges of quantisation matrices. As quantisation levels increase, the matrices get flatter. This control sets the maximum level of flatness possible. By default, the encoder sets this maximum at level 9 (10 in all intra mode)'
+
+[items.AV1E_SET_QM_MIN]
+code = "AV1E_SET_QM_MIN = 64"
+doc = '\brief Codec control function to set the min quant matrix flatness, unsigned int parameter AOM can operate with different ranges of quantisation matrices. As quantisation levels increase, the matrices get flatter. This control sets the minimum level of flatness from which the matrices are determined. By default, the encoder sets this minimum at level 5 (4 in all intra mode).'
+
+[items.AV1E_SET_QM_U]
+code = "AV1E_SET_QM_U = 67"
+doc = '\brief Codec control function to set the min quant matrix flatness, unsigned int parameter AOM can operate with different ranges of quantisation matrices. As quantisation levels increase, the matrices get flatter. This control sets the flatness for chroma (U). By default, the encoder sets this minimum at half the available range.'
+
+[items.AV1E_SET_QM_V]
+code = "AV1E_SET_QM_V = 68"
+doc = '\brief Codec control function to set the min quant matrix flatness, unsigned int parameter AOM can operate with different ranges of quantisation matrices. As quantisation levels increase, the matrices get flatter. This control sets the flatness for chrome (V). By default, the encoder sets this minimum at half the available range.'
+
+[items.AV1E_SET_QM_Y]
+code = "AV1E_SET_QM_Y = 66"
+doc = '\brief Codec control function to set the min quant matrix flatness, unsigned int parameter AOM can operate with different ranges of quantisation matrices. As quantisation levels increase, the matrices get flatter. This control sets the flatness for luma (Y). By default, the encoder sets this minimum at half the available range.'
+
+[items.AV1E_SET_QUANTIZER_ONE_PASS]
+code = "AV1E_SET_QUANTIZER_ONE_PASS = 159"
+doc = '\brief Codec control to set quantizer for the next frame, int parameter. - Valid range [0, 63] This will turn off cyclic refresh. Only applicable to 1-pass.'
+
+[items.AV1E_SET_QUANT_B_ADAPT]
+code = "AV1E_SET_QUANT_B_ADAPT = 122"
+doc = '\brief Control to use adaptive quantize_b, int parameter'
+
+[items.AV1E_SET_RATE_DISTRIBUTION_INFO]
+code = "AV1E_SET_RATE_DISTRIBUTION_INFO = 161"
+doc = '\brief Codec control to set the input file for rate distribution used in all intra mode, const char * parameter The input should be the name of a text file, which contains (rows x cols) float values separated by space. Each float value represent the number of bits for each 16x16 block. rows = (frame_height + 15) / 16 cols = (frame_width + 15) / 16 \attention This feature requires --enable-rate-guide-deltaq=1.'
+
+[items.AV1E_SET_REDUCED_REFERENCE_SET]
+code = "AV1E_SET_REDUCED_REFERENCE_SET = 125"
+doc = '\brief Control to use reduced set of single and compound references, int parameter'
+
+[items.AV1E_SET_REDUCED_TX_TYPE_SET]
+code = "AV1E_SET_REDUCED_TX_TYPE_SET = 118"
+doc = '\brief Control to use a reduced tx type set, int parameter'
+
+[items.AV1E_SET_RENDER_SIZE]
+code = "AV1E_SET_RENDER_SIZE = 53"
+doc = '\brief Codec control function to set intended rendering image size, int32_t[2] parameter By default, this is identical to the image size in pixels.'
+
+[items.AV1E_SET_ROW_MT]
+code = "AV1E_SET_ROW_MT = 32"
+doc = '\brief Codec control function to enable the row based multi-threading of the encoder, unsigned int parameter - 0 = disable - 1 = enable (default)'
+
+[items.AV1E_SET_RTC_EXTERNAL_RC]
+code = "AV1E_SET_RTC_EXTERNAL_RC = 152"
+doc = '\brief Codec control function to set flag for rate control used by external encoders. - 1 = Enable rate control for external encoders. This will disable content dependency in rate control and cyclic refresh. - 0 = Default. Disable rate control for external encoders.'
+
+[items.AV1E_SET_SCREEN_CONTENT_DETECTION_MODE]
+code = "AV1E_SET_SCREEN_CONTENT_DETECTION_MODE = 171"
+doc = '\brief Codec control to set the screen content detection mode, aom_screen_detection_mode parameter. - 1: AOM_SCREEN_DETECTION_STANDARD = standard (default in good quality and realtime modes) - 2: AOM_SCREEN_DETECTION_ANTIALIASING_AWARE = anti-aliased text and graphics aware (default in all intra mode)'
+
+[items.AV1E_SET_SINGLE_TILE_DECODING]
+code = "AV1E_SET_SINGLE_TILE_DECODING = 109"
+doc = '\brief Codec control function to set the single tile decoding mode, unsigned int parameter \attention Only applicable if large scale tiling is on. - 0 = single tile decoding is off - 1 = single tile decoding is on (default)'
+
+[items.AV1E_SET_SKIP_POSTPROC_FILTERING]
+code = "AV1E_SET_SKIP_POSTPROC_FILTERING = 157"
+doc = '\brief Codec control function to skip the application of post-processing filters on reconstructed frame, unsigned int parameter - 0 = disable (default) - 1 = enable \attention For this value to be used aom_codec_enc_cfg_t::g_usage must be set to AOM_USAGE_ALL_INTRA.'
+
+[items.AV1E_SET_SUPERBLOCK_SIZE]
+code = "AV1E_SET_SUPERBLOCK_SIZE = 56"
+doc = '\brief Codec control function to set intended superblock size, unsigned int parameter By default, the superblock size is determined separately for each frame by the encoder.'
+
+[items.AV1E_SET_SVC_FRAME_DROP_MODE]
+code = "AV1E_SET_SVC_FRAME_DROP_MODE = 165"
+doc = '\brief Codec control to set the frame drop mode for SVC, unsigned int parameter. The valid values are constants of the AOM_SVC_FRAME_DROP_MODE enum: AOM_LAYER_DROP or AOM_FULL_SUPERFRAME_DROP.'
+
+[items.AV1E_SET_SVC_LAYER_ID]
+code = "AV1E_SET_SVC_LAYER_ID = 131"
+doc = '\brief Codec control function to set the layer id, aom_svc_layer_id_t* parameter. Layer id for spatial or temporal layer must be within valid range of 0 to the allowed number of spatial or temporal layers, set via the control AV1E_SET_SVC_PARAMS, or via AOME_SET_NUMBER_SPATIAL_LAYERS.'
+
+[items.AV1E_SET_SVC_PARAMS]
+code = "AV1E_SET_SVC_PARAMS = 132"
+doc = '\brief Codec control function to set SVC parameters, aom_svc_params_t* parameter'
+
+[items.AV1E_SET_SVC_REF_FRAME_COMP_PRED]
+code = "AV1E_SET_SVC_REF_FRAME_COMP_PRED = 147"
+doc = '\brief Codec control function to set reference frame compound prediction. aom_svc_ref_frame_comp_pred_t* parameter'
+
+[items.AV1E_SET_SVC_REF_FRAME_CONFIG]
+code = "AV1E_SET_SVC_REF_FRAME_CONFIG = 133"
+doc = '\brief Codec control function to set the reference frame config, aom_svc_ref_frame_config_t* parameter'
+
+[items.AV1E_SET_S_FRAME_MODE]
+code = "AV1E_SET_S_FRAME_MODE = 39"
+doc = '\brief Codec control function to enable s_frame_mode, int parameter AV1 has a bitstream feature to designate certain frames as S-frames, from where we can switch to a different stream, even though the reference buffers may not be exactly identical. - 0 = disable (default) - 1 = enable'
+
+[items.AV1E_SET_TARGET_SEQ_LEVEL_IDX]
+code = "AV1E_SET_TARGET_SEQ_LEVEL_IDX = 54"
+doc = '\brief Control to set target sequence level index for a certain operating point (OP), int parameter Possible values are in the form of "ABxy". - AB: OP index. - xy: Target level index for the OP. Possible values are: + 0~27: corresponding to level 2.0 ~ 8.3. Note: > Levels 2.2 (2), 2.3 (3), 3.2 (6), 3.3 (7), 4.2 (10) & 4.3 (11) are undefined. > Levels 7.x and 8.x (20~27) are in draft status, available under the config flag CONFIG_CWG_C013. + 31: maximum parameters level, no level-based constraints. + 32: keep level stats only for level monitoring. E.g.: - "0" means target level index 0 (2.0) for the 0th OP; - "109" means target level index 9 (4.1) for the 1st OP; - "1019" means target level index 19 (6.3) for the 10th OP. If the target level is not specified for an OP, the maximum parameters level of 31 is used as default.'
+
+[items.AV1E_SET_TIER_MASK]
+code = "AV1E_SET_TIER_MASK = 129"
+doc = '\brief Control to set bit mask that specifies which tier each of the 32 possible operating points conforms to, unsigned int parameter - 0 = main tier (default) - 1 = high tier'
+
+[items.AV1E_SET_TILE_COLUMNS]
+code = "AV1E_SET_TILE_COLUMNS = 33"
+doc = '\brief Codec control function to set number of tile columns. unsigned int parameter In encoding and decoding, AV1 allows an input image frame be partitioned into separate vertical tile columns, which can be encoded or decoded independently. This enables easy implementation of parallel encoding and decoding. The parameter for this control describes the number of tile columns (in log2 units), which has a valid range of [0, 6]: \verbatim 0 = 1 tile column 1 = 2 tile columns 2 = 4 tile columns ..... n = 2**n tile columns \endverbatim By default, the value is 0, i.e. one single column tile for entire image.'
+
+[items.AV1E_SET_TILE_ROWS]
+code = "AV1E_SET_TILE_ROWS = 34"
+doc = '\brief Codec control function to set number of tile rows, unsigned int parameter In encoding and decoding, AV1 allows an input image frame be partitioned into separate horizontal tile rows, which can be encoded or decoded independently. The parameter for this control describes the number of tile rows (in log2 units), which has a valid range of [0, 6]: \verbatim 0 = 1 tile row 1 = 2 tile rows 2 = 4 tile rows ..... n = 2**n tile rows \endverbatim By default, the value is 0, i.e. one single row tile for entire image.'
+
+[items.AV1E_SET_TIMING_INFO_TYPE]
+code = "AV1E_SET_TIMING_INFO_TYPE = 111"
+doc = '\brief Codec control function to signal picture timing info in the bitstream, aom_timing_info_type_t parameter. Default is AOM_TIMING_UNSPECIFIED.'
+
+[items.AV1E_SET_TRANSFER_CHARACTERISTICS]
+code = "AV1E_SET_TRANSFER_CHARACTERISTICS = 46"
+doc = '\brief Codec control function to set transfer function info, int parameter - 0 = For future use - 1 = BT.709 - 2 = Unspecified (default) - 3 = For future use - 4 = BT.470 System M (historical) - 5 = BT.470 System B, G (historical) - 6 = BT.601 - 7 = SMPTE 240 M - 8 = Linear - 9 = Logarithmic (100 : 1 range) - 10 = Logarithmic (100 * Sqrt(10) : 1 range) - 11 = IEC 61966-2-4 - 12 = BT.1361 - 13 = sRGB or sYCC - 14 = BT.2020 10-bit systems - 15 = BT.2020 12-bit systems - 16 = SMPTE ST 2084, ITU BT.2100 PQ - 17 = SMPTE ST 428 - 18 = BT.2100 HLG, ARIB STD-B67 - 19 = For future use'
+
+[items.AV1E_SET_TUNE_CONTENT]
+code = "AV1E_SET_TUNE_CONTENT = 43"
+doc = '\brief Codec control function to set content type, aom_tune_content parameter - AOM_CONTENT_DEFAULT = Regular video content (default) - AOM_CONTENT_SCREEN = Screen capture content - AOM_CONTENT_FILM = Film content'
+
+[items.AV1E_SET_VBR_CORPUS_COMPLEXITY_LAP]
+code = "AV1E_SET_VBR_CORPUS_COMPLEXITY_LAP = 138"
+doc = '\brief Control to set average complexity of the corpus in the case of single pass vbr based on LAP, unsigned int parameter'
+
+[items.AV1E_SET_VMAF_MODEL_PATH]
+code = "AV1E_SET_VMAF_MODEL_PATH = 134"
+doc = '\brief Codec control function to set the path to the VMAF model used when tuning the encoder for VMAF, const char* parameter'
+
+[items.aom_tune_metric]
+code = "enum { AOM_TUNE_PSNR = 0, AOM_TUNE_SSIM = 1, AOM_TUNE_VMAF_WITH_PREPROCESSING = 4, AOM_TUNE_VMAF_WITHOUT_PREPROCESSING = 5, AOM_TUNE_VMAF_MAX_GAIN = 6, AOM_TUNE_VMAF_NEG_MAX_GAIN = 7, AOM_TUNE_BUTTERAUGLI = 8, AOM_TUNE_VMAF_SALIENCY_MAP = 9, #define AOM_HAVE_TUNE_IQ 1 AOM_TUNE_IQ = 10, #define AOM_HAVE_TUNE_SSIMULACRA2 1 AOM_TUNE_SSIMULACRA2 = 11, }"
+setting = false
+
+[items."avifDecoder::allowIncremental"]
+code = "avifBool allowIncremental;"
+doc = "If this is false, avifDecoderNextImage() will start decoding a frame only after there are enough input bytes to decode all of that frame. If this is true, avifDecoder will decode each subimage or grid cell as soon as possible. The benefits are: grid images may be partially displayed before being entirely available, and the overall decoding may finish earlier. Must be set before calling avifDecoderNextImage() or avifDecoderNthImage(). WARNING: Experimental feature."
+
+[items."avifDecoder::allowProgressive"]
+code = "avifBool allowProgressive;"
+doc = "If this is true and a progressive AVIF is decoded, avifDecoder will behave as if the AVIF is an image sequence, in that it will set imageCount to the number of progressive frames available, and avifDecoderNextImage()/avifDecoderNthImage() will allow for specific layers of a progressive image to be decoded. To distinguish between a progressive AVIF and an AVIF image sequence, inspect avifDecoder.progressiveState."
+
+[items."avifDecoder::alphaPresent"]
+code = "avifBool alphaPresent;"
+doc = "This is true when avifDecoderParse() detects an alpha plane. Use this to find out if alpha is present after a successful call to avifDecoderParse(), but prior to any call to avifDecoderNextImage() or avifDecoderNthImage(), as decoder->image->alphaPlane won't exist yet."
+
+[items."avifDecoder::codecChoice"]
+code = "avifCodecChoice codecChoice;"
+doc = "Defaults to AVIF_CODEC_CHOICE_AUTO: Preference determined by order in availableCodecs table (avif.c)"
+
+[items."avifDecoder::data"]
+code = "struct avifDecoderData * data;"
+doc = "Internals used by the decoder"
+
+[items."avifDecoder::diag"]
+code = "avifDiagnostics diag;"
+doc = "Additional diagnostics (such as detailed error state)"
+
+[items."avifDecoder::duration"]
+code = "double duration;"
+doc = "duration of a single playback of the image sequence in seconds (durationInTimescales / timescale)"
+
+[items."avifDecoder::durationInTimescales"]
+code = "uint64_t durationInTimescales;"
+doc = 'duration of a single playback of the image sequence in "timescales"'
+
+[items."avifDecoder::ignoreExif"]
+code = "avifBool ignoreExif;"
+doc = "Enable any of these to avoid reading and surfacing specific data to the decoded avifImage. These can be useful if your avifIO implementation heavily uses AVIF_RESULT_WAITING_ON_IO for streaming data, as some of these payloads are (unfortunately) packed at the end of the file, which will cause avifDecoderParse() to return AVIF_RESULT_WAITING_ON_IO until it finds them. If you don't actually leverage this data, it is best to ignore it here."
+
+[items."avifDecoder::ignoreXMP"]
+code = "avifBool ignoreXMP;"
+
+[items."avifDecoder::image"]
+code = "avifImage * image;"
+doc = "All decoded image data; owned by the decoder. All information in this image is incrementally added and updated as avifDecoder*() functions are called. After a successful call to avifDecoderParse(), all values in decoder->image (other than the planes/rowBytes themselves) will be pre-populated with all information found in the outer AVIF container, prior to any AV1 decoding. If the contents of the inner AV1 payload disagree with the outer container, these values may change after calls to avifDecoderRead*(),avifDecoderNextImage(), or avifDecoderNthImage(). The YUV and A contents of this image are likely owned by the decoder, so be sure to copy any data inside of this image before advancing to the next image or reusing the decoder. It is legal to call avifImageYUVToRGB() on this in between calls to avifDecoderNextImage(), but use avifImageCopy() if you want to make a complete, permanent copy of this image's YUV content or metadata. For each field among clap, irot and imir, if the corresponding avifTransformFlag is set, the transform must be applied before rendering or converting the image, or forwarded along as attached metadata."
+
+[items."avifDecoder::imageContentToDecode"]
+code = "avifImageContentTypeFlags imageContentToDecode;"
+doc = "Image content to decode (if present). Defaults to AVIF_IMAGE_CONTENT_DECODE_DEFAULT. The value is only taken into account when calling avifDecoderRead*(), avifDecoderSetSource(), avifDecoderParse(), or avifDecoderReset(). Changeable decoder setting."
+
+[items."avifDecoder::imageCount"]
+code = "int imageCount;"
+doc = "Always 1 for non-progressive, non-sequence AVIFs."
+
+[items."avifDecoder::imageCountLimit"]
+code = "uint32_t imageCountLimit;"
+doc = "This provides an upper bound on how many images the decoder is willing to attempt to decode, to provide a bit of protection from malicious or malformed AVIFs citing millions upon millions of frames, only to be invalid later. The default is AVIF_DEFAULT_IMAGE_COUNT_LIMIT (see comment above), and setting this to 0 disables the limit."
+
+[items."avifDecoder::imageDimensionLimit"]
+code = "uint32_t imageDimensionLimit;"
+doc = "This represents the maximum dimension of an image (width or height) that libavif should attempt to decode. It defaults to AVIF_DEFAULT_IMAGE_DIMENSION_LIMIT. Set it to 0 to ignore the limit."
+
+[items."avifDecoder::imageIndex"]
+code = "int imageIndex;"
+doc = "Counts and timing for the current image in an image sequence. Uninteresting for single image files. 0-based"
+
+[items."avifDecoder::imageSequenceTrackPresent"]
+code = "avifBool imageSequenceTrackPresent;"
+doc = "This is true when avifDecoderParse() detects an image sequence track in the image. If this is true, the image can be decoded either as an animated image sequence or as a still image (the primary image item) by setting avifDecoderSetSource to the appropriate source. Output data field."
+
+[items."avifDecoder::imageSizeLimit"]
+code = "uint32_t imageSizeLimit;"
+doc = "This represents the maximum size of an image (in pixel count) that libavif and the underlying AV1 decoder should attempt to decode. It defaults to AVIF_DEFAULT_IMAGE_SIZE_LIMIT, and can be set to a smaller value. The value 0 is reserved. Note: Only some underlying AV1 codecs support a configurable size limit (such as dav1d)."
+
+[items."avifDecoder::imageTiming"]
+code = "avifImageTiming imageTiming;"
+
+[items."avifDecoder::io"]
+code = "avifIO * io;"
+doc = "IO source. This field is managed by the decoder. Use one of the avifDecoderSetIO*() functions to set it."
+
+[items."avifDecoder::ioStats"]
+code = "avifIOStats ioStats;"
+doc = "stats from the most recent read, possibly 0s if reading an image sequence"
+
+[items."avifDecoder::maxThreads"]
+code = "int maxThreads;"
+doc = "Defaults to 1. If < 2, multithreading is disabled. See also 'Understanding maxThreads' above."
+
+[items."avifDecoder::progressiveState"]
+code = "avifProgressiveState progressiveState;"
+doc = "See avifProgressiveState declaration"
+
+[items."avifDecoder::repetitionCount"]
+code = "int repetitionCount;"
+doc = "number of times the sequence has to be repeated. This can also be one of AVIF_REPETITION_COUNT_INFINITE or AVIF_REPETITION_COUNT_UNKNOWN. Essentially, if repetitionCount is a non-negative integer `n`, then the image sequence should be played back `n + 1` times."
+
+[items."avifDecoder::requestedSource"]
+code = "avifDecoderSource requestedSource;"
+doc = "AVIF files can have multiple sets of images in them. This specifies which to decode. Set this via avifDecoderSetSource()."
+
+[items."avifDecoder::strictFlags"]
+code = "avifStrictFlags strictFlags;"
+doc = "Strict flags. Defaults to AVIF_STRICT_ENABLED. See avifStrictFlag definitions above."
+
+[items."avifDecoder::timescale"]
+code = "uint64_t timescale;"
+doc = "timescale of the media (Hz)"
+
+[items."avifEncoder::autoTiling"]
+code = "avifBool autoTiling;"
+doc = "If autoTiling is set to AVIF_TRUE, libavif ignores tileRowsLog2 and tileColsLog2 and automatically chooses suitable tiling values."
+
+[items."avifEncoder::codecChoice"]
+code = "avifCodecChoice codecChoice;"
+doc = "Defaults to AVIF_CODEC_CHOICE_AUTO: Preference determined by order in availableCodecs table (avif.c)"
+
+[items."avifEncoder::creationTime"]
+code = "uint64_t creationTime;"
+doc = "Only used when encoding an image sequence (animated image). In seconds since midnight, Jan. 1, 1970 UTC (the Unix epoch). If set to 0 (the default), libavif sets the creation time to the modification time."
+
+[items."avifEncoder::csOptions"]
+code = "struct avifCodecSpecificOptions * csOptions;"
+
+[items."avifEncoder::data"]
+code = "struct avifEncoderData * data;"
+
+[items."avifEncoder::diag"]
+code = "avifDiagnostics diag;"
+doc = "Additional diagnostics (such as detailed error state)."
+
+[items."avifEncoder::extraLayerCount"]
+code = "uint32_t extraLayerCount;"
+doc = "A non-zero value indicates a layered (progressive) image. Range: [0 - (AVIF_MAX_AV1_LAYER_COUNT-1)]. To encode a progressive image, set `extraLayerCount` to the number of extra images, then call `avifEncoderAddImage()` or `avifEncoderAddImageGrid()` exactly `encoder->extraLayerCount+1` times."
+
+[items."avifEncoder::headerFormat"]
+code = "avifHeaderFormatFlags headerFormat;"
+doc = "Defaults to AVIF_HEADER_DEFAULT Changeable encoder setting."
+
+[items."avifEncoder::ioStats"]
+code = "avifIOStats ioStats;"
+doc = "Stats from the most recent write."
+
+[items."avifEncoder::keyframeInterval"]
+code = "int keyframeInterval;"
+doc = "For image sequences (animations), maximum interval between keyframes. Any set of |keyframeInterval| consecutive frames will have at least one keyframe. When it is 0, no restriction is applied."
+
+[items."avifEncoder::maxQuantizer"]
+code = "int maxQuantizer;"
+doc = "Deprecated, use `quality` instead."
+
+[items."avifEncoder::maxQuantizerAlpha"]
+code = "int maxQuantizerAlpha;"
+doc = "Deprecated, use `qualityAlpha` instead."
+
+[items."avifEncoder::maxThreads"]
+code = "int maxThreads;"
+doc = "Defaults to 1. If < 2, multithreading is disabled. See also 'Understanding maxThreads' above."
+
+[items."avifEncoder::minQuantizer"]
+code = "int minQuantizer;"
+doc = "Note: libavif internally converts between quality and quantizer using the following formulas. Both variables are of the int type and the division is integer division. quantizer = ((100 - quality) * 63 + 50) / 100 quality = ((63 - quantizer) * 100 + 31) / 63 These formulas are the integer equivalents of the following formulas: quantizer = (int)round(((100.0 - quality) * 63.0) / 100.0) quality = (int)round(((63.0 - quantizer) * 100.0) / 63.0) The conversion formulas have two nice properties: 1. Each quantizer in 0..63 can be converted to quality and back to itself. 2. The lossless quality 100 is the only quality that is converted to the lossless quantizer 0, and vice versa. Deprecated, use `quality` instead."
+
+[items."avifEncoder::minQuantizerAlpha"]
+code = "int minQuantizerAlpha;"
+doc = "Deprecated, use `qualityAlpha` instead."
+
+[items."avifEncoder::modificationTime"]
+code = "uint64_t modificationTime;"
+doc = "Only used when encoding an image sequence (animated image). In seconds since midnight, Jan. 1, 1970 UTC (the Unix epoch). If set to 0 (the default), libavif sets the modification time to the current time."
+
+[items."avifEncoder::quality"]
+code = "int quality;"
+doc = "Encode quality for the YUV image, in [AVIF_QUALITY_WORST - AVIF_QUALITY_BEST]."
+
+[items."avifEncoder::qualityAlpha"]
+code = "int qualityAlpha;"
+doc = "Encode quality for the alpha layer if present, in [AVIF_QUALITY_WORST - AVIF_QUALITY_BEST]."
+
+[items."avifEncoder::qualityGainMap"]
+code = "int qualityGainMap;"
+doc = "Encode quality for the gain map image if present, in [AVIF_QUALITY_WORST - AVIF_QUALITY_BEST]. Changeable encoder setting."
+
+[items."avifEncoder::repetitionCount"]
+code = "int repetitionCount;"
+doc = "For image sequences, number of times the image sequence should be repeated. This can also be set to AVIF_REPETITION_COUNT_INFINITE for infinite repetitions. Essentially, if repetitionCount is a non-negative integer `n`, then the image sequence should be played back `n + 1` times. Defaults to AVIF_REPETITION_COUNT_INFINITE."
+
+[items."avifEncoder::sampleTransformRecipe"]
+code = "avifSampleTransformRecipe sampleTransformRecipe;"
+doc = "Perform extra steps at encoding and decoding to extend AV1 features using bundled additional image items. Changeable encoder setting."
+
+[items."avifEncoder::scalingMode"]
+code = "avifScalingMode scalingMode;"
+doc = "Up/down scaling of the image to perform before encoding."
+
+[items."avifEncoder::speed"]
+code = "int speed;"
+doc = 'Speed range: [AVIF_SPEED_SLOWEST - AVIF_SPEED_FASTEST]. Slower should make for a better quality image in fewer bytes. AVIF_SPEED_DEFAULT means "Leave the AV1 codec to its default speed settings". If avifEncoder uses rav1e, the speed value is directly passed through (0-10). If libaom is used, a combination of settings are tweaked to simulate this speed range.'
+
+[items."avifEncoder::tileColsLog2"]
+code = "int tileColsLog2;"
+
+[items."avifEncoder::tileRowsLog2"]
+code = "int tileRowsLog2;"
+doc = "Tiling splits the image into a grid of smaller images (tiles), allowing parallelization of encoding/decoding and/or incremental decoding. Tiling also allows encoding larger images. To enable tiling, set tileRowsLog2 > 0 and/or tileColsLog2 > 0, or set autoTiling to AVIF_TRUE. Range: [0-6], where the value indicates a request for 2^n tiles in that dimension."
+
+[items."avifEncoder::timescale"]
+code = "uint64_t timescale;"
+doc = "For image sequences (animations), timescale of the media in Hz, i.e. the number of time units per second."
+
+[items.avifEncoderCreate]
+code = "avifEncoder * avifEncoderCreate(void) { avifEncoder * encoder = (avifEncoder *)avifAlloc(sizeof(avifEncoder)); if (!encoder) { return NULL; } memset(encoder, 0, sizeof(avifEncoder)); encoder->codecChoice = AVIF_CODEC_CHOICE_AUTO; encoder->maxThreads = 1; encoder->speed = AVIF_SPEED_DEFAULT; encoder->keyframeInterval = 0; encoder->timescale = 1; encoder->repetitionCount = AVIF_REPETITION_COUNT_INFINITE; encoder->quality = AVIF_QUALITY_DEFAULT; encoder->qualityAlpha = AVIF_QUALITY_DEFAULT; encoder->qualityGainMap = AVIF_QUALITY_DEFAULT; encoder->minQuantizer = AVIF_QUANTIZER_BEST_QUALITY; encoder->maxQuantizer = AVIF_QUANTIZER_WORST_QUALITY; encoder->minQuantizerAlpha = AVIF_QUANTIZER_BEST_QUALITY; encoder->maxQuantizerAlpha = AVIF_QUANTIZER_WORST_QUALITY; encoder->tileRowsLog2 = 0; encoder->tileColsLog2 = 0; encoder->autoTiling = AVIF_FALSE; encoder->scalingMode = noScaling; encoder->data = avifEncoderDataCreate(); encoder->csOptions = avifCodecSpecificOptionsCreate(); if (!encoder->data || !encoder->csOptions) { avifEncoderDestroy(encoder); return NULL; } encoder->headerFormat = AVIF_HEADER_DEFAULT; encoder->creationTime = 0; encoder->modificationTime = 0; encoder->sampleTransformRecipe = AVIF_SAMPLE_TRANSFORM_NONE; return encoder; }"
+setting = false
+
+[items."avifImage::alphaPlane"]
+code = "uint8_t * alphaPlane;"
+
+[items."avifImage::alphaPremultiplied"]
+code = "avifBool alphaPremultiplied;"
+
+[items."avifImage::alphaRowBytes"]
+code = "uint32_t alphaRowBytes;"
+
+[items."avifImage::clap"]
+code = "avifCleanApertureBox clap;"
+
+[items."avifImage::clli"]
+code = "avifContentLightLevelInformationBox clli;"
+doc = "CLLI information: Content Light Level Information. Used to represent maximum and average light level of an image. Useful for tone mapping HDR images, especially when using transfer characteristics SMPTE2084 (PQ). The default value of (0, 0) means the content light level information is unknown or unavailable, and will cause libavif to avoid writing a clli box for it."
+
+[items."avifImage::colorPrimaries"]
+code = "avifColorPrimaries colorPrimaries;"
+doc = "CICP information: These are stored in the AV1 payload and used to signal YUV conversion. Additionally, if an ICC profile is not specified, these will be stored in the AVIF container's `colr` box with a type of `nclx`. If your system supports ICC profiles, be sure to check for the existence of one (avifImage.icc) before relying on the values listed here!"
+
+[items."avifImage::depth"]
+code = "uint32_t depth;"
+doc = "all planes must share this depth; if depth>8, all planes are uint16_t internally"
+
+[items."avifImage::exif"]
+code = "avifRWData exif;"
+doc = "Metadata - set with avifImageSetMetadata*() before write, check .size>0 for existence after read exif_payload chunk from the ExifDataBlock specified in ISO/IEC 23008-12:2022 Section A.2.1. The value of the 4-byte exif_tiff_header_offset field, which is not part of this avifRWData byte sequence, can be retrieved by calling avifGetExifTiffHeaderOffset(avifImage.exif)."
+
+[items."avifImage::gainMap"]
+code = "avifGainMap * gainMap;"
+doc = "Gain map image and metadata. NULL if no gain map is present. Owned by the avifImage and gets freed when calling avifImageDestroy(). gainMap->image->transformFlags is always AVIF_TRANSFORM_NONE."
+
+[items."avifImage::height"]
+code = "uint32_t height;"
+
+[items."avifImage::icc"]
+code = "avifRWData icc;"
+doc = "ICC Profile"
+
+[items."avifImage::imageOwnsAlphaPlane"]
+code = "avifBool imageOwnsAlphaPlane;"
+
+[items."avifImage::imageOwnsYUVPlanes"]
+code = "avifBool imageOwnsYUVPlanes;"
+
+[items."avifImage::imir"]
+code = "avifImageMirror imir;"
+
+[items."avifImage::irot"]
+code = "avifImageRotation irot;"
+
+[items."avifImage::matrixCoefficients"]
+code = "avifMatrixCoefficients matrixCoefficients;"
+
+[items."avifImage::numProperties"]
+code = "size_t numProperties;"
+
+[items."avifImage::pasp"]
+code = "avifPixelAspectRatioBox pasp;"
+
+[items."avifImage::properties"]
+code = "avifImageItemProperty * properties;"
+doc = "Other properties attached to this image item (primary or gainmap). At decoding: Forwarded here as opaque byte sequences by the avifDecoder. At encoding: Set using avifImageAddOpaqueProperty() or avifImageAddUUIDProperty() and written by the avifEncoder as non-essential properties in the order that they are added to the image. NULL only if numProperties is 0."
+
+[items."avifImage::transferCharacteristics"]
+code = "avifTransferCharacteristics transferCharacteristics;"
+
+[items."avifImage::transformFlags"]
+code = "avifTransformFlags transformFlags;"
+doc = "Transformations - These metadata values are encoded/decoded when transformFlags are set appropriately, but do not impact/adjust the actual pixel buffers used (images won't be pre-cropped or mirrored upon decode). Basic explanations from the standards are offered in comments above, but for detailed explanations, please refer to the HEIF standard (ISO/IEC 23008-12:2017) and the BMFF standard (ISO/IEC 14496-12:2022). To encode any of these boxes, set the values in the associated box, then enable the flag in transformFlags. On decode, only honor the values in boxes with the associated transform flag set. These also apply to gainMap->image, if any."
+
+[items."avifImage::width"]
+code = "uint32_t width;"
+doc = "Image information"
+
+[items."avifImage::xmp"]
+code = "avifRWData xmp;"
+
+[items."avifImage::yuvChromaSamplePosition"]
+code = "avifChromaSamplePosition yuvChromaSamplePosition;"
+
+[items."avifImage::yuvFormat"]
+code = "avifPixelFormat yuvFormat;"
+
+[items."avifImage::yuvPlanes"]
+code = "uint8_t * yuvPlanes[AVIF_PLANE_COUNT_YUV];"
+
+[items."avifImage::yuvRange"]
+code = "avifRange yuvRange;"
+
+[items."avifImage::yuvRowBytes"]
+code = "uint32_t yuvRowBytes[AVIF_PLANE_COUNT_YUV];"
+
+[items.avifPixelFormat]
+code = "enum avifPixelFormat { AVIF_PIXEL_FORMAT_NONE = 0, AVIF_PIXEL_FORMAT_YUV444, AVIF_PIXEL_FORMAT_YUV422, AVIF_PIXEL_FORMAT_YUV420, AVIF_PIXEL_FORMAT_YUV400, AVIF_PIXEL_FORMAT_COUNT }"
+setting = false
+
+[items."avifRGBImage::alphaPremultiplied"]
+code = "avifBool alphaPremultiplied;"
+doc = "indicates if RGB value is pre-multiplied by alpha. Default: false"
+
+[items."avifRGBImage::avoidLibYUV"]
+code = "avifBool avoidLibYUV;"
+doc = "If AVIF_FALSE and libyuv conversion between RGB and YUV (including upsampling or downsampling if any) is available for the avifImage/avifRGBImage combination, then libyuv is used. Default is AVIF_FALSE."
+
+[items."avifRGBImage::chromaDownsampling"]
+code = "avifChromaDownsampling chromaDownsampling;"
+doc = "How to downsample to 4:2:0 or 4:2:2 UV when converting from RGB (ignored for 4:4:4 and 4:0:0). Ignored when converting to RGB. Defaults to AVIF_CHROMA_DOWNSAMPLING_AUTOMATIC."
+
+[items."avifRGBImage::chromaUpsampling"]
+code = "avifChromaUpsampling chromaUpsampling;"
+doc = "How to upsample from 4:2:0 or 4:2:2 UV when converting to RGB (ignored for 4:4:4 and 4:0:0). Ignored when converting to YUV. Defaults to AVIF_CHROMA_UPSAMPLING_AUTOMATIC."
+
+[items."avifRGBImage::depth"]
+code = "uint32_t depth;"
+doc = "legal depths [8, 10, 12, 16]. if depth>8, pixels must be uint16_t internally"
+
+[items."avifRGBImage::format"]
+code = "avifRGBFormat format;"
+doc = "all channels are always full range"
+
+[items."avifRGBImage::height"]
+code = "uint32_t height;"
+doc = "must match associated avifImage"
+
+[items."avifRGBImage::ignoreAlpha"]
+code = "avifBool ignoreAlpha;"
+doc = "Used for XRGB formats, treats formats containing alpha (such as ARGB) as if they were RGB, treating the alpha bits as if they were all 1."
+
+[items."avifRGBImage::isFloat"]
+code = "avifBool isFloat;"
+doc = "indicates if RGBA values are in half float (f16) format. Valid only when depth == 16. Default: false"
+
+[items."avifRGBImage::maxThreads"]
+code = "int maxThreads;"
+doc = "Number of threads to be used for the YUV to RGB conversion. Note that this value is ignored for RGB to YUV conversion. Setting this to zero has the same effect as setting it to one. Negative values are invalid. Default: 1."
+
+[items."avifRGBImage::pixels"]
+code = "uint8_t * pixels;"
+
+[items."avifRGBImage::rowBytes"]
+code = "uint32_t rowBytes;"
+
+[items."avifRGBImage::width"]
+code = "uint32_t width;"
+doc = "must match associated avifImage"
+
+[cited]
+"aom/CHANGELOG" = "44692cef6ce48fdf"
+"aom/aom/aomcx.h" = "525911c396b01d34"
+"aom/av1/arg_defs.c" = "9f0a8ad3363e2161"
+"libavif/doc/avifenc.1.md" = "a3b8e356f98c244c"
+"libavif/src/codec_aom.c" = "36a5d1a7d3893f98"

@@ -1,0 +1,36 @@
+format = "avif"
+language = "rust"
+about = "AV1 encoder in Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "Only for images split into tiles, which is off unless asked"
+
+[[upstream]]
+crate = "rav1e"
+types = ["EncoderConfig", "SpeedSettings"]
+bodies = ["Tune"]
+cited = ["src/bin/common.rs"]
+
+[excluded]
+"EncoderConfig::{width,height,sample_aspect_ratio,time_base,enable_timing_info,color_description,pixel_range,chroma_sample_position,mastering_display,content_light}" = "Describes the picture."
+"EncoderConfig::{error_resilient,*_frame_interval,set_key_frame_interval,reservoir_frame_delay}" = "Only for video."
+"EncoderConfig::{bitrate,min_quantizer}" = "Aims for a bitrate, which needs more than one frame."
+"EncoderConfig::level_idx" = "A limit for hardware decoders."
+"EncoderConfig::film_grain_params" = "Needs a table of the photo's noise."
+"EncoderConfig::{tile_cols,tile_rows}" = "tiles chooses them."
+"SpeedSettings::*" = "Single coding tools. speed chooses which are worth their time."
+
+[[recommended]]
+encoder = "rav1e-encode"
+settings = { still_picture = true }
+says = "Its “still picture mode”."
+source = "rav1e/src/bin/common.rs"
+
+[[tuned_on]]
+when = { tune = "psychovisual" }
+metric = "Its own psychovisual measure"
+source = "rav1e/src/bin/common.rs"
+
+[[tuned_on]]
+when = { tune = "psnr" }
+metric = "PSNR"
+source = "rav1e/src/bin/common.rs"

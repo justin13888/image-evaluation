@@ -1,7 +1,8 @@
 [package]
 name = "bench-zune-png"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-zune-png-decode"
@@ -16,3 +17,6 @@ benchmark-harness = { path = "../../../harness/rust" }
 zune-png = "0.5.2"
 zune-core = "0.5.1"
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

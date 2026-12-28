@@ -1,0 +1,24 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+image = "0.25.10"
+
+[about.image]
+release = "0.25.10"
+license = "MIT OR Apache-2.0"
+
+[items."JpegEncoder::new"]
+code = "pub fn new(w: W) -> JpegEncoder<W> { JpegEncoder::new_with_quality(w, 75) }"
+doc = "Create a new encoder that writes its output to ```w```"
+setting = false
+
+[items."JpegEncoder::new_with_quality"]
+code = "pub fn new_with_quality(w: W, quality: u8) -> JpegEncoder<W> { let components = vec![ Component { id: LUMAID, h: 1, v: 1, tq: LUMADESTINATION, dc_table: LUMADESTINATION, ac_table: LUMADESTINATION, _dc_pred: 0, }, Component { id: CHROMABLUEID, h: 1, v: 1, tq: CHROMADESTINATION, dc_table: CHROMADESTINATION, ac_table: CHROMADESTINATION, _dc_pred: 0, }, Component { id: CHROMAREDID, h: 1, v: 1, tq: CHROMADESTINATION, dc_table: CHROMADESTINATION, ac_table: CHROMADESTINATION, _dc_pred: 0, }, ]; let scale = u32::from(clamp(quality, 1, 100)); let scale = if scale < 50 { 5000 / scale } else { 200 - scale * 2 }; let mut tables = vec![STD_LUMA_QTABLE, STD_CHROMA_QTABLE]; for t in tables.iter_mut() { for v in t.iter_mut() { *v = clamp((u32::from(*v) * scale + 50) / 100, 1, u32::from(u8::MAX)) as u8; } } JpegEncoder { writer: BitWriter::new(w), components, tables, luma_dctable: Cow::Borrowed(&STD_LUMA_DC_HUFF_LUT), luma_actable: Cow::Borrowed(&STD_LUMA_AC_HUFF_LUT), chroma_dctable: Cow::Borrowed(&STD_CHROMA_DC_HUFF_LUT), chroma_actable: Cow::Borrowed(&STD_CHROMA_AC_HUFF_LUT), pixel_density: PixelDensity::default(), icc_profile: Vec::new(), exif: Vec::new(), } }"
+doc = "Create a new encoder that writes its output to ```w```, and has the quality parameter ```quality``` with a value in the range 1-100 where 1 is the worst and 100 is the best."
+setting = false
+
+[items."JpegEncoder::set_pixel_density"]
+code = "pub fn set_pixel_density(&mut self, pixel_density: PixelDensity)"
+doc = "Set the pixel density of the images the encoder will encode. If this method is not called, then a default pixel aspect ratio of 1x1 will be applied, and no DPI information will be stored in the image."
+
+[cited]

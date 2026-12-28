@@ -1,7 +1,8 @@
 [package]
 name = "bench-jxl-oxide"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-jxl-oxide-decode"
@@ -11,4 +12,7 @@ path = "src/decode.rs"
 benchmark-harness = { path = "../../../harness/rust" }
 jxl-oxide = { version = "0.12", features = ["image"] }
 anyhow = "1.0"
-image = { version = "0.25.10", default-features = false, features = ["pnm"] }
+image = { version = "0.25.10", default-features = false, features = [] }
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

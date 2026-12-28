@@ -8,10 +8,17 @@ Corrections matter most here. If we use your codec badly, please say so: name th
 
 ## Add a codec
 
-1. Write a binary in `implementations/cpp/<name>` or `implementations/rust/<name>`. The harness in `harness/` provides the command line, so you only write `prepare` and `run`.
-2. Add it to `bench_lib/catalog/registry.py`, and its settings to `bench_lib/catalog/schemas.py`. Use the codec's own defaults, and say why when you do not.
-3. If its authors say what they tune for, add that to `bench_lib/analysis/targets.py` with a link.
-4. Run `./bench docs`, then try it: `./bench run --formats <format> --sample 1 --quick --perf off`.
+Everything about a codec is in one folder, `implementations/cpp/<name>` or `implementations/rust/<name>`. Copy the one of a similar codec.
+
+1. Write the program. The harness in `harness/` provides the command line, so you only write `prepare` and `run`, and list the settings. Offer every public setting that can change the pixels, size or speed of an opaque 8-bit photo, and leave the library's default in place when a setting is not given.
+2. Fill in `codec.toml`: which of the library's types hold its settings, which settings are left out and why, and what its authors recommend for photos, with a source.
+3. Run `./bench review <name> --accept`. It lists every setting that is neither offered nor left out. Then run `./bench docs`.
+4. Add the encoder to `bench_lib/study/core.py`. Decoders are found by themselves. A test fails until every codec is there.
+5. Try it: `./bench run --formats <format> --sample 1 --quick --timing off`.
+
+## Correct how we use a codec
+
+A recommendation goes in its `codec.toml`, with a link or the file that says so. It becomes a series of its own, `<encoder>@recommended`, next to the default. All encoders get the same: the default settings, what the authors recommend, and the same time limit.
 
 Every binary accepts the same options:
 
@@ -22,8 +29,9 @@ Every binary accepts the same options:
 | `--iterations`, `--warmup` | How many times to do the work in one process |
 | `--threads` | `1` for one thread, `0` for all cores |
 | `--discard` | Do not write the output, only checksum it (for timing) |
+| `--describe` | List the settings as JSON |
 
-Memory is allocated and freed in every pass, as it would be in real use.
+An unknown setting or a value out of range is an error, never ignored. Memory is allocated and freed in every pass, as it would be in real use.
 
 ## Add a dataset
 
@@ -31,7 +39,7 @@ Add `datasets/<name>.toml` with its source, license, checksums, and whether its 
 
 ## Keep versions current
 
-`mise run check-updates` lists newer releases. A monthly workflow keeps one issue open with the same list.
+`mise run check-updates` lists newer releases. It also reads the newer source and says which of our lines each update would touch. A monthly workflow keeps one issue open with the same report.
 
 ## Audits
 

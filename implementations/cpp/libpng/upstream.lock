@@ -1,0 +1,57 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+libpng = "cd952f49f95bb27154ae77dbb103032d95f6e580"
+
+[about.libpng]
+release = "1.6.59"
+license = "libpng-2.0"
+
+[items.png_set_compression_buffer_size]
+code = "void PNGAPI png_set_compression_buffer_size(png_structrp png_ptr, size_t size)"
+
+[items.png_set_compression_level]
+code = "void PNGAPI png_set_compression_level(png_structrp png_ptr, int level)"
+
+[items.png_set_compression_mem_level]
+code = "void PNGAPI png_set_compression_mem_level(png_structrp png_ptr, int mem_level)"
+
+[items.png_set_compression_method]
+code = "void PNGAPI png_set_compression_method(png_structrp png_ptr, int method)"
+
+[items.png_set_compression_strategy]
+code = "void PNGAPI png_set_compression_strategy(png_structrp png_ptr, int strategy)"
+
+[items.png_set_compression_window_bits]
+code = "void PNGAPI png_set_compression_window_bits(png_structrp png_ptr, int window_bits)"
+doc = "If PNG_WRITE_OPTIMIZE_CMF_SUPPORTED is defined, libpng will use a smaller value of window_bits if it can do so safely."
+
+[items.png_set_filter]
+code = "void PNGAPI png_set_filter(png_structrp png_ptr, int method, int filters)"
+doc = "Allow the application to select one or more row filters to use."
+
+[items.png_set_filter_heuristics]
+code = "void PNGAPI png_set_filter_heuristics(png_structrp png_ptr, int heuristic_method, int num_weights, png_const_doublep filter_weights, png_const_doublep filter_costs)"
+
+[items.png_set_filter_heuristics_fixed]
+code = "void PNGAPI png_set_filter_heuristics_fixed(png_structrp png_ptr, int heuristic_method, int num_weights, png_const_fixed_point_p filter_weights, png_const_fixed_point_p filter_costs)"
+
+[items.png_set_text_compression_level]
+code = "void PNGAPI png_set_text_compression_level(png_structrp png_ptr, int level)"
+
+[items.png_set_text_compression_mem_level]
+code = "void PNGAPI png_set_text_compression_mem_level(png_structrp png_ptr, int mem_level)"
+
+[items.png_set_text_compression_method]
+code = "void PNGAPI png_set_text_compression_method(png_structrp png_ptr, int method)"
+
+[items.png_set_text_compression_strategy]
+code = "void PNGAPI png_set_text_compression_strategy(png_structrp png_ptr, int strategy)"
+
+[items.png_set_text_compression_window_bits]
+code = "void PNGAPI png_set_text_compression_window_bits(png_structrp png_ptr, int window_bits)"
+doc = "If PNG_WRITE_OPTIMIZE_CMF_SUPPORTED is defined, libpng will use a smaller value of window_bits if it can do so safely."
+
+[cited]
+"libpng/libpng-manual.txt" = "3d6f75bcff829bbf"
+"libpng/png.h" = "5758258cb691e429"

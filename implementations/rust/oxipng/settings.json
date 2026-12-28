@@ -1,0 +1,76 @@
+{
+ "oxipng-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6.0,
+   "min": 0.0,
+   "name": "level",
+   "upstream": [
+    "Options::from_preset"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 12.0,
+   "min": 0.0,
+   "name": "compression",
+   "upstream": [
+    "Options::deflater",
+    "Deflater"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1000.0,
+   "min": 1.0,
+   "name": "zopfli",
+   "upstream": [
+    "Options::deflater",
+    "Deflater"
+   ]
+  },
+  {
+   "choices": [
+    "none",
+    "sub",
+    "up",
+    "average",
+    "paeth",
+    "min-sum",
+    "entropy",
+    "bigrams",
+    "big-ent"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "filter",
+   "upstream": [
+    "Options::filters"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "fast_evaluation",
+   "upstream": [
+    "Options::fast_evaluation"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "interlace",
+   "upstream": [
+    "Options::interlace"
+   ]
+  }
+ ]
+}

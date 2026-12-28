@@ -1,188 +1,182 @@
 #include <cstring>
-#include <stdexcept>
-#include <vector>
 
-#include "benchmark_harness.hpp"
-// jpegli's C API mirrors libjpeg but with jpegli_* names; the jpeg_*_struct
-// types come from jpegli's bundled <jpeglib.h> (pulled in transitively).
+#include "harness.hpp"
+// The C API, which is libjpeg's with a jpegli_ prefix.
 #include "lib/jpegli/encode.h"
-// XYB mode needs the sRGB->linear color transform and the XYB ICC profile,
-// which are not part of the C API. jpegli::extras::EncodeJpeg (the exact path
-// cjpegli
-// --xyb uses) wraps all of it, so the XYB variant routes through it.
+// What cjpegli uses. XYB files need the colour conversion that is only here.
 #include "lib/cms/color_encoding_internal.h"
 #include "lib/extras/enc/jpegli.h"
 #include "lib/extras/packed_image.h"
 
-class JpegliEncodeBench : public BenchmarkImplementation {
+struct Settings {
+  std::optional<int> quality;
+  std::optional<float> distance;
+  bool chroma_tables = false;
+  std::optional<int> progressive_level;
+  std::optional<bool> optimize_coding;
+  std::optional<bool> adaptive_quantization;
+  std::optional<int> smoothing_factor;
+  bool standard_tables = false;
+  std::string subsampling;
+  bool xyb = false;
+
+  static SettingList<Settings> list() {
+    SettingList<Settings> s;
+    s.number("quality", "upstream:jpegli_set_quality", &Settings::quality, 1,
+             100);
+    s.number("distance", "upstream:jpegli_set_distance", &Settings::distance, 0,
+             25);
+    // Which function takes the quality. Through a distance, as in cjpegli, Cb
+    // and Cr get a quantization table each; jpegli_set_quality gives them one.
+    s.choice("quality_control", "upstream:jpegli_quality_to_distance",
+             &Settings::chroma_tables,
+             {{"quality", false}, {"distance", true}});
+    s.number("progressive_level",
+             "upstream:jpegli_set_progressive_level jpegli_simple_progression",
+             &Settings::progressive_level, 0, 2);
+    s.flag("optimize_coding", "upstream:JpegSettings::optimize_coding",
+           &Settings::optimize_coding);
+    s.flag("adaptive_quantization",
+           "upstream:jpegli_enable_adaptive_quantization "
+           "upstream:JpegSettings::use_adaptive_quantization",
+           &Settings::adaptive_quantization);
+    s.flag("standard_tables",
+           "upstream:jpegli_use_standard_quant_tables "
+           "upstream:JpegSettings::use_std_quant_tables",
+           &Settings::standard_tables);
+    s.number("smoothing_factor", "", &Settings::smoothing_factor, 0, 100);
+    s.choice("subsampling", "upstream:JpegSettings::chroma_subsampling",
+             &Settings::subsampling,
+             {{"420", "420"}, {"422", "422"}, {"440", "440"}, {"444", "444"}});
+    s.choice("color", "upstream:jpegli_set_xyb_mode JpegSettings::xyb",
+             &Settings::xyb, {{"ycbcr", false}, {"xyb", true}});
+    return s;
+  }
+};
+
+class JpegliEncoder {
  public:
-  std::string name() const override { return "jpegli-encode"; }
+  using Settings = ::Settings;
 
-  void prepare(const Args &args) override {
-    RGBImage img = decode_ppm_rgb8(args.input);
-    width = img.width;
-    height = img.height;
-    input_data = std::move(img.data);
-
-    // Tunables mirror the other JPEG encoders so jpegli is directly comparable
-    // within the group: quality (1-100), progressive scan, chroma subsampling.
-    // Two jpegli-specific knobs expose its real differentiators as variants:
-    //   quality_control=distance -> native butteraugli distance quantization
-    //                               (vs the libjpeg-style integer quality path)
-    //   color=xyb                -> XYB perceptual colorspace
-    quality = param_int(args, "quality", 80);
-    progressive = param_bool(args, "progressive", true);
-    subsampling = param_str(args, "subsampling", "420");
-    use_distance =
-        (param_str(args, "quality_control", "quality") == "distance");
-    use_xyb = (param_str(args, "color", "ycbcr") == "xyb");
+  JpegliEncoder(const std::string &input, const Settings &settings, int)
+      : photo_(read_ppm(input)), settings_(settings) {
+    require(!(settings.quality && settings.distance),
+            "quality and distance do not go together");
+    if (settings.xyb) load_for_xyb();
   }
 
-  std::vector<uint8_t> run(const Args &args) override {
-    if (use_xyb) {
-      return run_xyb();
-    }
-    return run_ycbcr();
-  }
+  Bytes run() { return settings_.xyb ? run_xyb() : run_ycbcr(); }
 
  private:
-  // The classic path: raw jpegli C API, libjpeg-compatible. quality_control and
-  // full 4:4:4/4:4:0/4:2:2/4:2:0 chroma are honoured here; XYB is not (it needs
-  // the color-management stack and goes through run_xyb()).
-  std::vector<uint8_t> run_ycbcr() {
+  Bytes run_ycbcr() {
     jpeg_compress_struct cinfo;
-    jpeg_error_mgr jerr;
-
-    cinfo.err = jpegli_std_error(&jerr);
+    jpeg_error_mgr errors;  // prints the message and exits
+    cinfo.err = jpegli_std_error(&errors);
     jpegli_create_compress(&cinfo);
+    unsigned char *data = nullptr;
+    unsigned long size = 0;
+    jpegli_mem_dest(&cinfo, &data, &size);
 
-    unsigned char *outbuffer = nullptr;
-    unsigned long outsize = 0;
-
-    jpegli_mem_dest(&cinfo, &outbuffer, &outsize);
-
-    cinfo.image_width = width;
-    cinfo.image_height = height;
+    cinfo.image_width = photo_.width;
+    cinfo.image_height = photo_.height;
     cinfo.input_components = 3;
     cinfo.in_color_space = JCS_RGB;
-
+    if (settings_.standard_tables) jpegli_use_standard_quant_tables(&cinfo);
     jpegli_set_defaults(&cinfo);
-
-    if (use_distance) {
-      // jpegli's native quality control: map the swept quality onto a
-      // butteraugli distance and quantize to it (its DC/AC-split perceptual
-      // scaling), rather than libjpeg-style integer-quality table scaling.
-      jpegli_set_distance(&cinfo, jpegli_quality_to_distance(quality), TRUE);
-    } else {
-      jpegli_set_quality(&cinfo, quality, TRUE);
+    if (settings_.distance) {
+      jpegli_set_distance(&cinfo, *settings_.distance, TRUE);
+    } else if (settings_.quality && settings_.chroma_tables) {
+      jpegli_set_distance(&cinfo,
+                          jpegli_quality_to_distance(*settings_.quality), TRUE);
+    } else if (settings_.quality) {
+      jpegli_set_quality(&cinfo, *settings_.quality, TRUE);
     }
-
-    if (progressive) {
-      jpegli_simple_progression(&cinfo);
+    if (settings_.progressive_level) {
+      jpegli_set_progressive_level(&cinfo, *settings_.progressive_level);
     }
-
-    // Chroma subsampling via luma sample factors (chroma comps stay 1x1):
-    // 4:4:4 -> (1,1), 4:4:0 -> (1,2), 4:2:2 -> (2,1), 4:2:0 -> (2,2).
-    int h0 = 2, v0 = 2;
-    if (subsampling == "444") {
-      h0 = 1;
-      v0 = 1;
-    } else if (subsampling == "440") {
-      h0 = 1;
-      v0 = 2;
-    } else if (subsampling == "422") {
-      h0 = 2;
-      v0 = 1;
-    } else if (subsampling == "420") {
-      h0 = 2;
-      v0 = 2;
-    } else {
-      throw std::runtime_error("Unknown subsampling: " + subsampling);
+    if (settings_.optimize_coding) {
+      cinfo.optimize_coding = *settings_.optimize_coding;
     }
-    cinfo.comp_info[0].h_samp_factor = h0;
-    cinfo.comp_info[0].v_samp_factor = v0;
-    for (int i = 1; i < cinfo.num_components; ++i) {
-      cinfo.comp_info[i].h_samp_factor = 1;
-      cinfo.comp_info[i].v_samp_factor = 1;
+    if (settings_.adaptive_quantization) {
+      jpegli_enable_adaptive_quantization(&cinfo,
+                                          *settings_.adaptive_quantization);
+    }
+    if (settings_.smoothing_factor) {
+      cinfo.smoothing_factor = *settings_.smoothing_factor;
+    }
+    if (!settings_.subsampling.empty()) {
+      const std::string &s = settings_.subsampling;
+      cinfo.comp_info[0].h_samp_factor = s == "420" || s == "422" ? 2 : 1;
+      cinfo.comp_info[0].v_samp_factor = s == "420" || s == "440" ? 2 : 1;
+      for (int i = 1; i < cinfo.num_components; ++i) {
+        cinfo.comp_info[i].h_samp_factor = 1;
+        cinfo.comp_info[i].v_samp_factor = 1;
+      }
     }
 
     jpegli_start_compress(&cinfo, TRUE);
-
-    int row_stride = width * 3;
     while (cinfo.next_scanline < cinfo.image_height) {
-      uint8_t *row_pointer = const_cast<uint8_t *>(
-          input_data.data() + cinfo.next_scanline * row_stride);
-      jpegli_write_scanlines(&cinfo, &row_pointer, 1);
+      uint8_t *row =
+          photo_.pixels.data() +
+          static_cast<size_t>(cinfo.next_scanline) * photo_.width * 3;
+      jpegli_write_scanlines(&cinfo, &row, 1);
     }
-
     jpegli_finish_compress(&cinfo);
-
-    std::vector<uint8_t> output(outbuffer, outbuffer + outsize);
-
-    if (outbuffer) {
-      free(outbuffer);
-    }
-
+    const Bytes output(data, data + size);
+    free(data);
     jpegli_destroy_compress(&cinfo);
-
     return output;
   }
 
-  // XYB perceptual colorspace via jpegli::extras::EncodeJpeg. Feeds the 8-bit
-  // sRGB input as a PackedPixelFile; EncodeJpeg converts sRGB->linear->XYB,
-  // quantizes to the distance derived from `quality`, and embeds the APP2 XYB
-  // ICC profile so an XYB-aware decoder (bench-jpegli-decode) can recover sRGB.
-  std::vector<uint8_t> run_xyb() {
-    jpegli::extras::PackedPixelFile ppf;
-    ppf.info.xsize = static_cast<uint32_t>(width);
-    ppf.info.ysize = static_cast<uint32_t>(height);
-    ppf.info.bits_per_sample = 8;
-    ppf.info.exponent_bits_per_sample = 0;
-    ppf.info.num_color_channels = 3;
-    ppf.info.alpha_bits = 0;
-    ppf.color_encoding =
+  void load_for_xyb() {
+    ppf_.info.xsize = photo_.width;
+    ppf_.info.ysize = photo_.height;
+    ppf_.info.bits_per_sample = 8;
+    ppf_.info.exponent_bits_per_sample = 0;
+    ppf_.info.num_color_channels = 3;
+    ppf_.info.alpha_bits = 0;
+    ppf_.color_encoding =
         jpegli::ColorEncoding::SRGB(/*is_gray=*/false).ToExternal();
-    ppf.primary_color_representation =
+    ppf_.primary_color_representation =
         jpegli::extras::PackedPixelFile::kColorEncodingIsPrimary;
-
-    JpegliPixelFormat format = {/*num_channels=*/3, JPEGLI_TYPE_UINT8,
-                                JPEGLI_NATIVE_ENDIAN, /*align=*/0};
-    auto image_or = jpegli::extras::PackedImage::Create(width, height, format);
-    if (!image_or.ok()) {
-      throw std::runtime_error("jpegli xyb: PackedImage::Create failed");
-    }
-    jpegli::extras::PackedImage image = std::move(image_or).value_();
-    std::memcpy(image.pixels(), input_data.data(), input_data.size());
-    ppf.frames.emplace_back(std::move(image));
-
-    jpegli::extras::JpegSettings settings;
-    settings.xyb = true;
-    // quality>0 makes EncodeJpeg pick distance = jpegli_quality_to_distance(q),
-    // so the XYB curve is swept over the same quality axis as the other series.
-    settings.quality = static_cast<float>(quality);
-    settings.progressive_level = progressive ? 2 : 0;
-    settings.use_adaptive_quantization = true;
-    // Leave chroma_subsampling empty: XYB uses jpegli's recommended default
-    // (B channel subsampled), matching zenjpeg's XybSubsampling::BQuarter.
-
-    std::vector<uint8_t> compressed;
-    if (!jpegli::extras::EncodeJpeg(ppf, settings, nullptr, &compressed)) {
-      throw std::runtime_error("jpegli xyb: EncodeJpeg failed");
-    }
-    return compressed;
+    const JpegliPixelFormat format = {/*num_channels=*/3, JPEGLI_TYPE_UINT8,
+                                      JPEGLI_NATIVE_ENDIAN, /*align=*/0};
+    auto image = jpegli::extras::PackedImage::Create(photo_.width,
+                                                     photo_.height, format);
+    require(image.ok(), "PackedImage::Create failed");
+    jpegli::extras::PackedImage pixels = std::move(image).value_();
+    std::memcpy(pixels.pixels(), photo_.pixels.data(), photo_.pixels.size());
+    ppf_.frames.emplace_back(std::move(pixels));
   }
 
-  std::vector<uint8_t> input_data;
-  int width;
-  int height;
-  int quality;
-  bool progressive;
-  std::string subsampling;
-  bool use_distance;
-  bool use_xyb;
+  Bytes run_xyb() {
+    jpegli::extras::JpegSettings settings;
+    settings.xyb = true;
+    if (settings_.quality) settings.quality = *settings_.quality;
+    if (settings_.distance) settings.distance = *settings_.distance;
+    if (settings_.progressive_level) {
+      settings.progressive_level = *settings_.progressive_level;
+    }
+    if (settings_.optimize_coding) {
+      settings.optimize_coding = *settings_.optimize_coding;
+    }
+    if (settings_.adaptive_quantization) {
+      settings.use_adaptive_quantization = *settings_.adaptive_quantization;
+    }
+    settings.use_std_quant_tables = settings_.standard_tables;
+    settings.chroma_subsampling = settings_.subsampling;
+    require(!settings_.smoothing_factor, "XYB takes no smoothing_factor");
+    Bytes output;
+    require(jpegli::extras::EncodeJpeg(ppf_, settings, nullptr, &output),
+            "EncodeJpeg failed");
+    return output;
+  }
+
+  Rgb photo_;
+  Settings settings_;
+  jpegli::extras::PackedPixelFile ppf_;
 };
 
 int main(int argc, char **argv) {
-  JpegliEncodeBench bench;
-  return run_benchmark(argc, argv, bench);
+  return bench_main<JpegliEncoder>(argc, argv);
 }

@@ -1,0 +1,114 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+zune-core = "0.5.6"
+zune-jpeg = "0.5.19"
+
+[about.zune-core]
+release = "0.5.6"
+license = "MIT OR Apache-2.0 OR Zlib"
+
+[about.zune-jpeg]
+release = "0.5.19"
+license = "MIT OR Apache-2.0 OR Zlib"
+
+[items."DecoderOptions::default"]
+code = "impl Default for DecoderOptions { fn default() -> Self { Self { out_colorspace: ColorSpace::RGB, jpeg_scale: None, max_width: 1 << 14, max_height: 1 << 14, max_scans: 100, max_metadata_size: 1 << 24, deflate_limit: 1 << 30, flags: decoder_error_tolerance_mode(), hevc_max_mdat_size: 1 << 24, num_threads: 4, endianness: ByteEndian::BE } } }"
+setting = false
+
+[items."DecoderOptions::gif_set_decode_animated"]
+code = "pub const fn gif_set_decode_animated(mut self, yes: bool) -> Self"
+doc = "Set whether `zune-image` should decode every frame of animated GIFs or just the first frame"
+
+[items."DecoderOptions::hvec_set_use_videotoolbox"]
+code = "pub const fn hvec_set_use_videotoolbox(mut self, yes: bool) -> Self"
+doc = "Set whether to use hardware decoding in heif/heic on apple devices NB: This only affects decoding in macos its not considered for other os"
+
+[items."DecoderOptions::inflate_set_confirm_adler"]
+code = "pub fn inflate_set_confirm_adler(mut self, yes: bool) -> Self"
+doc = "Set whether the inflate decoder should confirm adler checksums"
+
+[items."DecoderOptions::inflate_set_limit"]
+code = "pub fn inflate_set_limit(mut self, limit: usize) -> Self"
+doc = "Set the default inflate limit for which decompressors relying on inflate won't surpass this limit"
+
+[items."DecoderOptions::jpeg_set_max_metadata_size"]
+code = "pub fn jpeg_set_max_metadata_size(mut self, max_size: usize) -> Self"
+doc = "Set the maximum number of bytes the jpeg decoder keeps of ICC profile chunks, and separately of Extended XMP segments. An Extended XMP segment also counts the memory of its record and GUID. A chunk or segment past the limit is dropped with a warning. The image still decodes, without that ICC profile or Extended XMP."
+
+[items."DecoderOptions::jpeg_set_max_scans"]
+code = "pub fn jpeg_set_max_scans(mut self, max_scans: usize) -> Self"
+doc = "Set maximum scans for which the jpeg decoder should not exceed when reconstructing images."
+
+[items."DecoderOptions::jpeg_set_out_colorspace"]
+code = "pub fn jpeg_set_out_colorspace(mut self, colorspace: ColorSpace) -> Self"
+doc = "Set expected colorspace for which the jpeg output is expected to be in This is mainly provided as is, we do not guarantee the decoder can convert to all colorspaces and the decoder can change it internally when it sees fit."
+
+[items."DecoderOptions::jpeg_set_scale"]
+code = "pub fn jpeg_set_scale(mut self, scale: impl Into<Option<JpegScale>>) -> Self"
+doc = "Select native reduced-IDCT output for packed JPEG decoding. Pass `None` to restore full-size output. This does not change coded dimensions, raw component output, or scanline sessions."
+
+[items."DecoderOptions::jxl_set_decode_animated"]
+code = "pub const fn jxl_set_decode_animated(mut self, yes: bool) -> Self"
+doc = "Set whether `zune-image` should decode animated images or whether we should just decode the first frame only"
+
+[items."DecoderOptions::new_cmd"]
+code = "pub fn new_cmd() -> DecoderOptions { let flag = cmd_options(); DecoderOptions::default().set_decoder_flags(flag) }"
+doc = "Create the decoder options with the following characteristics - Use unsafe paths. - Ignore error checksuming, e.g in png we do not confirm adler and crc in this mode - Enable fast intrinsics paths"
+setting = false
+
+[items."DecoderOptions::new_fast"]
+code = "pub fn new_fast() -> DecoderOptions { let flag = fast_options(); DecoderOptions::default().set_decoder_flags(flag) }"
+doc = "Create the decoder with options setting the configurable options to the fast counterparts This enables platform specific code paths and enable use of unsafe"
+setting = false
+
+[items."DecoderOptions::new_safe"]
+code = "pub fn new_safe() -> DecoderOptions { DecoderOptions::default() }"
+doc = "Create the decoder with options setting most configurable options to be their safe counterparts This is the same as `default` option as default initializes options to the safe variant. Note, decoders running on this will be slower as it disables platform specific intrinsics"
+setting = false
+
+[items."DecoderOptions::png_set_add_alpha_channel"]
+code = "pub fn png_set_add_alpha_channel(mut self, yes: bool) -> Self"
+doc = "Set whether the png decoder should add an alpha channel to images where possible. For Luma images, it converts it to Luma+Alpha For RGB images it converts it to RGB+Alpha"
+
+[items."DecoderOptions::png_set_confirm_crc"]
+code = "pub fn png_set_confirm_crc(mut self, yes: bool) -> Self"
+doc = "Set whether the png decoder should confirm CRC 32 checksums"
+
+[items."DecoderOptions::png_set_decode_animated"]
+code = "pub const fn png_set_decode_animated(mut self, yes: bool) -> Self"
+doc = "Set whether `zune-image` should decode animated images or whether we should just decode the first frame only"
+
+[items."DecoderOptions::png_set_strip_to_8bit"]
+code = "pub fn png_set_strip_to_8bit(mut self, yes: bool) -> Self"
+doc = "Whether the png decoder should reduce 16 bit images to 8 bit images implicitly. Equivalent to [png::Transformations::STRIP_16](https://docs.rs/png/latest/png/struct.Transformations.html#associatedconstant.STRIP_16)"
+
+[items."DecoderOptions::set_byte_endian"]
+code = "pub fn set_byte_endian(mut self, endian: ByteEndian) -> Self"
+doc = "Set the byte endian for which raw samples will be stored in in case a single pixel sample spans more than a byte. The default is usually native endian hence big endian values will be converted to little endian on little endian systems, and little endian values will be converted to big endian on big endian systems # Arguments * `endian`: The endianness to which to set the bytes to returns: DecoderOptions"
+
+[items."DecoderOptions::set_hevc_max_mdat_size"]
+code = "pub fn set_hevc_max_mdat_size(mut self, max_size: usize) -> Self"
+doc = "Set the maximum size in bytes for the MDAT section for HEIC images. The section is read into memory so important to have it with an upper limit"
+
+[items."DecoderOptions::set_max_height"]
+code = "pub fn set_max_height(mut self, height: usize) -> Self"
+doc = "Set maximum height for which the decoder should not try decoding images greater than that height # Arguments * `height`: The maximum height allowed returns: DecoderOptions"
+
+[items."DecoderOptions::set_max_width"]
+code = "pub fn set_max_width(mut self, width: usize) -> Self"
+doc = "Set maximum width for which the decoder should not try decoding images greater than that width # Arguments * `width`: The maximum width allowed returns: DecoderOptions"
+
+[items."DecoderOptions::set_num_threads"]
+code = "pub fn set_num_threads(mut self, num_threads: u8) -> Self"
+doc = "Set the number of threads used to decode images This can be used e.g to implement threads used in heic tile decoding"
+
+[items."DecoderOptions::set_strict_mode"]
+code = "pub fn set_strict_mode(mut self, yes: bool) -> Self"
+doc = "Set whether the decoder should be in standards conforming/ strict mode This reduces the error tolerance level for the decoders and invalid samples will be rejected by the decoder # Arguments * `yes`: returns: DecoderOptions"
+
+[items."DecoderOptions::set_use_unsafe"]
+code = "pub fn set_use_unsafe(mut self, yes: bool) -> Self"
+doc = "Whether the routines can use unsafe platform specific intrinsics when necessary Platform intrinsics are implemented for operations which the compiler can't auto-vectorize, or we can do a marginably better job at it All decoders with unsafe routines respect it. Treat this with caution, disabling it will cause slowdowns but it's provided for mainly for debugging use. - Respected by: `png` and `jpeg`(decoders with unsafe routines)"
+
+[cited]

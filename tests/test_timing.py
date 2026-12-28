@@ -1,124 +1,105 @@
-"""Timings must be per operation, and a failed measurement must never look like one."""
+"""Timings must be per operation, and a failed one must never look like one."""
 
-import csv
-import json
 import stat
 
+import fakes
 import pytest
 
-from bench_lib.catalog.registry import IMPLEMENTATIONS
 from bench_lib.execution import run, timing
-from bench_lib.execution.task import BenchmarkTask
-from bench_lib.execution.timing import measure_memory, run_hyperfine_tasks
-from bench_lib.study.options import RunArgs
+from bench_lib.execution.rundir import read_lines
+from bench_lib.execution.run import How
+from bench_lib.execution.timing import repeats, time_tasks
+from bench_lib.study.core import core
 
 SLEEP_S = 0.05
+SLEEPS = (
+    f"time.sleep({SLEEP_S} * (int(option('--iterations')) + int(option('--warmup'))))"
+)
 
 
-def _sleeping_task(tmp_path, iterations, warmup):
-    """A task whose binary sleeps for a known time on every pass."""
-    script = tmp_path / "fake-codec"
-    script.write_text(
-        "#!/bin/sh\n"
-        'while [ $# -gt 0 ]; do case "$1" in\n'
-        "--iterations) i=$2; shift;; --warmup) w=$2; shift;; esac; shift; done\n"
-        f'sleep $(awk "BEGIN {{ print ($i + $w) * {SLEEP_S} }}")\n'
-    )
-    script.chmod(script.stat().st_mode | stat.S_IXUSR)
-    impl = IMPLEMENTATIONS[0].model_copy(update={"bin": str(script)})
-    return BenchmarkTask(
-        impl=impl,
-        params={},
-        label="perf",
-        input_path="image.ppm",
-        source_path="image.ppm",
-        iterations=iterations,
-        warmup=warmup,
-        threads=1,
-        discard_output=True,
-        measure_memory=False,
-        pin_cores=False,
-    )
-
-
-def test_hyperfine_time_is_per_operation(tmp_path):
-    task = _sleeping_task(tmp_path, iterations=4, warmup=2)
-    raw = run_hyperfine_tasks([task], str(tmp_path), ["-N", "--runs", "2"], False)
-    result = json.load(open(raw))["results"][0]
-    # Whole-process time would be 6x; the wide bound tolerates a busy machine.
-    assert result["passes"] == 6
-    for seconds in [result["mean"], *result["times"]]:
+def test_a_time_is_of_one_operation(tmp_path):
+    task = fakes.task(fakes.codec(tmp_path, SLEEPS), fakes.photo(tmp_path))
+    (line,) = time_tasks([task], {task.name: SLEEP_S}, tmp_path / "timing", most=10)
+    # Whole-process time would be 12x; the wide bound tolerates a busy machine.
+    assert line["passes"] == 12
+    for seconds in [line["mean"], *line["times"]]:
         assert SLEEP_S <= seconds < 3 * SLEEP_S
 
 
-def _codec(tmp_path, name, body):
-    task = _sleeping_task(tmp_path, iterations=4, warmup=2)
-    script = tmp_path / name
-    script.write_text(f"#!/bin/sh\n{body}\n")
-    script.chmod(0o755)
-    impl = task.impl.model_copy(update={"bin": str(script)})
-    return task.model_copy(update={"impl": impl, "label": name})
-
-
-def _peaks(tmp_path):
-    with open(tmp_path / "memory.csv") as f:
-        return [r["peak_rss_kb"] for r in csv.DictReader(f)]
+def test_what_did_not_finish_is_listed_without_a_time(tmp_path):
+    codec = fakes.codec(tmp_path, "")
+    fine, slow = (fakes.task(codec, fakes.photo(tmp_path), name) for name in "ab")
+    known, missing = time_tasks([fine, slow], {fine.name: 20}, tmp_path, most=1)
+    assert "mean" in known and "mean" not in missing
+    # Once it has succeeded, it is timed.
+    _, now = time_tasks([fine, slow], {fine.name: 20, slow.name: 20}, tmp_path, most=1)
+    assert "mean" in now
 
 
 def test_memory_is_of_one_pass_and_a_failure_is_missing_not_zero(tmp_path):
     seen = tmp_path / "seen"
-    tasks = [
-        _codec(tmp_path, "works", f'echo "$@" > {seen}'),
-        _codec(tmp_path, "fails", "exit 1"),
-    ]
-    measure_memory(str(tmp_path), tasks)
-    works, fails = _peaks(tmp_path)
-    assert float(works) > 0
-    assert fails == ""
-    assert "--iterations 1 --warmup 0" in seen.read_text()
+    works = fakes.codec(tmp_path, f"open({str(seen)!r}, 'a').write(str(sys.argv[1:]))")
+    task = fakes.task(works, fakes.photo(tmp_path))
+    assert (timing._peak_kb(task) or 0) > 1000
+    assert "'--iterations', '1', '--warmup', '0'" in seen.read_text()
+    broken = fakes.codec(tmp_path, "sys.exit(1)", "broken-encode")
+    assert timing._peak_kb(fakes.task(broken, fakes.photo(tmp_path))) is None
 
 
 def test_interrupted_timings_continue_where_they_stopped(tmp_path, monkeypatch):
-    task = _sleeping_task(tmp_path, iterations=1, warmup=0)
-    tasks = [
-        task.model_copy(update={"input_path": f"{n}.ppm", "source_path": f"{n}.ppm"})
-        for n in range(3)
-    ]
-    seconds = {t.name(): 20.0 for t in tasks}  # treated as slow, so few repeats
+    codec = fakes.codec(tmp_path, "")
+    tasks = [fakes.task(codec, fakes.photo(tmp_path), f"q-{n}") for n in range(3)]
+    seconds = {task.name: 20.0 for task in tasks}  # as if slow, so few repeats
     timed = []
-    real = timing._run_hyperfine_chunk
+    real = timing._hyperfine
 
-    def crash_on_third(chunk, *rest):
+    def stop_at_third(task, *rest):
         if len(timed) == 2:
             raise KeyboardInterrupt
-        timed.append(chunk[0].name())
-        return real(chunk, *rest)
+        timed.append(task.name)
+        return real(task, *rest)
 
-    monkeypatch.setattr(timing, "_run_hyperfine_chunk", crash_on_third)
+    monkeypatch.setattr(timing, "_hyperfine", stop_at_third)
     with pytest.raises(KeyboardInterrupt):
-        timing._time_by_cost(tasks, seconds, 10, str(tmp_path), False)
+        time_tasks(tasks, seconds, tmp_path, 10)
     with open(tmp_path / "times.jsonl", "a") as f:
-        f.write('{"command": "cut o')
+        f.write('\n{"name": "cut o')
 
     timed.clear()
-    monkeypatch.setattr(timing, "_run_hyperfine_chunk", real)
-    raw = timing._time_by_cost(tasks, seconds, 10, str(tmp_path), False)
-    results = json.load(open(raw))["results"]
-    assert [r["command"] for r in results] == [t.name() for t in tasks]
-    # A second start, after everything is done, measures nothing.
-    monkeypatch.setattr(timing, "_run_hyperfine_chunk", crash_on_third)
-    timed.extend(["x", "x"])
-    assert timing._time_by_cost(tasks, seconds, 10, str(tmp_path), False) == raw
+    lines = time_tasks(tasks, seconds, tmp_path, 10)
+    assert timed == [tasks[2].name]
+    assert [line["name"] for line in lines] == [task.name for task in tasks]
+    assert time_tasks(tasks, seconds, tmp_path, 10) == lines
+    assert timed == [tasks[2].name]
 
 
-def test_memory_is_not_measured_twice_but_failures_are_retried(tmp_path):
-    ran = tmp_path / "ran"
-    works = _codec(tmp_path, "works", f"touch {ran}")
-    measure_memory(str(tmp_path), [works, _codec(tmp_path, "other", "exit 1")])
-    ran.unlink()
-    measure_memory(str(tmp_path), [works, _codec(tmp_path, "other", "exit 0")])
-    assert not ran.exists()
-    assert all(float(peak) > 0 for peak in _peaks(tmp_path))
+def test_memory_is_not_measured_twice_but_failures_are_tried_again(
+    tmp_path, monkeypatch
+):
+    codec = fakes.codec(tmp_path, "")
+    works, other = (fakes.task(codec, fakes.photo(tmp_path), name) for name in "ab")
+    seconds = {works.name: 20, other.name: 20}
+    asked = []
+
+    def peak(task):
+        asked.append(task.label)
+        return 5000.0 if task is works or len(asked) > 2 else None
+
+    monkeypatch.setattr(timing, "_peak_kb", peak)
+    for _ in range(3):
+        time_tasks([works, other], seconds, tmp_path, 1, memory=True)
+    assert asked == ["a", "b", "b"]
+    assert len(read_lines(tmp_path / "memory.jsonl")) == 3
+
+
+def test_slow_codecs_are_repeated_less_but_never_once():
+    def total(seconds):
+        passes, warmup, flags = repeats(seconds, 10)
+        return (passes + warmup) * (int(flags[1]) + int(flags[3]))
+
+    assert total(0.01) > 100
+    assert total(182) == 2
+    assert all(total(s) * s < 600 for s in (0.01, 0.2, 0.9, 5, 40, 180))
 
 
 def _put_hyperfine_on_path(tmp_path, monkeypatch, body):
@@ -131,53 +112,39 @@ def _put_hyperfine_on_path(tmp_path, monkeypatch, body):
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        ("echo hyperfine 1.20.0", "hyperfine 2.x is needed, found 'hyperfine 1.20.0'"),
-        ("echo hyperfine 20.0.0", "hyperfine 2.x is needed, found 'hyperfine 20.0.0'"),
+        ("echo hyperfine 1.20.0", "found: hyperfine 1.20.0"),
+        ("echo hyperfine 20.0.0", "found: hyperfine 20.0.0"),
         ("echo no version is set >&2; exit 1", "no version is set"),
     ],
 )
-def test_unusable_hyperfine_is_refused_before_timing(
-    tmp_path, monkeypatch, capsys, body, message
-):
+def test_an_unusable_hyperfine_is_refused(tmp_path, monkeypatch, body, message):
     _put_hyperfine_on_path(tmp_path, monkeypatch, body)
-    task = _sleeping_task(tmp_path, iterations=1, warmup=0)
-    for time in (
-        lambda: run_hyperfine_tasks([task], str(tmp_path), [], False),
-        lambda: timing._time_by_cost([task], {task.name(): 1}, 1, str(tmp_path), False),
-    ):
-        with pytest.raises(SystemExit):
-            time()
-        out = capsys.readouterr().out
-        assert message in out
-        assert "mise install" in out
+    with pytest.raises(RuntimeError, match=message) as error:
+        time_tasks([], {}, tmp_path, 1)
+    assert "mise install" in str(error.value)
 
 
-def test_missing_hyperfine_is_refused(tmp_path, monkeypatch, capsys):
+def test_a_missing_hyperfine_is_refused(tmp_path, monkeypatch):
     monkeypatch.setenv("PATH", str(tmp_path))
-    with pytest.raises(SystemExit):
+    with pytest.raises(RuntimeError, match="found: none"):
         timing.require_hyperfine()
-    assert "'hyperfine' not found" in capsys.readouterr().out
 
 
 @pytest.mark.parametrize(
-    ("options", "refused"),
-    [
-        ({"perf": "anchor"}, True),
-        ({"perf": "off", "scaling": True}, True),
-        ({"perf": "off"}, False),
-        ({"perf": "anchor", "shard": "1/2"}, False),
-    ],
+    ("timed", "shard", "refused"),
+    [(True, "1/1", True), (False, "1/1", False), (True, "1/2", False)],
 )
 def test_a_run_that_times_checks_hyperfine_before_building(
-    tmp_path, monkeypatch, options, refused
+    tmp_path, monkeypatch, timed, shard, refused
 ):
     class Built(Exception):
         pass
 
-    def build(_formats):
+    def build(_codecs):
         raise Built
 
     _put_hyperfine_on_path(tmp_path, monkeypatch, "echo hyperfine 1.20.0")
-    monkeypatch.setattr(run, "build_projects", build)
-    with pytest.raises(SystemExit if refused else Built):
-        run.run_sweep(RunArgs(output=str(tmp_path / "run"), **options))
+    monkeypatch.setattr(run, "build", build)
+    study = core() if timed else core().model_copy(update={"timing": None})
+    with pytest.raises(RuntimeError if refused else Built):
+        run.run_study(study, How(output=str(tmp_path / "run"), shard=shard))

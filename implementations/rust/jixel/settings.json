@@ -1,0 +1,185 @@
+{
+ "jixel-encode": [
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 25.0,
+   "min": 0.0,
+   "name": "distance",
+   "upstream": [
+    "EncodeConfig::with_distance",
+    "EncodeConfig::with_lossless"
+   ]
+  },
+  {
+   "choices": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "effort",
+   "upstream": [
+    "EncodeConfig::with_speed"
+   ]
+  },
+  {
+   "choices": [
+    "ssimulacra2",
+    "cvvdp"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "arbiter",
+   "upstream": [
+    "EncodeConfig::with_arbiter"
+   ]
+  },
+  {
+   "choices": [
+    "fastest",
+    "fast",
+    "slow"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "decoding_speed",
+   "upstream": [
+    "EncodeConfig::with_decoding_speed"
+   ]
+  },
+  {
+   "choices": [
+    "xyb",
+    "ycbcr",
+    "rgb"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "coding_transform",
+   "upstream": [
+    "EncodeConfig::with_coding_transform"
+   ]
+  },
+  {
+   "choices": [
+    "off",
+    "auto"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "grain",
+   "upstream": [
+    "EncodeConfig::with_grain"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "learned_rate",
+   "upstream": [
+    "EncodeConfig::with_learned_rate"
+   ]
+  },
+  {
+   "choices": [
+    "off",
+    "auto",
+    "force"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "lossy_modular",
+   "upstream": [
+    "EncodeConfig::with_lossy_modular"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "modular_vertical_first",
+   "upstream": [
+    "EncodeConfig::with_modular_vertical_first"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 255.0,
+   "min": 0.0,
+   "name": "near_lossless",
+   "upstream": [
+    "EncodeConfig::with_near_lossless"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "progressive",
+   "upstream": [
+    "EncodeConfig::with_progressive"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4.0,
+   "min": 1.0,
+   "name": "progressive_passes",
+   "upstream": [
+    "EncodeConfig::progressive_passes"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "progressive_dc",
+   "upstream": [
+    "EncodeConfig::with_progressive_dc"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 16.0,
+   "min": 1.0,
+   "name": "progressive_dc_levels",
+   "upstream": [
+    "EncodeConfig::with_progressive_dc_levels"
+   ]
+  },
+  {
+   "choices": [
+    "scanline",
+    "center-first",
+    "diagonals"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "group_order",
+   "upstream": [
+    "EncodeConfig::with_group_order"
+   ]
+  }
+ ]
+}

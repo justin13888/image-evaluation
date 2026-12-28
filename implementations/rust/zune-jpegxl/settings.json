@@ -1,0 +1,14 @@
+{
+ "zune-jpegxl-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 127.0,
+   "min": 0.0,
+   "name": "effort",
+   "upstream": [
+    "EncoderOptions::set_effort"
+   ]
+  }
+ ]
+}

@@ -1,15 +1,5 @@
-#include <dav1d/dav1d.h>
-
-#include "avif_decode_impl.hpp"
-
-class Dav1dBench : public AvifDecodeBenchBase {
- public:
-  // Force dav1d AV1 decoder for a fair comparison against libavif-decode (aom)
-  Dav1dBench() : AvifDecodeBenchBase(AVIF_CODEC_CHOICE_DAV1D) {}
-  std::string name() const override { return "dav1d-decode"; }
-};
+#include "avif_decode.hpp"
 
 int main(int argc, char **argv) {
-  Dav1dBench bench;
-  return run_benchmark(argc, argv, bench);
+  return bench_main<AvifDecoder<AVIF_CODEC_CHOICE_DAV1D>>(argc, argv);
 }

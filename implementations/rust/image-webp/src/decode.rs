@@ -1,37 +1,27 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
-use image::ImageFormat;
-use std::fs;
+use anyhow::Result;
+use benchmark_harness::{Codec, NoSettings, Threads, read_file, write_ppm};
+use image::{ImageFormat, load_from_memory_with_format};
+use std::path::Path;
 
-struct ImageWebpBench;
-
-struct BenchContext {
-    input_data: Vec<u8>,
+struct Decoder {
+    file: Vec<u8>,
 }
 
-impl BenchmarkImplementation for ImageWebpBench {
-    fn name(&self) -> &'static str {
-        "image-webp-decode"
+impl Codec for Decoder {
+    type Settings = NoSettings;
+
+    fn prepare(input: &Path, _: NoSettings, _: Threads) -> Result<Self> {
+        Ok(Self {
+            file: read_file(input)?,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let input_data = fs::read(&args.input).context("Failed to read input file")?;
-
-        Ok(Box::new(BenchContext { input_data }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-        let img = image::load_from_memory_with_format(&ctx.input_data, ImageFormat::WebP)
-            .context("Failed to decode WebP")?;
-
-        let rgb = img.to_rgb8();
-        benchmark_harness::encode_ppm_rgb8(rgb.width(), rgb.height(), &rgb)
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let image = load_from_memory_with_format(&self.file, ImageFormat::WebP)?.into_rgb8();
+        write_ppm(image.width(), image.height(), &image)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(ImageWebpBench)
+    benchmark_harness::main::<Decoder>()
 }

@@ -1,0 +1,21 @@
+{
+ "zune-png-decode": [],
+ "zune-png-encode": [
+  {
+   "choices": [
+    "none",
+    "fastest",
+    "fast",
+    "balanced",
+    "high"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "compression",
+   "upstream": [
+    "EncoderOptions::set_png_compression_level"
+   ]
+  }
+ ]
+}

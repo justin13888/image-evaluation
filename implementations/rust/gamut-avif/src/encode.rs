@@ -1,60 +1,80 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
-use gamut_avif::{AvifEncoder, ChromaSubsampling, Effort};
+use anyhow::{Context, Result, bail};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
+use gamut_avif::{
+    AvifEncoder, BitDepth, ChromaSubsampling, ColorRange, Effort, MatrixCoefficients, Tiling,
+};
 use gamut_core::{Dimensions, EncodeImage, ImageRef, Rgb8};
-use std::num::NonZeroUsize;
+use std::path::Path;
 
-struct GamutAvifEncodeBench;
+benchmark_harness::settings! {
+    lossless: bool, "upstream:AvifEncoder::lossless AvifEncoder::with_mode";
+    quality: u8, "upstream:AvifEncoder::lossy AvifEncoder::with_quality", 0..=100;
+    effort: u8, "upstream:AvifEncoder::with_effort", 0..=3;
+    chroma: ChromaSubsampling, "upstream:AvifEncoder::with_chroma", {
+        "420" => ChromaSubsampling::Cs420,
+        "422" => ChromaSubsampling::Cs422,
+        "444" => ChromaSubsampling::Cs444,
+    };
+    matrix: MatrixCoefficients, "upstream:AvifEncoder::with_matrix", {
+        "identity" => MatrixCoefficients::Identity,
+        "bt709" => MatrixCoefficients::Bt709,
+        "bt601" => MatrixCoefficients::Bt601,
+        "ycgco" => MatrixCoefficients::YCgCo,
+    };
+    range: ColorRange, "upstream:AvifEncoder::with_range",
+        {"limited" => ColorRange::Limited, "full" => ColorRange::Full};
+    depth: BitDepth, "upstream:AvifEncoder::with_bit_depth",
+        {"8" => BitDepth::Eight, "10" => BitDepth::Ten, "12" => BitDepth::Twelve};
+    auto_tiling: bool, "upstream:AvifEncoder::with_auto_tiling";
+    tile_cols_log2: u8, "upstream:AvifEncoder::with_tiling", 0..=6;
+    tile_rows_log2: u8, "upstream:AvifEncoder::with_tiling", 0..=6;
+}
 
-struct BenchContext {
-    rgb: Vec<u8>,
-    dims: Dimensions,
+struct Encoder {
+    photo: Rgb,
     encoder: AvifEncoder,
 }
 
-impl BenchmarkImplementation for GamutAvifEncodeBench {
-    fn name(&self) -> &'static str {
-        "gamut-avif-encode"
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, threads: Threads) -> Result<Self> {
+        let encoder = match (settings.lossless, settings.quality) {
+            (Some(true), None) => AvifEncoder::lossless(),
+            (None | Some(false), Some(quality)) => AvifEncoder::lossy(quality),
+            _ => bail!("give either quality or lossless=true"),
+        }
+        .with_threads(threads.non_zero());
+        let encoder = match settings.effort {
+            Some(level) => {
+                encoder.with_effort(Effort::from_level(level).context("no such effort")?)
+            }
+            None => encoder,
+        };
+        let encoder = match (settings.tile_cols_log2, settings.tile_rows_log2) {
+            (None, None) => encoder,
+            (cols, rows) => encoder.with_tiling(Tiling::new(cols.unwrap_or(0), rows.unwrap_or(0))),
+        };
+        benchmark_harness::apply!(encoder, settings:
+            chroma => with_chroma,
+            matrix => with_matrix,
+            range => with_range,
+            depth => with_bit_depth,
+            auto_tiling => with_auto_tiling,
+        );
+        Ok(Self {
+            photo: read_ppm(input)?,
+            encoder,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        let dims = Dimensions::new(width, height)?;
-        let quality = args.param_u32("quality", 65).min(100) as u8;
-        let effort = u8::try_from(args.param_u32("effort", 2))
-            .ok()
-            .and_then(Effort::from_level)
-            .context("effort must be 0-3")?;
-        let chroma = match args.param_str("chroma", "420").as_str() {
-            "420" => ChromaSubsampling::Cs420,
-            "444" => ChromaSubsampling::Cs444,
-            other => anyhow::bail!("Unknown chroma: {other}"),
-        };
-        // `--threads 0` means all cores. Threads only help a tiled image, and one
-        // tile is the default here as in libavif, so the count makes no difference.
-        let threads = match args.threads {
-            0 => std::thread::available_parallelism()?,
-            n => NonZeroUsize::new(n).expect("n is non-zero"),
-        };
-        let encoder = AvifEncoder::lossy(quality)
-            .with_effort(effort)
-            .with_chroma(chroma)
-            .with_threads(threads);
-        Ok(Box::new(BenchContext { rgb, dims, encoder }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let image = ImageRef::<Rgb8>::new(&ctx.rgb, ctx.dims)?;
-        ctx.encoder
-            .encode_to_vec(image)
-            .context("gamut-avif-encode failed")
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let size = Dimensions::new(self.photo.width, self.photo.height)?;
+        let image = ImageRef::<Rgb8>::new(&self.photo.pixels, size)?;
+        Ok(self.encoder.encode_to_vec(image)?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(GamutAvifEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

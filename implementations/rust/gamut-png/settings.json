@@ -1,0 +1,81 @@
+{
+ "gamut-png-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3.0,
+   "min": 0.0,
+   "name": "effort",
+   "upstream": [
+    "PngEncoder::with_effort"
+   ]
+  },
+  {
+   "choices": [
+    "store",
+    "fast",
+    "default",
+    "best"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "level",
+   "upstream": [
+    "PngEncoder::with_level"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 255.0,
+   "min": 0.0,
+   "name": "deflate_passes",
+   "upstream": [
+    "PngEncoder::with_deflate_passes"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 1073741824.0,
+   "min": 1.0,
+   "name": "optimal_parse_limit",
+   "upstream": [
+    "PngEncoder::with_optimal_parse_limit"
+   ]
+  },
+  {
+   "choices": [
+    "none",
+    "sub",
+    "up",
+    "average",
+    "paeth",
+    "min-sum-abs",
+    "min-entropy",
+    "min-bigrams",
+    "min-trial-deflate",
+    "brute-force"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "filter",
+   "upstream": [
+    "PngEncoder::with_filter"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "auto_reduce",
+   "upstream": [
+    "PngEncoder::with_auto_reduce"
+   ]
+  }
+ ],
+ "gamut-png-decode": []
+}

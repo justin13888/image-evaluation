@@ -1,0 +1,84 @@
+{
+ "libjpeg-turbo-decode": [],
+ "libjpeg-turbo-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 1,
+   "name": "quality",
+   "upstream": [
+    "jpeg_set_quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "progressive",
+   "upstream": [
+    "jpeg_simple_progression"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "422",
+    "440",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "subsampling",
+   "upstream": [
+    "jpeg_compress_struct::comp_info"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "optimize_coding",
+   "upstream": [
+    "jpeg_compress_struct::optimize_coding"
+   ]
+  },
+  {
+   "choices": [
+    "islow",
+    "ifast",
+    "float"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "dct_method",
+   "upstream": [
+    "jpeg_compress_struct::dct_method"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100,
+   "min": 0,
+   "name": "smoothing_factor",
+   "upstream": [
+    "jpeg_compress_struct::smoothing_factor"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 7,
+   "min": 1,
+   "name": "lossless_predictor",
+   "upstream": [
+    "jpeg_enable_lossless"
+   ]
+  }
+ ]
+}

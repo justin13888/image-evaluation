@@ -1,0 +1,19 @@
+format = "jpeg"
+language = "rust"
+about = "JPEG in pure Rust, with quantization like jpegli's or mozjpeg's."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "gamut-jpeg"
+types = ["JpegEncoder", "JpegliConfig", "LosslessEncoder", "JpegDecoder"]
+bodies = ["Process", "ProgressiveScript", "RdOptimization", "JpegColorMode"]
+
+[excluded]
+"JpegDecoder::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"JpegEncoder::with_backend" = "Set by the benchmark."
+"JpegEncoder::with_{density,exif,icc_profile,xmp}" = "Describes the picture."
+"JpegliConfig::with_input_transfer" = "Describes the picture."
+"JpegEncoder::with_quant_tables" = "Tables of one's own. quality and jpegli choose tables."
+"{JpegEncoder,LosslessEncoder}::with_restart_interval" = "Restart markers only add bytes. They help with damaged files."
+"LosslessEncoder::with_point_transform" = "Drops bits, so the file is no longer lossless."

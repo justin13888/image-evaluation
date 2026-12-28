@@ -1,0 +1,33 @@
+format = "jpeg"
+language = "c++"
+about = "Google's JPEG encoder, tuned by perceptual metrics. It has no releases, so it is pinned to a commit. Its decoder only scores XYB files, which other decoders show in wrong colours."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+vendor = "jpegli"
+license = "BSD-3-Clause"
+types = ["JpegSettings"]
+functions = ["jpegli_set_*", "jpegli_use_*", "jpegli_enable_*", "jpegli_simple_progression", "jpegli_quality_to_distance"]
+bodies = ["jpegli_quality_to_distance", "jpegli_set_defaults"]
+files = ["lib/jpegli/encode.h", "lib/jpegli/encode.cc", "lib/extras/enc/jpegli.h"]
+cited = ["tools/cjpegli.cc"]
+
+[excluded]
+"JpegSettings::{target_size,psnr_target,search_tolerance,min_distance,max_distance}" = "Searches for a size or PSNR by encoding many times."
+"jpegli_set_psnr" = "Searches for a PSNR by encoding many times."
+"JpegSettings::{libjpeg_quality,libjpeg_chroma_subsampling}" = "Copies the size of a libjpeg file, for comparisons."
+"JpegSettings::app_data" = "Metadata."
+"JpegSettings::{quality,distance,progressive_level}" = "The same as the functions of the C API."
+"jpegli_set_{colorspace,input_format,cicp_transfer_function,marker_processor,output_format}" = "Describes the picture."
+"jpegli_set_linear_quality" = "The same scale as jpegli_set_quality, in percent."
+
+[[recommended]]
+encoder = "jpegli-encode"
+settings = { subsampling = "444" }
+says = "What its own tool, cjpegli, does unless told otherwise."
+source = "jpegli/tools/cjpegli.cc"
+
+[[tuned_on]]
+metric = "Butteraugli and SSIMULACRA2"
+source = "https://arxiv.org/abs/2403.18589"

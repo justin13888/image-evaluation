@@ -1,101 +1,97 @@
-#include <stdexcept>
-#include <vector>
-
-#include "benchmark_harness.hpp"
 #include "jpeg_wrapper.h"
+// It needs the types above.
+#include <map>
 
-class MozjpegEncodeBench : public BenchmarkImplementation {
- public:
-  std::string name() const override { return "mozjpeg-encode"; }
+#include "jpeg_encode.hpp"
 
-  void prepare(const Args &args) override {
-    RGBImage img = decode_ppm_rgb8(args.input);
-    width = img.width;
-    height = img.height;
-    input_data = std::move(img.data);
+struct Settings : JpegSettings {
+  std::optional<int> compress_profile;
+  std::map<J_BOOLEAN_PARAM, bool> flags;
+  std::map<J_INT_PARAM, int> numbers;
+  std::map<J_FLOAT_PARAM, float> floats;
 
-    // Tunables: quality (1-100), progressive scan, chroma subsampling, and
-    // mozjpeg's trellis quantization (on by default).
-    quality = param_int(args, "quality", 80);
-    progressive = param_bool(args, "progressive", true);
-    use_444 = (param_str(args, "subsampling", "420") == "444");
-    trellis = param_bool(args, "trellis", true);
+  static SettingList<Settings> list() {
+    auto s = JpegSettings::common<Settings>();
+    s.choice(
+        "compress_profile", "upstream:JINT_COMPRESS_PROFILE",
+        &Settings::compress_profile,
+        {{"max-compression", JCP_MAX_COMPRESSION}, {"fastest", JCP_FASTEST}});
+
+    const auto flag = [&s](const char *name, const char *upstream,
+                           J_BOOLEAN_PARAM id) {
+      s.choice_with<bool>(
+          name, upstream, {{"true", true}, {"false", false}},
+          [id](Settings &settings, bool on) { settings.flags[id] = on; });
+    };
+    flag("optimize_scans", "upstream:JBOOLEAN_OPTIMIZE_SCANS",
+         JBOOLEAN_OPTIMIZE_SCANS);
+    flag("trellis_quant", "upstream:JBOOLEAN_TRELLIS_QUANT",
+         JBOOLEAN_TRELLIS_QUANT);
+    flag("trellis_quant_dc", "upstream:JBOOLEAN_TRELLIS_QUANT_DC",
+         JBOOLEAN_TRELLIS_QUANT_DC);
+    flag("trellis_eob_opt", "upstream:JBOOLEAN_TRELLIS_EOB_OPT",
+         JBOOLEAN_TRELLIS_EOB_OPT);
+    flag("use_lambda_weight_tbl", "upstream:JBOOLEAN_USE_LAMBDA_WEIGHT_TBL",
+         JBOOLEAN_USE_LAMBDA_WEIGHT_TBL);
+    flag("use_scans_in_trellis", "upstream:JBOOLEAN_USE_SCANS_IN_TRELLIS",
+         JBOOLEAN_USE_SCANS_IN_TRELLIS);
+    flag("trellis_q_opt", "upstream:JBOOLEAN_TRELLIS_Q_OPT",
+         JBOOLEAN_TRELLIS_Q_OPT);
+    flag("overshoot_deringing", "upstream:JBOOLEAN_OVERSHOOT_DERINGING",
+         JBOOLEAN_OVERSHOOT_DERINGING);
+
+    const auto number = [&s](const char *name, const char *upstream,
+                             J_INT_PARAM id, int low, int high) {
+      s.number_with<int>(name, upstream, low, high,
+                         [id](Settings &settings, int value) {
+                           settings.numbers[id] = value;
+                         });
+    };
+    number("base_quant_tbl_idx", "upstream:JINT_BASE_QUANT_TBL_IDX",
+           JINT_BASE_QUANT_TBL_IDX, 0, 8);
+    number("dc_scan_opt_mode", "upstream:JINT_DC_SCAN_OPT_MODE",
+           JINT_DC_SCAN_OPT_MODE, 0, 2);
+    number("trellis_freq_split", "upstream:JINT_TRELLIS_FREQ_SPLIT",
+           JINT_TRELLIS_FREQ_SPLIT, 0, 63);
+    number("trellis_num_loops", "upstream:JINT_TRELLIS_NUM_LOOPS",
+           JINT_TRELLIS_NUM_LOOPS, 1, 50);
+
+    const auto real = [&s](const char *name, const char *upstream,
+                           J_FLOAT_PARAM id, double low, double high) {
+      s.number_with<float>(name, upstream, low, high,
+                           [id](Settings &settings, float value) {
+                             settings.floats[id] = value;
+                           });
+    };
+    real("lambda_log_scale1", "upstream:JFLOAT_LAMBDA_LOG_SCALE1",
+         JFLOAT_LAMBDA_LOG_SCALE1, 0, 30);
+    real("lambda_log_scale2", "upstream:JFLOAT_LAMBDA_LOG_SCALE2",
+         JFLOAT_LAMBDA_LOG_SCALE2, 0, 30);
+    real("trellis_delta_dc_weight", "upstream:JFLOAT_TRELLIS_DELTA_DC_WEIGHT",
+         JFLOAT_TRELLIS_DELTA_DC_WEIGHT, 0, 1);
+    return s;
   }
 
-  std::vector<uint8_t> run(const Args &args) override {
-    jpeg_compress_struct cinfo;
-    jpeg_error_mgr jerr;
-
-    cinfo.err = jpeg_std_error(&jerr);
-    jpeg_create_compress(&cinfo);
-
-    unsigned char *outbuffer = nullptr;
-    unsigned long outsize = 0;
-
-    jpeg_mem_dest(&cinfo, &outbuffer, &outsize);
-
-    cinfo.image_width = width;
-    cinfo.image_height = height;
-    cinfo.input_components = 3;
-    cinfo.in_color_space = JCS_RGB;
-
-    jpeg_set_defaults(&cinfo);
-    jpeg_set_quality(&cinfo, quality, TRUE);
-
-    // Trellis quantization is a mozjpeg extension (on by default). Toggle both
-    // the AC and DC trellis passes so trellis-off is a clean comparison point.
-    jpeg_c_set_bool_param(&cinfo, JBOOLEAN_TRELLIS_QUANT,
-                          trellis ? TRUE : FALSE);
-    jpeg_c_set_bool_param(&cinfo, JBOOLEAN_TRELLIS_QUANT_DC,
-                          trellis ? TRUE : FALSE);
-
-    if (progressive) {
-      jpeg_simple_progression(&cinfo);
+  void before_defaults(jpeg_compress_struct *cinfo) const {
+    if (compress_profile) {
+      jpeg_c_set_int_param(cinfo, JINT_COMPRESS_PROFILE, *compress_profile);
     }
-
-    // Set subsampling for archival (4:4:4)
-    if (use_444) {
-      cinfo.comp_info[0].h_samp_factor = 1;
-      cinfo.comp_info[0].v_samp_factor = 1;
-      cinfo.comp_info[1].h_samp_factor = 1;
-      cinfo.comp_info[1].v_samp_factor = 1;
-      cinfo.comp_info[2].h_samp_factor = 1;
-      cinfo.comp_info[2].v_samp_factor = 1;
-    }
-
-    jpeg_start_compress(&cinfo, TRUE);
-
-    int row_stride = width * 3;
-    while (cinfo.next_scanline < cinfo.image_height) {
-      uint8_t *row_pointer = const_cast<uint8_t *>(
-          input_data.data() + cinfo.next_scanline * row_stride);
-      jpeg_write_scanlines(&cinfo, &row_pointer, 1);
-    }
-
-    jpeg_finish_compress(&cinfo);
-
-    std::vector<uint8_t> output(outbuffer, outbuffer + outsize);
-
-    if (outbuffer) {
-      free(outbuffer);
-    }
-
-    jpeg_destroy_compress(&cinfo);
-
-    return output;
   }
 
- private:
-  std::vector<uint8_t> input_data;
-  int width;
-  int height;
-  int quality;
-  bool progressive;
-  bool use_444;
-  bool trellis;
+  void apply(jpeg_compress_struct *cinfo) const {
+    if (progressive == false) {
+      jpeg_c_set_bool_param(cinfo, JBOOLEAN_OPTIMIZE_SCANS, FALSE);
+    }
+    for (const auto &[id, on] : flags) jpeg_c_set_bool_param(cinfo, id, on);
+    for (const auto &[id, value] : numbers) {
+      jpeg_c_set_int_param(cinfo, id, value);
+    }
+    for (const auto &[id, value] : floats) {
+      jpeg_c_set_float_param(cinfo, id, value);
+    }
+  }
 };
 
 int main(int argc, char **argv) {
-  MozjpegEncodeBench bench;
-  return run_benchmark(argc, argv, bench);
+  return bench_main<JpegEncoder<Settings>>(argc, argv);
 }

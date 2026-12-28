@@ -1,0 +1,747 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+SVT-AV1 = "e3d63405f9ba8219913a7276c2c47d10e5d022fe"
+libavif = "c5240fc79fe5c2407e10afd35f5505ef6333ea49"
+
+[about.SVT-AV1]
+release = "4.3.0"
+license = "BSD-3-Clause-Clear"
+
+[about.libavif]
+release = "1.4.2"
+license = "BSD-2-Clause"
+
+[items."EbSvtAv1EncConfiguration::ac_bias"]
+code = "double ac_bias;"
+doc = "@brief Strength of the internal RD metric to bias toward high-frequency error (helps with texture preservation and film grain retention) 0.00: disable AC bias 1.00: enable AC bias with a strength of 1.00 Default is 0.00."
+
+[items."EbSvtAv1EncConfiguration::adaptive_film_grain"]
+code = "bool adaptive_film_grain;"
+doc = "@brief Toggle default film grain blocksize behavior 0: use default blocksize behavior (32x32) 1: use adaptive blocksize based on resolution - 8x8 for <4k - 16x16 for 4k Default is 1"
+
+[items."EbSvtAv1EncConfiguration::aq_mode"]
+code = "uint8_t aq_mode;"
+doc = "Adaptive quantization used within a frame. For rc_mode 0, setting this to: 0: use CQP mode 1: variance-based segmentation 2: CRF (per-frame QPs and per-SB delta-QPs derived using TPL)"
+
+[items."EbSvtAv1EncConfiguration::avif"]
+code = "bool avif;"
+doc = "@brief Signal to the library to enable still-picture coding Default is false."
+
+[items."EbSvtAv1EncConfiguration::cdef_level"]
+code = "int cdef_level;"
+doc = "CDEF Level Default is -1."
+
+[items."EbSvtAv1EncConfiguration::chroma_qindex_offsets"]
+code = "int32_t chroma_qindex_offsets[EB_MAX_TEMPORAL_LAYERS];"
+
+[items."EbSvtAv1EncConfiguration::chroma_sample_position"]
+code = "EbChromaSamplePosition chroma_sample_position;"
+doc = 'Chroma sample position Values as per 6.4.2 of the specification: EB_CSP_UNKNOWN: default EB_CSP_VERTICAL: value 0 from H.273 AKA "left" EB_CSP_COLOCATED: value 2 from H.273 AKA "top left"'
+
+[items."EbSvtAv1EncConfiguration::chroma_u_ac_qindex_offset"]
+code = "int32_t chroma_u_ac_qindex_offset;"
+
+[items."EbSvtAv1EncConfiguration::chroma_u_dc_qindex_offset"]
+code = "int32_t chroma_u_dc_qindex_offset;"
+
+[items."EbSvtAv1EncConfiguration::chroma_v_ac_qindex_offset"]
+code = "int32_t chroma_v_ac_qindex_offset;"
+
+[items."EbSvtAv1EncConfiguration::chroma_v_dc_qindex_offset"]
+code = "int32_t chroma_v_dc_qindex_offset;"
+
+[items."EbSvtAv1EncConfiguration::color_primaries"]
+code = "EbColorPrimaries color_primaries;"
+doc = "Color primaries values are from EbColorPrimaries Default is 2 (CP_UNSPECIFIED)."
+
+[items."EbSvtAv1EncConfiguration::color_range"]
+code = "EbColorRange color_range;"
+doc = "Color range values are from EbColorRange 0: studio swing. 1: full swing. Default is 0."
+
+[items."EbSvtAv1EncConfiguration::content_light_level"]
+code = "struct EbContentLightLevel content_light_level;"
+doc = "Content light level values are from set using svt_aom_parse_content_light_level()"
+
+[items."EbSvtAv1EncConfiguration::enable_dg"]
+code = "bool enable_dg;"
+doc = "Dynamic gop 0 = disable Dynamic GoP 1 = enable Dynamic GoP Default is 1."
+
+[items."EbSvtAv1EncConfiguration::enable_dlf_flag"]
+code = "uint8_t enable_dlf_flag;"
+doc = "@brief Deblocking loop filter control 0: disabled 1: enabled 2: more accurate (slower)"
+
+[items."EbSvtAv1EncConfiguration::enable_intrabc"]
+code = "bool enable_intrabc;"
+doc = "@brief Enable Intra Block Copy false: off true: on (default, preset-based) Default is true."
+
+[items."EbSvtAv1EncConfiguration::enable_mfmv"]
+code = "int enable_mfmv;"
+doc = "motion field motion vector Default is -1."
+
+[items."EbSvtAv1EncConfiguration::enable_overlays"]
+code = "bool enable_overlays;"
+
+[items."EbSvtAv1EncConfiguration::enable_qm"]
+code = "bool enable_qm;"
+doc = "@brief Signal to the library to enable quantisation matrices Default is false."
+
+[items."EbSvtAv1EncConfiguration::enable_restoration_filtering"]
+code = "int enable_restoration_filtering;"
+doc = "Restoration filtering enable/disable set Self-Guided (sg) mode set Wiener (wn) mode Default is -1."
+
+[items."EbSvtAv1EncConfiguration::enable_roi_map"]
+code = "bool enable_roi_map;"
+doc = "ROI map 0 = disable ROI 1 = enable ROI Default is 0."
+
+[items."EbSvtAv1EncConfiguration::enable_tf"]
+code = "uint8_t enable_tf;"
+doc = "@brief Enable use of ALT-REF (temporally filtered) frames. 0 = off 1 = on 2 = adaptive Default is 1."
+
+[items."EbSvtAv1EncConfiguration::enable_tf_key"]
+code = "bool enable_tf_key;"
+doc = "@brief Enable MCTF for key frames. 0 = off 1 = on Default is 1."
+
+[items."EbSvtAv1EncConfiguration::enable_variance_boost"]
+code = "bool enable_variance_boost;"
+doc = "Variance Boost false = disable Variance Boost true = enable Variance Boost Default is false."
+
+[items."EbSvtAv1EncConfiguration::enc_mode"]
+code = "int8_t enc_mode;"
+doc = "@brief Encoder preset used. -2 and -1 are for debug purposes and should not be used. 0 is the highest quality mode but is the slowest, 13 is the fastest mode but is not as high quality. Min value is -2. Max value is 13. Default is 12. When PRESET_CHANGE_EVENT is used to change the preset on the fly, this value is served as minimum possible preset value. The actual preset value is stored in pcs->enc_mode."
+
+[items."EbSvtAv1EncConfiguration::encoder_bit_depth"]
+code = "uint32_t encoder_bit_depth;"
+doc = "Specifies the bit depth of input video. 8 = 8 bit. 10 = 10 bit. Default is 8."
+
+[items."EbSvtAv1EncConfiguration::encoder_color_format"]
+code = "EbColorFormat encoder_color_format;"
+doc = "@brief Encoder color format. Only YUV420 is supported for now. Min is YUV400. Max is YUV444. Default is YUV420."
+
+[items."EbSvtAv1EncConfiguration::extended_crf_qindex_offset"]
+code = "uint8_t extended_crf_qindex_offset;"
+doc = "@brief qindex offset for extended CRF support Value is internally determined by CRF parameter value, each quarter-step increment to the CRF adds 1 to the offset, with a maximum of 3 (i.e. three quarter-step increments) for fractional CRFs below 63, and up to 28 for the extended CRF range (63.25 to 70) Default is 0 if CRF is an integer"
+
+[items."EbSvtAv1EncConfiguration::fast_decode"]
+code = "uint8_t fast_decode;"
+doc = "Decoder-speed-targeted encoder optimization level (produce bitstreams that can be decoded faster). 0: No decoder-targeted speed optimization 1: Level 1 of decoder-targeted speed optimizations (faster decoder-speed than level 0) 2: Level 2 of decoder-targeted speed optimizations (faster decoder-speed than level 1) 3: Experimental, only in builds with the ENABLE_FAST_DECODE_3 CMake option (rejected otherwise). Level 2 plus, for still images (avif), CDEF and loop restoration off, quantization matrices on (luma 5, chroma 4), key-frame lambda scale 192, filter intra off and decoder-complexity RD terms. Options set through svt_av1_enc_parse_parameter() win; for options assigned directly, see fast_decode_user_opts. Other encodes behave as level 2."
+
+[items."EbSvtAv1EncConfiguration::fast_decode_user_opts"]
+code = "uint8_t fast_decode_user_opts;"
+doc = "@brief Options that fast_decode 3 must leave unchanged (SVT_AV1_FD_USER_* bits). Only used when the library is built with ENABLE_FAST_DECODE_3. fast_decode 3 changes an option only while it holds its library default. Options set through svt_av1_enc_parse_parameter() (and so the app) are marked here automatically. A caller that assigns the struct fields directly cannot be told apart from an unset option when it assigns the default value (e.g. enable_qm = 0, lambda_scale_factors = 128); to keep such a value, set the matching bit after svt_av1_enc_init_handle(), which clears this field."
+
+[items."EbSvtAv1EncConfiguration::fgs_table"]
+code = "AomFilmGrain* fgs_table;"
+doc = "Stores the optional film grain synthesis info"
+
+[items."EbSvtAv1EncConfiguration::film_grain_denoise_apply"]
+code = "uint8_t film_grain_denoise_apply;"
+doc = "@brief Determines how much denoising is used. Only applicable when film grain is ON. 0 is no denoising 1 is full denoising Default is 0."
+
+[items."EbSvtAv1EncConfiguration::film_grain_denoise_strength"]
+code = "uint32_t film_grain_denoise_strength;"
+doc = "Film grain denoising the input picture Flag to enable the denoising Default is 0."
+
+[items."EbSvtAv1EncConfiguration::force_key_frames"]
+code = "bool force_key_frames;"
+doc = "@brief Signal that force-key-frames is enabled."
+
+[items."EbSvtAv1EncConfiguration::forced_max_frame_height"]
+code = "uint32_t forced_max_frame_height;"
+
+[items."EbSvtAv1EncConfiguration::forced_max_frame_width"]
+code = "uint32_t forced_max_frame_width;"
+doc = "Specifies the maximum frame width/height for the frames represented by the sequence header (max_frame_width_minus_1 and max_frame_height_minus_1, spec 5.5.1). Actual frame height could be equal to or less than this value. E.g. Use this value to indicate the maximum height between renditions when switch frame feature is on."
+
+[items."EbSvtAv1EncConfiguration::frame_rate_denominator"]
+code = "uint32_t frame_rate_denominator;"
+doc = "Frame rate denominator. When zero, the encoder will use -fps if FrameRateNumerator is also zero, otherwise an error is returned. Default is 0."
+
+[items."EbSvtAv1EncConfiguration::frame_rate_numerator"]
+code = "uint32_t frame_rate_numerator;"
+doc = "Frame rate numerator. When zero, the encoder will use -fps if FrameRateDenominator is also zero, otherwise an error is returned. Default is 0."
+
+[items."EbSvtAv1EncConfiguration::frame_scale_evts"]
+code = "SvtAv1FrameScaleEvts frame_scale_evts;"
+doc = "@brief reference scaling events for random access mode (resize-mode = 4) evt_num: total count of events start_frame_nums: array of scaling start frame numbers resize_kf_denoms: array of scaling denominators of key-frame resize_denoms: array of scaling denominators of non-key-frame"
+
+[items."EbSvtAv1EncConfiguration::gop_constraint_rc"]
+code = "bool gop_constraint_rc;"
+doc = "@brief gop_constraint_rc Currently, only applicable for VBR and when GoP size is greater than 119 frames. When enabled, the rate control matches the target rate for each GoP. 0: off 1: on Default is 0."
+
+[items."EbSvtAv1EncConfiguration::hbd_mds"]
+code = "int hbd_mds;"
+doc = "@brief High Bit-Depth Mode Decision, used to control the bit-depth of the mode decision path. -1: preset determined (auto) 0: full 8-bit MD 1: full 10-bit MD 2: hybrid 8/10-bit MD Default is -1"
+
+[items."EbSvtAv1EncConfiguration::hierarchical_levels"]
+code = "uint32_t hierarchical_levels;"
+doc = "Number of hierarchical layers used to construct GOP. Minigop size = 2^HierarchicalLevels. Default is auto"
+
+[items."EbSvtAv1EncConfiguration::intra_period_length"]
+code = "int32_t intra_period_length;"
+doc = "The intra period defines the interval of frames after which you insert an Intra refresh. It is strongly recommended to set the value to multiple of 2^(hierarchical_levels), subtracting one if using open GOP (intra_refresh_type == 1). For instance, to get a 5-second GOP (default being >=5 seconds) with hierarchical_levels = 3 and open GOP you could use 319, 279, 159 for 60, 50, or 30 respectively. -1 = no intra update. -2 = auto. Default is -2."
+
+[items."EbSvtAv1EncConfiguration::intra_refresh_type"]
+code = "SvtAv1IntraRefreshType intra_refresh_type;"
+doc = "Random access. 1 = CRA, open GOP. 2 = IDR, closed GOP. Default is 1."
+
+[items."EbSvtAv1EncConfiguration::key_frame_chroma_qindex_offset"]
+code = "int32_t key_frame_chroma_qindex_offset;"
+
+[items."EbSvtAv1EncConfiguration::key_frame_qindex_offset"]
+code = "int32_t key_frame_qindex_offset;"
+
+[items."EbSvtAv1EncConfiguration::lambda_scale_factors"]
+code = "int32_t lambda_scale_factors[SVT_AV1_FRAME_UPDATE_TYPES];"
+doc = "@brief scale factors for lambda value for different frame update types factor >> 7 (/ 128) is the actual value in float"
+
+[items."EbSvtAv1EncConfiguration::level"]
+code = "uint32_t level;"
+doc = '@brief Bitstream level. 0: autodetect from bitstream, 20: level 2.0, 63: level 6.3, only levels 2.0-6.3 are properly defined. The levels are defined at https://aomediacodec.github.io/av1-spec/av1-spec.pdf under "A.3. Levels". Min is 0. Max is 73. Default is 0.'
+
+[items."EbSvtAv1EncConfiguration::level_of_parallelism"]
+code = "uint32_t level_of_parallelism;"
+doc = "The level of parallelism refers to how much parallelization the encoder will perform by setting the number of threads and pictures that can be handled simultaneously. If the value is 0, a deafult level will be chosen based on the number of cores on the machine. Levels 1-6 are supported. Beyond that, higher inputs will map to the highest level."
+
+[items."EbSvtAv1EncConfiguration::look_ahead_distance"]
+code = "uint32_t look_ahead_distance;"
+doc = "When RateControlMode is set to 1 it's best to set this parameter to be equal to the Intra period value (such is the default set by the encoder). When CQP is chosen, then a (2 * minigopsize +1) look ahead is recommended. Default depends on rate control mode."
+
+[items."EbSvtAv1EncConfiguration::lossless"]
+code = "bool lossless;"
+doc = "@brief Signal to the library to enable losless coding Default is false."
+
+[items."EbSvtAv1EncConfiguration::luma_y_dc_qindex_offset"]
+code = "int32_t luma_y_dc_qindex_offset;"
+
+[items."EbSvtAv1EncConfiguration::luminance_qp_bias"]
+code = "uint8_t luminance_qp_bias;"
+doc = "@brief Frame-level luminance-based QP bias to improve quality in low luma scenarios Works by adjusting frame-level QP based on average luminance across a frame 0: Disable luminance-based QP bias 1-100: Enable frame-level luminance-based QP bias. Higher values strengthen the bias Default is 0 (disabled)."
+
+[items."EbSvtAv1EncConfiguration::mastering_display"]
+code = "struct EbSvtAv1MasteringDisplayInfo mastering_display;"
+doc = "Mastering display metadata values are from set using svt_aom_parse_mastering_display()"
+
+[items."EbSvtAv1EncConfiguration::matrix_coefficients"]
+code = "EbMatrixCoefficients matrix_coefficients;"
+doc = "Matrix coefficients values are from EbMatrixCoefficients Default is 2 (MC_UNSPECIFIED)."
+
+[items."EbSvtAv1EncConfiguration::max_allowed_consecutive_frames_skips"]
+code = "uint8_t max_allowed_consecutive_frames_skips;"
+doc = "@brief Maximum number of consecutive input frames RTC CBR may skip. 0 (default): disabled. Nonzero values require RTC low-delay CBR. A skipped input makes svt_av1_enc_send_picture() return EB_NoErrorFrameSkipped and produces no output packet."
+
+[items."EbSvtAv1EncConfiguration::max_bit_rate"]
+code = "uint32_t max_bit_rate;"
+doc = "maximum bitrate in bits/second, only apllicable when rate control mode is set to 0. Default is 0."
+
+[items."EbSvtAv1EncConfiguration::max_chroma_qm_level"]
+code = "uint8_t max_chroma_qm_level;"
+doc = "@brief Max chroma quant matrix flatness. Applicable when enable_qm is true. Min value is 0. Max value is 15. Default is 15."
+
+[items."EbSvtAv1EncConfiguration::max_hierarchical_levels"]
+code = "uint8_t max_hierarchical_levels;"
+doc = "@brief Highest hierarchical_levels this session may reach at runtime. Buffer pools are sized once at init from hierarchical_levels. A session that raises its mini-GOP size later via MG_SIZE_CHANGE_EVENT must declare the ceiling here, or the pools sized for the initial value run dry. 0 (default): hierarchical_levels is fixed for the session; pool sizing and reference selection are preserved BIT-EXACTLY and no extra memory is allocated. 1..2 : size pools for this many levels instead of the configured hierarchical_levels. Validation (svt_av1_verify_settings): - max_hierarchical_levels <= 2 - if > 0: rtc, pred_structure == LOW_DELAY and rate_control_mode == CBR, matching where MG_SIZE_CHANGE_EVENT is accepted. - if > 0: must be >= hierarchical_levels."
+
+[items."EbSvtAv1EncConfiguration::max_inter_bitrate_pct"]
+code = "uint32_t max_inter_bitrate_pct;"
+doc = "@brief Max Inter Bitrate Percentage Maximum bitrate for inter frames, expressed as a percentage of the target bitrate. 0 means no limit. Default is 0."
+
+[items."EbSvtAv1EncConfiguration::max_intra_bitrate_pct"]
+code = "uint32_t max_intra_bitrate_pct;"
+doc = "@brief Max Intra Bitrate Percentage Maximum bitrate for intra frames, expressed as a percentage of the target bitrate. 0 means no limit. Default is 300."
+
+[items."EbSvtAv1EncConfiguration::max_managed_refs"]
+code = "uint8_t max_managed_refs;"
+doc = "@brief Ref-frame management — number of simultaneously STOREd refs the application may hold. 0 (default): feature disabled; legacy reference selection and the legacy buffer-pool size are preserved BIT-EXACTLY. No extra memory is allocated. 1..4 : enable the STORE / CLEAR / USE event API. The ref-buffer pool grows by this many entries (one full picture buffer each) to hold the locked anchors. The DPB is split: the encoder's own references use slots {0..3} and anchors use {4..7}, so at most 4 can be held at once. STORE locks one, CLEAR releases it. Validation (svt_av1_verify_settings): - max_managed_refs <= 4 - if > 0: pred_structure must be LOW_DELAY. - if > 0: rate_control_mode must be CBR. - if > 0: switch frames must be off (sframe_dist == 0 and no sframe_posi). An S-frame refreshes all 8 DPB slots, evicting every anchor on the decoder side. Additionally rejected in svt_av1_enc_set_parameter once the preset's reference counts are known: the split requires all counts <= 2, so a multi-reference preset is refused rather than silently retuned. Use enc_mode >= 9 with rtc=1, or enc_mode >= 10 without."
+
+[items."EbSvtAv1EncConfiguration::max_qm_level"]
+code = "uint8_t max_qm_level;"
+doc = "@brief Max quant matrix flatness. Applicable when enable_qm is true. Min value is 0. Max value is 15. Default is 15."
+
+[items."EbSvtAv1EncConfiguration::max_qp_allowed"]
+code = "uint32_t max_qp_allowed;"
+doc = "Maxium QP value Default is 63."
+
+[items."EbSvtAv1EncConfiguration::max_tx_size"]
+code = "uint8_t max_tx_size;"
+doc = "@brief Limit transform sizes to the specified size 32: use transform sizes up to 32x32 pixels 64: use transform sizes up to 64x64 pixels Default is 64 Note: Setting the max transform size to 32 can be useful under some circumstances (e.g. still image coding), as it's the largest transform where all coefficients can be coded into the bitstream. In AV1, the transform size of 64 drops the highest 32 AC coefficients by design, effectively zeroing them upon decoding, which can cause certain visual features to look blurry. Forcing smaller tx sizes (i.e. 16, 8, 4) doesn't hold an inherent visual quality advantage over 32, so those aren't exposed as options."
+
+[items."EbSvtAv1EncConfiguration::maximum_buffer_size_ms"]
+code = "int64_t maximum_buffer_size_ms;"
+doc = "@brief Maximum Buffer Size in MilliSeconds Only applicable for CBR. indicates the maximum amount of data that may be buffered by the decoding application, and is expressed in units of time. Min is 20. Max is 10000. Default is 1000."
+
+[items."EbSvtAv1EncConfiguration::mbr_over_shoot_pct"]
+code = "uint32_t mbr_over_shoot_pct;"
+doc = "@brief MaxBitRate OverShoot Percentage Only applicable for Capped CRF. Indicates the tolerance of the Capped CRF algorithm to overshoot and is used as a trigger threshold for more agressive adaptation of Quantization. Min is 0. Max is 100. Default is 50."
+
+[items."EbSvtAv1EncConfiguration::min_chroma_qm_level"]
+code = "uint8_t min_chroma_qm_level;"
+doc = "@brief Min chroma quant matrix flatness. Applicable when enable_qm is true. Min value is 0. Max value is 15. Default is 8."
+
+[items."EbSvtAv1EncConfiguration::min_qm_level"]
+code = "uint8_t min_qm_level;"
+doc = "@brief Min quant matrix flatness. Applicable when enable_qm is true. Min value is 0. Max value is 15. Default is 8."
+
+[items."EbSvtAv1EncConfiguration::min_qp_allowed"]
+code = "uint32_t min_qp_allowed;"
+doc = "Minimum QP value Default is auto."
+
+[items."EbSvtAv1EncConfiguration::multiply_keyint"]
+code = "bool multiply_keyint;"
+doc = "@brief Signal to the library to treat intra_period_length as seconds and multiply by fps_num/fps_den."
+
+[items."EbSvtAv1EncConfiguration::optimal_buffer_level_ms"]
+code = "int64_t optimal_buffer_level_ms;"
+doc = "@brief Optimal Buffer Level in MilliSeconds Only applicable for CBR. indicates the amount of data that the encoder should try to maintain in the decoder's buffer, and is expressed in units of time. Must be less than maximum_buffer_size_ms. Min is 20. Max is 10000. Default is 600."
+
+[items."EbSvtAv1EncConfiguration::over_shoot_pct"]
+code = "uint32_t over_shoot_pct;"
+doc = "@brief OverShoot Percentage Only applicable for VBR and CBR Indicates the tolerance of the VBR algorithm to overshoot and is used as a trigger threshold for more agressive adaptation of Quantization. Min is 0. Max is 100. Default is 25."
+
+[items."EbSvtAv1EncConfiguration::padding"]
+code = "uint8_t padding[128 - sizeof(PredStructure) + sizeof (uint8_t) - sizeof(int) - sizeof(bool) - sizeof(uint32_t) * 2 - sizeof(bool) - sizeof(uint8_t) - sizeof(uint8_t) - sizeof(uint8_t) - sizeof(uint8_t) ];"
+doc = "clang-format off Add 128 Byte Padding to Struct to avoid changing the size of the public configuration struct"
+
+[items."EbSvtAv1EncConfiguration::pass"]
+code = "int pass;"
+
+[items."EbSvtAv1EncConfiguration::pred_structure"]
+code = "PredStructure pred_structure;"
+doc = "Prediction structure used to construct GOP. There are two main structures supported, which are: Low Delay and Random Access. In Low Delay structure, pictures within a mini GOP refer to the previously encoded pictures in display order. In other words, pictures with display order N can only be referenced by pictures with display order greater than N, and it can only refer pictures with picture order lower than N. In Random Access structure, the B/b pictures can refer to reference pictures from both directions (past and future). Refer to PredStructure enum for valid values. Default is RANDOM_ACCESS."
+
+[items."EbSvtAv1EncConfiguration::profile"]
+code = "EbAv1SeqProfile profile;"
+doc = "@brief Bitstream profile to use. 0: main, 1: high, 2: professional. Min is MAIN_PROFILE. Max is PROFESSIONAL_PROFILE. Default is MAIN_PROFILE."
+
+[items."EbSvtAv1EncConfiguration::qindex_offsets"]
+code = "int32_t qindex_offsets[EB_MAX_TEMPORAL_LAYERS];"
+
+[items."EbSvtAv1EncConfiguration::qp"]
+code = "uint32_t qp;"
+doc = "Quantization Initial quantization parameter for the Intra pictures used under constant qp rate control mode. Default is 50."
+
+[items."EbSvtAv1EncConfiguration::qp_scale_compress_strength"]
+code = "uint8_t qp_scale_compress_strength;"
+doc = "@brief compresses the QP hierarchical layer scale to improve temporal video consistency 0: no compression, original SVT-AV1 scaling 1-3: enable compression, the higher the number the stronger the compression (different frame quality fluctuation/mean quality tradeoffs) Default is 1"
+
+[items."EbSvtAv1EncConfiguration::rate_control_mode"]
+code = "uint8_t rate_control_mode;"
+doc = "Rate control mode. Refer to the SvtAv1RcMode enum for valid values Default is 0."
+
+[items."EbSvtAv1EncConfiguration::rc_stats_buffer"]
+code = "SvtAv1FixedBuf rc_stats_buffer;"
+doc = "input / output buffer to be used for multi-pass encoding"
+
+[items."EbSvtAv1EncConfiguration::recode_loop"]
+code = "uint32_t recode_loop;"
+doc = "recode_loop indicates the recode levels, DISALLOW_RECODE = 0, No recode. ALLOW_RECODE_KFMAXBW = 1, Allow recode for KF and exceeding maximum frame bandwidth. ALLOW_RECODE_KFARFGF = 2, Allow recode only for KF/ARF/GF frames. ALLOW_RECODE = 3, Allow recode for all frames based on bitrate constraints. ALLOW_RECODE_DEFAULT = 4, Default setting, ALLOW_RECODE_KFARFGF for M0~5 and ALLOW_RECODE_KFMAXBW for M6~8. default is 4"
+
+[items."EbSvtAv1EncConfiguration::recon_enabled"]
+code = "bool recon_enabled;"
+doc = "@brief API Signal to output reconstructed yuv used for debug purposes. Using this will affect the speed of encoder. Default is false."
+
+[items."EbSvtAv1EncConfiguration::resize_denom"]
+code = "uint8_t resize_denom;"
+doc = "@brief Resize denominator this value can be from 8 to 16, means downscaling to 8/8-8/16 of original resolution in both width and height"
+
+[items."EbSvtAv1EncConfiguration::resize_kf_denom"]
+code = "uint8_t resize_kf_denom;"
+doc = "@brief Resize denominator of key frames this value can be from 8 to 16, means downscaling to 8/8-8/16 of original resolution in both width and height"
+
+[items."EbSvtAv1EncConfiguration::resize_mode"]
+code = "uint8_t resize_mode;"
+doc = "reference scaling parameters @brief Reference scaling mode the available modes are defined in RESIZE_MODE"
+
+[items."EbSvtAv1EncConfiguration::rtc"]
+code = "bool rtc;"
+doc = "@brief Signal to the library to enable real-time coding Default is false."
+
+[items."EbSvtAv1EncConfiguration::scene_change_detection"]
+code = "uint32_t scene_change_detection;"
+doc = "Flag to enable the scene change detection algorithm. Default is 1."
+
+[items."EbSvtAv1EncConfiguration::screen_content_mode"]
+code = "uint32_t screen_content_mode;"
+doc = "Flag to signal the content being a screen sharing content type Default is 0."
+
+[items."EbSvtAv1EncConfiguration::sframe_dist"]
+code = "int32_t sframe_dist;"
+doc = "S-Frame interval (frames) 0: S-Frame off >0: S-Frame on and indicates the number of frames after which a frame may be coded as an S-Frame"
+
+[items."EbSvtAv1EncConfiguration::sframe_mode"]
+code = "EbSFrameMode sframe_mode;"
+doc = "Indicates how an S-Frame should be inserted values are from EbSFrameMode SFRAME_STRICT_ARF: the considered frame will be made into an S-Frame only if it is an altref frame SFRAME_NEAREST_ARF: if the considered frame is not an altref frame, the next altref frame will be made into an S-Frame SFRAME_FLEXIBLE_ARF: if the considered frame is not an altref frame, modify the mini-GOP structure to promote it to an altref frame SFRAME_DEC_POSI: if the considered frame in decode order is not an altref frame, modify the mini-GOP structure to promote its previous frame to an altref frame, and set the next altref to an S-Frame"
+
+[items."EbSvtAv1EncConfiguration::sframe_posi"]
+code = "SvtAv1SFramePositions sframe_posi;"
+doc = "@brief Indicates where to insert an S-Frame, only available when sframe_mode is SFRAME_FLEXIBLE_ARF"
+
+[items."EbSvtAv1EncConfiguration::sframe_qp"]
+code = "uint8_t sframe_qp;"
+doc = "@brief Indicates QP of S-Frame(s)"
+
+[items."EbSvtAv1EncConfiguration::sframe_qp_offset"]
+code = "int8_t sframe_qp_offset;"
+doc = "@brief Indicates QP offset of S-Frame(s)"
+
+[items."EbSvtAv1EncConfiguration::sharpness"]
+code = "int8_t sharpness;"
+doc = "@brief Bias towards decreased/increased sharpness in the deblocking loop filter & during rate distortion Minimum value is -7 (less sharp). Maximum value is 7 (more sharp). Default is 0 (medium sharpness)."
+
+[items."EbSvtAv1EncConfiguration::source_height"]
+code = "uint32_t source_height;"
+doc = "@brief Frame height in pixels Min is 64. Max is 8704. Default is 0."
+
+[items."EbSvtAv1EncConfiguration::source_width"]
+code = "uint32_t source_width;"
+doc = "@brief Frame width in pixels. Min is 64. Max is 16384. Default is 0."
+
+[items."EbSvtAv1EncConfiguration::starting_buffer_level_ms"]
+code = "int64_t starting_buffer_level_ms;"
+doc = "@brief Starting Buffer Level in MilliSeconds Only applicable for CBR. Indicates the amount of data that will be buffered by the decoding application prior to beginning playback, and is expressed in units of time. Must be less than maximum_buffer_size_ms. Min is 20. Max is 10000. Default is 600."
+
+[items."EbSvtAv1EncConfiguration::startup_mg_size"]
+code = "uint8_t startup_mg_size;"
+doc = "@brief startup_mg_size When enabled, a MG with specified size will be inserted after the key frame. The MG size is determined by 2^startup_mg_size. 0: off 2: set hierarchical levels to 2 (MG size 4) 3: set hierarchical levels to 3 (MG size 8) 4: set hierarchical levels to 4 (MG size 16) Default is 0."
+
+[items."EbSvtAv1EncConfiguration::startup_qp_offset"]
+code = "int8_t startup_qp_offset;"
+doc = "@brief startup_qp_offset When enabled, an offset will be added to the input-qp of the startup GOP prior to the picture-qp derivation Min value is -63. Max value is 63. Default is 0."
+
+[items."EbSvtAv1EncConfiguration::stat_report"]
+code = "uint32_t stat_report;"
+doc = "Debug tools Instruct the library to calculate the recon to source for PSNR calculation Default is 0."
+
+[items."EbSvtAv1EncConfiguration::superres_auto_search_type"]
+code = "uint8_t superres_auto_search_type;"
+
+[items."EbSvtAv1EncConfiguration::superres_denom"]
+code = "uint8_t superres_denom;"
+
+[items."EbSvtAv1EncConfiguration::superres_kf_denom"]
+code = "uint8_t superres_kf_denom;"
+
+[items."EbSvtAv1EncConfiguration::superres_kf_qthres"]
+code = "uint8_t superres_kf_qthres;"
+
+[items."EbSvtAv1EncConfiguration::superres_mode"]
+code = "uint8_t superres_mode;"
+doc = "super-resolution parameters"
+
+[items."EbSvtAv1EncConfiguration::superres_qthres"]
+code = "uint8_t superres_qthres;"
+
+[items."EbSvtAv1EncConfiguration::target_bit_rate"]
+code = "uint32_t target_bit_rate;"
+doc = "Target bitrate in bits/second, only applicable when rate control mode is set to 1 (VBR) or 2 (CBR). Default is 2000513."
+
+[items."EbSvtAv1EncConfiguration::tf_strength"]
+code = "uint8_t tf_strength;"
+doc = "Manually adjust temporal filtering strength 10 + (4 - 0) = 14 (8x weaker) 10 + (4 - 1) = 13 (4x weaker, PSY default) 10 + (4 - 2) = 12 (2x weaker) 10 + (4 - 3) = 11 (mainline default) 10 + (4 - 4) = 10 (2x stronger)"
+
+[items."EbSvtAv1EncConfiguration::tier"]
+code = "uint32_t tier;"
+doc = "@brief Bitstream tier. 0: Main tier, for most applications. 1: High tier, for demanding applications. Default is Main tier (0)."
+
+[items."EbSvtAv1EncConfiguration::tile_columns"]
+code = "int32_t tile_columns;"
+doc = "Log 2 Tile Rows and columns . 0 means no tiling,1 means that we split the dimension into 2 Default is 0."
+
+[items."EbSvtAv1EncConfiguration::tile_rows"]
+code = "int32_t tile_rows;"
+
+[items."EbSvtAv1EncConfiguration::transfer_characteristics"]
+code = "EbTransferCharacteristics transfer_characteristics;"
+doc = "Transfer characteristics values are from EbTransferCharacteristics Default is 2 (TC_UNSPECIFIED)."
+
+[items."EbSvtAv1EncConfiguration::tune"]
+code = "uint8_t tune;"
+doc = "@brief Tune for a particular metric; 0: VQ, 1: PSNR, 2: SSIM, 3: IQ (Image Quality), 4: MS-SSIM, 5: VMAF. Default is 1."
+
+[items."EbSvtAv1EncConfiguration::under_shoot_pct"]
+code = "uint32_t under_shoot_pct;"
+doc = "@brief UnderShoot Percentage Only applicable for VBR and CBR. Indicates the tolerance of the VBR algorithm to undershoot and is used as a trigger threshold for more agressive adaptation of Quantization. Min is 0. Max is 100. Default is 25 for CBR and 50 for VBR."
+
+[items."EbSvtAv1EncConfiguration::use_cpu_flags"]
+code = "EbCpuFlags use_cpu_flags;"
+doc = "CPU FLAGS to limit assembly instruction set used by encoder. Default is EB_CPU_FLAGS_ALL."
+
+[items."EbSvtAv1EncConfiguration::use_fixed_qindex_offsets"]
+code = "uint8_t use_fixed_qindex_offsets;"
+doc = "Individual tuning flags use fixed qp offset for every picture based on temporal layer index 0: off (use the auto mode QP) 1: on (the offset is applied on top of the user QP) 2: on (the offset is applied on top of the auto mode QP) Default is 0."
+
+[items."EbSvtAv1EncConfiguration::use_qp_file"]
+code = "bool use_qp_file;"
+doc = "force qp values for every picture that are passed in the header pointer Default is 0."
+
+[items."EbSvtAv1EncConfiguration::variance_boost_curve"]
+code = "uint8_t variance_boost_curve;"
+doc = "@brief Enable the user to configure which curve variance boost uses. Curve 1 emphasizes boosting low-medium contrast regions at a modest bitrate increase over the default curve 0: default curve 1: low-medium contrast boost curve 2: still picture curve, tuned for SSIMULACRA2 performance on the CID22 Validation Set Default is 0."
+
+[items."EbSvtAv1EncConfiguration::variance_boost_strength"]
+code = "uint8_t variance_boost_strength;"
+doc = "@brief Selects the curve strength to boost low variance regions according to a fast-growing formula Default is 2"
+
+[items."EbSvtAv1EncConfiguration::variance_octile"]
+code = "uint8_t variance_octile;"
+doc = "@brief Picks a set of eight 8x8 variance values per superblock to determine boost Lower values enable detecting more blocks that need boosting, at the expense of more possible false positives (overall bitrate increase) 1: 1st octile 4: 4th octile 8: 8th octile Default is 5"
+
+[items."EbSvtAv1EncConfiguration::vbr_max_section_pct"]
+code = "uint32_t vbr_max_section_pct;"
+doc = "@brief Variable Bit Rate Maximum Section Percentage Indicates the maximum bitrate to be used for a single GOP as a percentage of the target bitrate. Min is 0. Max is 10000. Default is 2000."
+
+[items."EbSvtAv1EncConfiguration::vbr_min_section_pct"]
+code = "uint32_t vbr_min_section_pct;"
+doc = "@brief Variable Bit Rate Minimum Section Percentage Indicates the minimum bitrate to be used for a single GOP as a percentage of the target bitrate. Min is 0. Max is 100. Default is 0."
+
+[items."avifEncoder::autoTiling"]
+code = "avifBool autoTiling;"
+doc = "If autoTiling is set to AVIF_TRUE, libavif ignores tileRowsLog2 and tileColsLog2 and automatically chooses suitable tiling values."
+
+[items."avifEncoder::codecChoice"]
+code = "avifCodecChoice codecChoice;"
+doc = "Defaults to AVIF_CODEC_CHOICE_AUTO: Preference determined by order in availableCodecs table (avif.c)"
+
+[items."avifEncoder::creationTime"]
+code = "uint64_t creationTime;"
+doc = "Only used when encoding an image sequence (animated image). In seconds since midnight, Jan. 1, 1970 UTC (the Unix epoch). If set to 0 (the default), libavif sets the creation time to the modification time."
+
+[items."avifEncoder::csOptions"]
+code = "struct avifCodecSpecificOptions * csOptions;"
+
+[items."avifEncoder::data"]
+code = "struct avifEncoderData * data;"
+
+[items."avifEncoder::diag"]
+code = "avifDiagnostics diag;"
+doc = "Additional diagnostics (such as detailed error state)."
+
+[items."avifEncoder::extraLayerCount"]
+code = "uint32_t extraLayerCount;"
+doc = "A non-zero value indicates a layered (progressive) image. Range: [0 - (AVIF_MAX_AV1_LAYER_COUNT-1)]. To encode a progressive image, set `extraLayerCount` to the number of extra images, then call `avifEncoderAddImage()` or `avifEncoderAddImageGrid()` exactly `encoder->extraLayerCount+1` times."
+
+[items."avifEncoder::headerFormat"]
+code = "avifHeaderFormatFlags headerFormat;"
+doc = "Defaults to AVIF_HEADER_DEFAULT Changeable encoder setting."
+
+[items."avifEncoder::ioStats"]
+code = "avifIOStats ioStats;"
+doc = "Stats from the most recent write."
+
+[items."avifEncoder::keyframeInterval"]
+code = "int keyframeInterval;"
+doc = "For image sequences (animations), maximum interval between keyframes. Any set of |keyframeInterval| consecutive frames will have at least one keyframe. When it is 0, no restriction is applied."
+
+[items."avifEncoder::maxQuantizer"]
+code = "int maxQuantizer;"
+doc = "Deprecated, use `quality` instead."
+
+[items."avifEncoder::maxQuantizerAlpha"]
+code = "int maxQuantizerAlpha;"
+doc = "Deprecated, use `qualityAlpha` instead."
+
+[items."avifEncoder::maxThreads"]
+code = "int maxThreads;"
+doc = "Defaults to 1. If < 2, multithreading is disabled. See also 'Understanding maxThreads' above."
+
+[items."avifEncoder::minQuantizer"]
+code = "int minQuantizer;"
+doc = "Note: libavif internally converts between quality and quantizer using the following formulas. Both variables are of the int type and the division is integer division. quantizer = ((100 - quality) * 63 + 50) / 100 quality = ((63 - quantizer) * 100 + 31) / 63 These formulas are the integer equivalents of the following formulas: quantizer = (int)round(((100.0 - quality) * 63.0) / 100.0) quality = (int)round(((63.0 - quantizer) * 100.0) / 63.0) The conversion formulas have two nice properties: 1. Each quantizer in 0..63 can be converted to quality and back to itself. 2. The lossless quality 100 is the only quality that is converted to the lossless quantizer 0, and vice versa. Deprecated, use `quality` instead."
+
+[items."avifEncoder::minQuantizerAlpha"]
+code = "int minQuantizerAlpha;"
+doc = "Deprecated, use `qualityAlpha` instead."
+
+[items."avifEncoder::modificationTime"]
+code = "uint64_t modificationTime;"
+doc = "Only used when encoding an image sequence (animated image). In seconds since midnight, Jan. 1, 1970 UTC (the Unix epoch). If set to 0 (the default), libavif sets the modification time to the current time."
+
+[items."avifEncoder::quality"]
+code = "int quality;"
+doc = "Encode quality for the YUV image, in [AVIF_QUALITY_WORST - AVIF_QUALITY_BEST]."
+
+[items."avifEncoder::qualityAlpha"]
+code = "int qualityAlpha;"
+doc = "Encode quality for the alpha layer if present, in [AVIF_QUALITY_WORST - AVIF_QUALITY_BEST]."
+
+[items."avifEncoder::qualityGainMap"]
+code = "int qualityGainMap;"
+doc = "Encode quality for the gain map image if present, in [AVIF_QUALITY_WORST - AVIF_QUALITY_BEST]. Changeable encoder setting."
+
+[items."avifEncoder::repetitionCount"]
+code = "int repetitionCount;"
+doc = "For image sequences, number of times the image sequence should be repeated. This can also be set to AVIF_REPETITION_COUNT_INFINITE for infinite repetitions. Essentially, if repetitionCount is a non-negative integer `n`, then the image sequence should be played back `n + 1` times. Defaults to AVIF_REPETITION_COUNT_INFINITE."
+
+[items."avifEncoder::sampleTransformRecipe"]
+code = "avifSampleTransformRecipe sampleTransformRecipe;"
+doc = "Perform extra steps at encoding and decoding to extend AV1 features using bundled additional image items. Changeable encoder setting."
+
+[items."avifEncoder::scalingMode"]
+code = "avifScalingMode scalingMode;"
+doc = "Up/down scaling of the image to perform before encoding."
+
+[items."avifEncoder::speed"]
+code = "int speed;"
+doc = 'Speed range: [AVIF_SPEED_SLOWEST - AVIF_SPEED_FASTEST]. Slower should make for a better quality image in fewer bytes. AVIF_SPEED_DEFAULT means "Leave the AV1 codec to its default speed settings". If avifEncoder uses rav1e, the speed value is directly passed through (0-10). If libaom is used, a combination of settings are tweaked to simulate this speed range.'
+
+[items."avifEncoder::tileColsLog2"]
+code = "int tileColsLog2;"
+
+[items."avifEncoder::tileRowsLog2"]
+code = "int tileRowsLog2;"
+doc = "Tiling splits the image into a grid of smaller images (tiles), allowing parallelization of encoding/decoding and/or incremental decoding. Tiling also allows encoding larger images. To enable tiling, set tileRowsLog2 > 0 and/or tileColsLog2 > 0, or set autoTiling to AVIF_TRUE. Range: [0-6], where the value indicates a request for 2^n tiles in that dimension."
+
+[items."avifEncoder::timescale"]
+code = "uint64_t timescale;"
+doc = "For image sequences (animations), timescale of the media in Hz, i.e. the number of time units per second."
+
+[items.avifEncoderCreate]
+code = "avifEncoder * avifEncoderCreate(void) { avifEncoder * encoder = (avifEncoder *)avifAlloc(sizeof(avifEncoder)); if (!encoder) { return NULL; } memset(encoder, 0, sizeof(avifEncoder)); encoder->codecChoice = AVIF_CODEC_CHOICE_AUTO; encoder->maxThreads = 1; encoder->speed = AVIF_SPEED_DEFAULT; encoder->keyframeInterval = 0; encoder->timescale = 1; encoder->repetitionCount = AVIF_REPETITION_COUNT_INFINITE; encoder->quality = AVIF_QUALITY_DEFAULT; encoder->qualityAlpha = AVIF_QUALITY_DEFAULT; encoder->qualityGainMap = AVIF_QUALITY_DEFAULT; encoder->minQuantizer = AVIF_QUANTIZER_BEST_QUALITY; encoder->maxQuantizer = AVIF_QUANTIZER_WORST_QUALITY; encoder->minQuantizerAlpha = AVIF_QUANTIZER_BEST_QUALITY; encoder->maxQuantizerAlpha = AVIF_QUANTIZER_WORST_QUALITY; encoder->tileRowsLog2 = 0; encoder->tileColsLog2 = 0; encoder->autoTiling = AVIF_FALSE; encoder->scalingMode = noScaling; encoder->data = avifEncoderDataCreate(); encoder->csOptions = avifCodecSpecificOptionsCreate(); if (!encoder->data || !encoder->csOptions) { avifEncoderDestroy(encoder); return NULL; } encoder->headerFormat = AVIF_HEADER_DEFAULT; encoder->creationTime = 0; encoder->modificationTime = 0; encoder->sampleTransformRecipe = AVIF_SAMPLE_TRANSFORM_NONE; return encoder; }"
+setting = false
+
+[items."avifImage::alphaPlane"]
+code = "uint8_t * alphaPlane;"
+
+[items."avifImage::alphaPremultiplied"]
+code = "avifBool alphaPremultiplied;"
+
+[items."avifImage::alphaRowBytes"]
+code = "uint32_t alphaRowBytes;"
+
+[items."avifImage::clap"]
+code = "avifCleanApertureBox clap;"
+
+[items."avifImage::clli"]
+code = "avifContentLightLevelInformationBox clli;"
+doc = "CLLI information: Content Light Level Information. Used to represent maximum and average light level of an image. Useful for tone mapping HDR images, especially when using transfer characteristics SMPTE2084 (PQ). The default value of (0, 0) means the content light level information is unknown or unavailable, and will cause libavif to avoid writing a clli box for it."
+
+[items."avifImage::colorPrimaries"]
+code = "avifColorPrimaries colorPrimaries;"
+doc = "CICP information: These are stored in the AV1 payload and used to signal YUV conversion. Additionally, if an ICC profile is not specified, these will be stored in the AVIF container's `colr` box with a type of `nclx`. If your system supports ICC profiles, be sure to check for the existence of one (avifImage.icc) before relying on the values listed here!"
+
+[items."avifImage::depth"]
+code = "uint32_t depth;"
+doc = "all planes must share this depth; if depth>8, all planes are uint16_t internally"
+
+[items."avifImage::exif"]
+code = "avifRWData exif;"
+doc = "Metadata - set with avifImageSetMetadata*() before write, check .size>0 for existence after read exif_payload chunk from the ExifDataBlock specified in ISO/IEC 23008-12:2022 Section A.2.1. The value of the 4-byte exif_tiff_header_offset field, which is not part of this avifRWData byte sequence, can be retrieved by calling avifGetExifTiffHeaderOffset(avifImage.exif)."
+
+[items."avifImage::gainMap"]
+code = "avifGainMap * gainMap;"
+doc = "Gain map image and metadata. NULL if no gain map is present. Owned by the avifImage and gets freed when calling avifImageDestroy(). gainMap->image->transformFlags is always AVIF_TRANSFORM_NONE."
+
+[items."avifImage::height"]
+code = "uint32_t height;"
+
+[items."avifImage::icc"]
+code = "avifRWData icc;"
+doc = "ICC Profile"
+
+[items."avifImage::imageOwnsAlphaPlane"]
+code = "avifBool imageOwnsAlphaPlane;"
+
+[items."avifImage::imageOwnsYUVPlanes"]
+code = "avifBool imageOwnsYUVPlanes;"
+
+[items."avifImage::imir"]
+code = "avifImageMirror imir;"
+
+[items."avifImage::irot"]
+code = "avifImageRotation irot;"
+
+[items."avifImage::matrixCoefficients"]
+code = "avifMatrixCoefficients matrixCoefficients;"
+
+[items."avifImage::numProperties"]
+code = "size_t numProperties;"
+
+[items."avifImage::pasp"]
+code = "avifPixelAspectRatioBox pasp;"
+
+[items."avifImage::properties"]
+code = "avifImageItemProperty * properties;"
+doc = "Other properties attached to this image item (primary or gainmap). At decoding: Forwarded here as opaque byte sequences by the avifDecoder. At encoding: Set using avifImageAddOpaqueProperty() or avifImageAddUUIDProperty() and written by the avifEncoder as non-essential properties in the order that they are added to the image. NULL only if numProperties is 0."
+
+[items."avifImage::transferCharacteristics"]
+code = "avifTransferCharacteristics transferCharacteristics;"
+
+[items."avifImage::transformFlags"]
+code = "avifTransformFlags transformFlags;"
+doc = "Transformations - These metadata values are encoded/decoded when transformFlags are set appropriately, but do not impact/adjust the actual pixel buffers used (images won't be pre-cropped or mirrored upon decode). Basic explanations from the standards are offered in comments above, but for detailed explanations, please refer to the HEIF standard (ISO/IEC 23008-12:2017) and the BMFF standard (ISO/IEC 14496-12:2022). To encode any of these boxes, set the values in the associated box, then enable the flag in transformFlags. On decode, only honor the values in boxes with the associated transform flag set. These also apply to gainMap->image, if any."
+
+[items."avifImage::width"]
+code = "uint32_t width;"
+doc = "Image information"
+
+[items."avifImage::xmp"]
+code = "avifRWData xmp;"
+
+[items."avifImage::yuvChromaSamplePosition"]
+code = "avifChromaSamplePosition yuvChromaSamplePosition;"
+
+[items."avifImage::yuvFormat"]
+code = "avifPixelFormat yuvFormat;"
+
+[items."avifImage::yuvPlanes"]
+code = "uint8_t * yuvPlanes[AVIF_PLANE_COUNT_YUV];"
+
+[items."avifImage::yuvRange"]
+code = "avifRange yuvRange;"
+
+[items."avifImage::yuvRowBytes"]
+code = "uint32_t yuvRowBytes[AVIF_PLANE_COUNT_YUV];"
+
+[items."avifRGBImage::alphaPremultiplied"]
+code = "avifBool alphaPremultiplied;"
+doc = "indicates if RGB value is pre-multiplied by alpha. Default: false"
+
+[items."avifRGBImage::avoidLibYUV"]
+code = "avifBool avoidLibYUV;"
+doc = "If AVIF_FALSE and libyuv conversion between RGB and YUV (including upsampling or downsampling if any) is available for the avifImage/avifRGBImage combination, then libyuv is used. Default is AVIF_FALSE."
+
+[items."avifRGBImage::chromaDownsampling"]
+code = "avifChromaDownsampling chromaDownsampling;"
+doc = "How to downsample to 4:2:0 or 4:2:2 UV when converting from RGB (ignored for 4:4:4 and 4:0:0). Ignored when converting to RGB. Defaults to AVIF_CHROMA_DOWNSAMPLING_AUTOMATIC."
+
+[items."avifRGBImage::chromaUpsampling"]
+code = "avifChromaUpsampling chromaUpsampling;"
+doc = "How to upsample from 4:2:0 or 4:2:2 UV when converting to RGB (ignored for 4:4:4 and 4:0:0). Ignored when converting to YUV. Defaults to AVIF_CHROMA_UPSAMPLING_AUTOMATIC."
+
+[items."avifRGBImage::depth"]
+code = "uint32_t depth;"
+doc = "legal depths [8, 10, 12, 16]. if depth>8, pixels must be uint16_t internally"
+
+[items."avifRGBImage::format"]
+code = "avifRGBFormat format;"
+doc = "all channels are always full range"
+
+[items."avifRGBImage::height"]
+code = "uint32_t height;"
+doc = "must match associated avifImage"
+
+[items."avifRGBImage::ignoreAlpha"]
+code = "avifBool ignoreAlpha;"
+doc = "Used for XRGB formats, treats formats containing alpha (such as ARGB) as if they were RGB, treating the alpha bits as if they were all 1."
+
+[items."avifRGBImage::isFloat"]
+code = "avifBool isFloat;"
+doc = "indicates if RGBA values are in half float (f16) format. Valid only when depth == 16. Default: false"
+
+[items."avifRGBImage::maxThreads"]
+code = "int maxThreads;"
+doc = "Number of threads to be used for the YUV to RGB conversion. Note that this value is ignored for RGB to YUV conversion. Setting this to zero has the same effect as setting it to one. Negative values are invalid. Default: 1."
+
+[items."avifRGBImage::pixels"]
+code = "uint8_t * pixels;"
+
+[items."avifRGBImage::rowBytes"]
+code = "uint32_t rowBytes;"
+
+[items."avifRGBImage::width"]
+code = "uint32_t width;"
+doc = "must match associated avifImage"
+
+[cited]
+"SVT-AV1/Docs/Parameters.md" = "01be2bd73bef6e3c"
+"libavif/src/codec_svt.c" = "b47bde5a22b9a42e"

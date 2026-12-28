@@ -1,0 +1,204 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+libwebp = "4fa21912338357f89e4fd51cf2368325b59e9bd9"
+
+[about.libwebp]
+release = "1.6.0"
+license = "BSD-3-Clause"
+
+[items."WebPConfig::alpha_compression"]
+code = "int alpha_compression;"
+doc = "Algorithm for encoding the alpha plane (0 = none, 1 = compressed with WebP lossless). Default is 1."
+
+[items."WebPConfig::alpha_filtering"]
+code = "int alpha_filtering;"
+doc = "Predictive filtering method for alpha plane. 0: none, 1: fast, 2: best. Default if 1."
+
+[items."WebPConfig::alpha_quality"]
+code = "int alpha_quality;"
+doc = "Between 0 (smallest size) and 100 (lossless). Default is 100."
+
+[items."WebPConfig::autofilter"]
+code = "int autofilter;"
+doc = "Auto adjust filter's strength [0 = off, 1 = on]"
+
+[items."WebPConfig::emulate_jpeg_size"]
+code = "int emulate_jpeg_size;"
+doc = "If true, compression parameters will be remapped to better match the expected output size from JPEG compression. Generally, the output size will be similar but the degradation will be lower."
+
+[items."WebPConfig::exact"]
+code = "int exact;"
+doc = "if non-zero, preserve the exact RGB values under transparent area. Otherwise, discard this invisible RGB information for better compression. The default value is 0."
+
+[items."WebPConfig::filter_sharpness"]
+code = "int filter_sharpness;"
+doc = "range: [0 = off .. 7 = least sharp]"
+
+[items."WebPConfig::filter_strength"]
+code = "int filter_strength;"
+doc = "range: [0 = off .. 100 = strongest]"
+
+[items."WebPConfig::filter_type"]
+code = "int filter_type;"
+doc = "filtering type: 0 = simple, 1 = strong (only used if filter_strength > 0 or autofilter > 0)"
+
+[items."WebPConfig::image_hint"]
+code = "WebPImageHint image_hint;"
+doc = "Hint for image type (lossless only for now)."
+
+[items."WebPConfig::lossless"]
+code = "int lossless;"
+doc = "Lossless encoding (0=lossy(default), 1=lossless)."
+
+[items."WebPConfig::low_memory"]
+code = "int low_memory;"
+doc = "If set, reduce memory usage (but increase CPU use)."
+
+[items."WebPConfig::method"]
+code = "int method;"
+doc = "quality/speed trade-off (0=fast, 6=slower-better)"
+
+[items."WebPConfig::near_lossless"]
+code = "int near_lossless;"
+doc = "Near lossless encoding [0 = max loss .. 100 = off (default)]."
+
+[items."WebPConfig::partition_limit"]
+code = "int partition_limit;"
+doc = "quality degradation allowed to fit the 512k limit on prediction modes coding (0: no degradation, 100: maximum possible degradation)."
+
+[items."WebPConfig::partitions"]
+code = "int partitions;"
+doc = "log2(number of token partitions) in [0..3]. Default is set to 0 for easier progressive decoding."
+
+[items."WebPConfig::pass"]
+code = "int pass;"
+doc = "number of entropy-analysis passes (in [1..10])."
+
+[items."WebPConfig::preprocessing"]
+code = "int preprocessing;"
+doc = "preprocessing filter: 0=none, 1=segment-smooth, 2=pseudo-random dithering"
+
+[items."WebPConfig::qmax"]
+code = "int qmax;"
+doc = "maximum permissible quality factor"
+
+[items."WebPConfig::qmin"]
+code = "int qmin;"
+doc = "minimum permissible quality factor"
+
+[items."WebPConfig::quality"]
+code = "float quality;"
+doc = "between 0 and 100. For lossy, 0 gives the smallest size and 100 the largest. For lossless, this parameter is the amount of effort put into the compression: 0 is the fastest but gives larger files compared to the slowest, but best, 100."
+
+[items."WebPConfig::segments"]
+code = "int segments;"
+doc = "maximum number of segments to use, in [1..4]"
+
+[items."WebPConfig::show_compressed"]
+code = "int show_compressed;"
+doc = "if true, export the compressed picture back. In-loop filtering is not applied."
+
+[items."WebPConfig::sns_strength"]
+code = "int sns_strength;"
+doc = "Spatial Noise Shaping. 0=off, 100=maximum."
+
+[items."WebPConfig::target_PSNR"]
+code = "float target_PSNR;"
+doc = "if non-zero, specifies the minimal distortion to try to achieve. Takes precedence over target_size."
+
+[items."WebPConfig::target_size"]
+code = "int target_size;"
+doc = "if non-zero, set the desired target size in bytes. Takes precedence over the 'compression' parameter."
+
+[items."WebPConfig::thread_level"]
+code = "int thread_level;"
+doc = "If non-zero, try and use multi-threaded encoding."
+
+[items."WebPConfig::use_delta_palette"]
+code = "int use_delta_palette;"
+doc = "reserved"
+
+[items."WebPConfig::use_sharp_yuv"]
+code = "int use_sharp_yuv;"
+doc = "if needed, use sharp (and slow) RGB->YUV conversion"
+
+[items.WebPConfigInitInternal]
+code = "int WebPConfigInitInternal(WebPConfig* config, WebPPreset preset, float quality, int version) { if (WEBP_ABI_IS_INCOMPATIBLE(version, WEBP_ENCODER_ABI_VERSION)) { return 0; } if (config == NULL) return 0; config->quality = quality; config->target_size = 0; config->target_PSNR = 0.; config->method = 4; config->sns_strength = 50; config->filter_strength = 60; config->filter_sharpness = 0; config->filter_type = 1; config->partitions = 0; config->segments = 4; config->pass = 1; config->qmin = 0; config->qmax = 100; config->show_compressed = 0; config->preprocessing = 0; config->autofilter = 0; config->partition_limit = 0; config->alpha_compression = 1; config->alpha_filtering = 1; config->alpha_quality = 100; config->lossless = 0; config->exact = 0; config->image_hint = WEBP_HINT_DEFAULT; config->emulate_jpeg_size = 0; config->thread_level = 0; config->low_memory = 0; config->near_lossless = 100; config->use_sharp_yuv = 0; switch (preset) { case WEBP_PRESET_PICTURE: config->sns_strength = 80; config->filter_sharpness = 4; config->filter_strength = 35; config->preprocessing &= ~2; break; case WEBP_PRESET_PHOTO: config->sns_strength = 80; config->filter_sharpness = 3; config->filter_strength = 30; config->preprocessing |= 2; break; case WEBP_PRESET_DRAWING: config->sns_strength = 25; config->filter_sharpness = 6; config->filter_strength = 10; break; case WEBP_PRESET_ICON: config->sns_strength = 0; config->filter_strength = 0; config->preprocessing &= ~2; break; case WEBP_PRESET_TEXT: config->sns_strength = 0; config->filter_strength = 0; config->preprocessing &= ~2; config->segments = 2; break; case WEBP_PRESET_DEFAULT: default: break; } return WebPValidateConfig(config); }"
+setting = false
+
+[items.WebPConfigLosslessPreset]
+code = "int WebPConfigLosslessPreset(WebPConfig* config, int level) { if (config == NULL || level < 0 || level > MAX_LEVEL) return 0; config->lossless = 1; config->method = kLosslessPresets[level].method; config->quality = kLosslessPresets[level].quality; return 1; }"
+setting = false
+
+[items."WebPDecoderOptions::alpha_dithering_strength"]
+code = "int alpha_dithering_strength;"
+doc = "alpha dithering strength in [0..100]"
+
+[items."WebPDecoderOptions::bypass_filtering"]
+code = "int bypass_filtering;"
+doc = "if true, skip the in-loop filtering"
+
+[items."WebPDecoderOptions::crop_height"]
+code = "int crop_width, crop_height;"
+doc = "dimension of the cropping area"
+
+[items."WebPDecoderOptions::crop_left"]
+code = "int crop_left, crop_top;"
+doc = "top-left position for cropping. Will be snapped to even values."
+
+[items."WebPDecoderOptions::crop_top"]
+code = "int crop_left, crop_top;"
+doc = "top-left position for cropping. Will be snapped to even values."
+
+[items."WebPDecoderOptions::crop_width"]
+code = "int crop_width, crop_height;"
+doc = "dimension of the cropping area"
+
+[items."WebPDecoderOptions::dithering_strength"]
+code = "int dithering_strength;"
+doc = "dithering strength (0=Off, 100=full)"
+
+[items."WebPDecoderOptions::flip"]
+code = "int flip;"
+doc = "if true, flip output vertically"
+
+[items."WebPDecoderOptions::no_fancy_upsampling"]
+code = "int no_fancy_upsampling;"
+doc = "if true, use faster pointwise upsampler"
+
+[items."WebPDecoderOptions::pad"]
+code = "uint32_t pad[5];"
+doc = "padding for later use"
+
+[items."WebPDecoderOptions::scaled_height"]
+code = "int scaled_width, scaled_height;"
+doc = "final resolution. if one is 0, it is guessed from the other one to keep the original ratio."
+
+[items."WebPDecoderOptions::scaled_width"]
+code = "int scaled_width, scaled_height;"
+doc = "final resolution. if one is 0, it is guessed from the other one to keep the original ratio."
+
+[items."WebPDecoderOptions::use_cropping"]
+code = "int use_cropping;"
+doc = "if true, cropping is applied _first_"
+
+[items."WebPDecoderOptions::use_scaling"]
+code = "int use_scaling;"
+doc = "if true, scaling is applied _afterward_"
+
+[items."WebPDecoderOptions::use_threads"]
+code = "int use_threads;"
+doc = "if true, use multi-threaded decoding"
+
+[items.WebPImageHint]
+code = "enum WebPImageHint { WEBP_HINT_DEFAULT = 0, WEBP_HINT_PICTURE, WEBP_HINT_PHOTO, WEBP_HINT_GRAPH, WEBP_HINT_LAST }"
+setting = false
+
+[items.WebPPreset]
+code = "enum WebPPreset { WEBP_PRESET_DEFAULT = 0, WEBP_PRESET_PICTURE, WEBP_PRESET_PHOTO, WEBP_PRESET_DRAWING, WEBP_PRESET_ICON, WEBP_PRESET_TEXT }"
+setting = false
+
+[cited]
+"libwebp/doc/tools.md" = "83d7f0588bddfb67"
+"libwebp/src/webp/encode.h" = "928e8d3ed502baa0"

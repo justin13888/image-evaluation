@@ -1,51 +1,49 @@
 use anyhow::Result;
-use benchmark_harness::{Args, BenchmarkImplementation};
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
+use std::path::Path;
 use zenwebp::{EncodeRequest, LosslessConfig, PixelLayout};
 
-struct ZenwebpLosslessEncodeBench;
-
-struct BenchContext {
-    rgb: Vec<u8>,
-    width: u32,
-    height: u32,
-    quality: f32,
-    method: u8,
+benchmark_harness::settings! {
+    // How long to search, not how close to the photo.
+    quality: f32, "upstream:LosslessConfig::with_quality", 0.0..=100.0;
+    method: u8, "upstream:LosslessConfig::with_method", 0..=6;
+    // Changes pixels unless it is 100: 99 a little, 0 the most.
+    near_lossless: u8, "upstream:LosslessConfig::with_near_lossless", 0..=100;
 }
 
-impl BenchmarkImplementation for ZenwebpLosslessEncodeBench {
-    fn name(&self) -> &'static str {
-        "zenwebp-lossless-encode"
+struct Encoder {
+    photo: Rgb,
+    config: LosslessConfig,
+}
+
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, _: Threads) -> Result<Self> {
+        let config = LosslessConfig::new();
+        benchmark_harness::apply!(config, settings:
+            quality => with_quality,
+            method => with_method,
+            near_lossless => with_near_lossless,
+        );
+        Ok(Self {
+            photo: read_ppm(input)?,
+            config,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        // For lossless VP8L, both quality (entropy-reduction effort) and method
-        // affect size; the sweep steps `method` as the effort axis.
-        let quality = args.param_f32("quality", 100.0).clamp(0.0, 100.0);
-        let method = args.param_u32("method", 4).min(6) as u8;
-        Ok(Box::new(BenchContext {
-            rgb,
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let Rgb {
             width,
             height,
-            quality,
-            method,
-        }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let config = LosslessConfig::new()
-            .with_quality(ctx.quality)
-            .with_method(ctx.method);
-        EncodeRequest::lossless(&config, &ctx.rgb, PixelLayout::Rgb8, ctx.width, ctx.height)
-            .encode()
-            .map_err(|e| anyhow::anyhow!("zenwebp lossless encode failed: {e}"))
+            pixels,
+        } = &self.photo;
+        let request =
+            EncodeRequest::lossless(&self.config, pixels, PixelLayout::Rgb8, *width, *height);
+        Ok(request.encode()?)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(ZenwebpLosslessEncodeBench)
+    benchmark_harness::main::<Encoder>()
 }

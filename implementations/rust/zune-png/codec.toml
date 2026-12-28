@@ -1,0 +1,19 @@
+format = "png"
+language = "rust"
+about = "PNG in pure Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "zune-png"
+
+[[upstream]]
+crate = "zune-core"
+types = ["EncoderOptions", "DecoderOptions"]
+
+[excluded]
+"DecoderOptions::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"EncoderOptions::set_num_threads" = "Not used, the encoder has one thread."
+"EncoderOptions::set_{width,height,colorspace,depth,intensity_target,strip_metadata}" = "Describes the picture."
+"EncoderOptions::set_{gif_*,jpeg_*}" = "For the other formats."
+"EncoderOptions::set_{effort,quality}" = "Not used by zune-png. compression is what it reads."

@@ -1,0 +1,75 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+spng = "fb768002d4288590083a476af628e51c3f1d47cd"
+
+[about.spng]
+release = "0.7.4"
+license = "BSD-2-Clause"
+
+[items.SPNG_CHUNK_COUNT_LIMIT]
+code = "SPNG_CHUNK_COUNT_LIMIT"
+
+[items.SPNG_DECODE_GAMMA]
+code = "SPNG_DECODE_GAMMA = 2"
+doc = "Apply gamma correction"
+
+[items.SPNG_DECODE_PROGRESSIVE]
+code = "SPNG_DECODE_PROGRESSIVE = 256"
+doc = "Initialize for progressive reads"
+
+[items.SPNG_DECODE_TRNS]
+code = "SPNG_DECODE_TRNS = 1"
+doc = "Apply transparency"
+
+[items.SPNG_DECODE_USE_GAMA]
+code = "SPNG_DECODE_USE_GAMA = 2"
+doc = "Deprecated"
+
+[items.SPNG_DECODE_USE_SBIT]
+code = "SPNG_DECODE_USE_SBIT = 8"
+doc = "Undocumented"
+
+[items.SPNG_DECODE_USE_TRNS]
+code = "SPNG_DECODE_USE_TRNS = 1"
+doc = "Deprecated"
+
+[items.SPNG_ENCODE_TO_BUFFER]
+code = "SPNG_ENCODE_TO_BUFFER"
+
+[items.SPNG_FILTER_CHOICE]
+code = "SPNG_FILTER_CHOICE"
+
+[items.SPNG_IMG_COMPRESSION_LEVEL]
+code = "SPNG_IMG_COMPRESSION_LEVEL"
+
+[items.SPNG_IMG_COMPRESSION_STRATEGY]
+code = "SPNG_IMG_COMPRESSION_STRATEGY"
+
+[items.SPNG_IMG_MEM_LEVEL]
+code = "SPNG_IMG_MEM_LEVEL"
+
+[items.SPNG_IMG_WINDOW_BITS]
+code = "SPNG_IMG_WINDOW_BITS"
+
+[items.SPNG_KEEP_UNKNOWN_CHUNKS]
+code = "SPNG_KEEP_UNKNOWN_CHUNKS = 1"
+
+[items.SPNG_TEXT_COMPRESSION_LEVEL]
+code = "SPNG_TEXT_COMPRESSION_LEVEL"
+
+[items.SPNG_TEXT_COMPRESSION_STRATEGY]
+code = "SPNG_TEXT_COMPRESSION_STRATEGY"
+
+[items.SPNG_TEXT_MEM_LEVEL]
+code = "SPNG_TEXT_MEM_LEVEL"
+
+[items.SPNG_TEXT_WINDOW_BITS]
+code = "SPNG_TEXT_WINDOW_BITS"
+
+[items.spng_filter_choice]
+code = "enum spng_filter_choice { SPNG_DISABLE_FILTERING = 0, SPNG_FILTER_CHOICE_NONE = 8, SPNG_FILTER_CHOICE_SUB = 16, SPNG_FILTER_CHOICE_UP = 32, SPNG_FILTER_CHOICE_AVG = 64, SPNG_FILTER_CHOICE_PAETH = 128, SPNG_FILTER_CHOICE_ALL = (8|16|32|64|128) }"
+setting = false
+
+[cited]
+"spng/docs/encode.md" = "bfcc9e266c850e99"

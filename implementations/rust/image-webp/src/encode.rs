@@ -1,59 +1,50 @@
-use anyhow::{Context, Result};
-use benchmark_harness::{Args, BenchmarkImplementation};
-use image::codecs::webp::WebPEncoder;
-use image::{ExtendedColorType, ImageEncoder};
-use std::io::{BufWriter, Cursor};
+use anyhow::Result;
+use benchmark_harness::{Codec, Rgb, Threads, read_ppm};
+use image_webp::{ColorType, EncoderParams, WebPEncoder};
+use std::path::Path;
 
-struct ImageWebpBench;
-
-struct BenchContext {
-    width: u32,
-    height: u32,
-    rgb_data: Vec<u8>,
+benchmark_harness::settings! {
+    // Lossless unless quality is given.
+    quality: u8, "upstream:EncoderParams::lossy_quality EncoderParams::use_lossy", 0..=100;
+    predictor_transform: bool, "upstream:EncoderParams::use_predictor_transform";
 }
 
-impl BenchmarkImplementation for ImageWebpBench {
-    fn name(&self) -> &'static str {
-        "image-webp-encode"
+struct Encoder {
+    photo: Rgb,
+    settings: Settings,
+}
+
+impl Codec for Encoder {
+    type Settings = Settings;
+
+    fn prepare(input: &Path, settings: Settings, _: Threads) -> Result<Self> {
+        Ok(Self {
+            photo: read_ppm(input)?,
+            settings,
+        })
     }
 
-    fn prepare(&self, args: &Args) -> Result<Box<dyn std::any::Any>> {
-        let (width, height, rgb_data) = benchmark_harness::decode_ppm_rgb8(&args.input)?;
-        Ok(Box::new(BenchContext {
+    fn run(&mut self) -> Result<Vec<u8>> {
+        let settings = &self.settings;
+        let mut params = EncoderParams::default();
+        params.use_lossy = settings.quality.is_some();
+        benchmark_harness::assign!(params, settings:
+            quality => lossy_quality,
+            predictor_transform => use_predictor_transform,
+        );
+        let mut output = Vec::new();
+        let mut encoder = WebPEncoder::new(&mut output);
+        encoder.set_params(params);
+        let Rgb {
             width,
             height,
-            rgb_data,
-        }))
-    }
-
-    fn run(&self, _args: &Args, context: &mut dyn std::any::Any) -> Result<Vec<u8>> {
-        let ctx = context
-            .downcast_ref::<BenchContext>()
-            .expect("Invalid context");
-
-        let mut output = Vec::with_capacity(ctx.rgb_data.len() / 2);
-
-        {
-            let cursor = Cursor::new(&mut output);
-            let writer = BufWriter::new(cursor);
-            // LIMITATION: image-webp v0.2.4 only supports lossless WebP encoding.
-            // Quality tiers (web-low, web-high) are NOT respected — all output is lossless.
-            // This makes timing comparisons with libwebp-encode for lossy tiers invalid.
-            // Exclude image-webp from lossy-tier comparisons until a lossy API is available.
-            WebPEncoder::new_lossless(writer)
-                .write_image(
-                    &ctx.rgb_data,
-                    ctx.width,
-                    ctx.height,
-                    ExtendedColorType::Rgb8,
-                )
-                .context("Failed to encode WebP (lossless)")?;
-        }
-
+            pixels,
+        } = &self.photo;
+        encoder.encode(pixels, *width, *height, ColorType::Rgb8)?;
         Ok(output)
     }
 }
 
 fn main() -> Result<()> {
-    benchmark_harness::main(ImageWebpBench)
+    benchmark_harness::main::<Encoder>()
 }

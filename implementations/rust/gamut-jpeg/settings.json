@@ -1,0 +1,122 @@
+{
+ "gamut-jpeg-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 1.0,
+   "name": "quality",
+   "upstream": [
+    "JpegEncoder::with_quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "jpegli",
+   "upstream": [
+    "JpegEncoder::with_jpegli"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "adaptive_quantization",
+   "upstream": [
+    "JpegliConfig::with_adaptive_quantization"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "standard_tables",
+   "upstream": [
+    "JpegliConfig::with_standard_tables"
+   ]
+  },
+  {
+   "choices": [
+    "none",
+    "trellis",
+    "adaptive"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "trellis",
+   "upstream": [
+    "JpegEncoder::with_rd_optimization"
+   ]
+  },
+  {
+   "choices": [
+    "baseline",
+    "optimized",
+    "progressive-libjpeg",
+    "progressive-mozjpeg"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "process",
+   "upstream": [
+    "JpegEncoder::with_process"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "422",
+    "440",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "subsampling",
+   "upstream": [
+    "JpegEncoder::with_subsampling"
+   ]
+  },
+  {
+   "choices": [
+    "ycbcr",
+    "xyb"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "color",
+   "upstream": [
+    "JpegEncoder::with_color_mode"
+   ]
+  }
+ ],
+ "gamut-jpeg-lossless-encode": [
+  {
+   "choices": [
+    "1",
+    "2",
+    "3",
+    "4",
+    "5",
+    "6",
+    "7"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "predictor",
+   "upstream": [
+    "LosslessEncoder::with_predictor"
+   ]
+  }
+ ],
+ "gamut-jpeg-decode": []
+}

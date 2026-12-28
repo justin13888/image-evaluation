@@ -19,7 +19,7 @@ const broken = checks.filter((c) => c.identical < c.files);
   </p>
   <Figure
     title="Smallest size each encoder reached"
-    about="The best of the settings we tried, however long it took. Settings that failed the check below are left out."
+    about="The best of the settings we tried, however long it took. Settings that failed the check below, or took over the time limit for any photo, are left out."
     csv="lossless"
     draw={(width) => losslessChart(data.lossless, checks, width)}
   />
@@ -28,13 +28,13 @@ const broken = checks.filter((c) => c.identical < c.files);
   <p>We decode every file with the reference decoder of its format and compare all samples with the original photo.</p>
   <div class="scroll">
     <table>
-      <thead><tr><th>Encoder</th><th>Format</th><th class="n">Files</th><th class="n">Identical</th><th class="n">Pixels changed</th><th class="n">Failed to encode or decode</th><th>Result</th></tr></thead>
+      <thead><tr><th>Encoder</th><th>Format</th><th class="n">Files</th><th class="n">Identical</th><th class="n">Pixels changed</th><th class="n">Failed to encode or decode</th><th class="n">Over {data.run.limit_s} s</th><th>Result</th></tr></thead>
       <tbody>
         {checks.map((c) => (
           <tr>
             <td>{encoderName(c.encoder)}</td><td>{formatName(c.format)}</td>
-            <td class="n">{c.files}</td><td class="n">{c.identical}</td><td class="n">{c.pixels_changed}</td><td class="n">{c.failed}</td>
-            <td>{c.identical === c.files ? "✓ passed" : <span class="bad">✗ not passed</span>}</td>
+            <td class="n">{c.files}</td><td class="n">{c.identical}</td><td class="n">{c.pixels_changed}</td><td class="n">{c.failed}</td><td class="n">{c.over_limit}</td>
+            <td>{c.files === 0 ? "too slow to check" : c.identical === c.files ? "✓ passed" : <span class="bad">✗ not passed</span>}</td>
           </tr>
         ))}
       </tbody>

@@ -1,0 +1,25 @@
+{
+ "zenpng-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 200.0,
+   "min": 0.0,
+   "name": "effort",
+   "upstream": [
+    "EncodeConfig::with_compression"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4.0,
+   "min": 0.0,
+   "name": "near_lossless_bits",
+   "upstream": [
+    "EncodeConfig::with_near_lossless_bits"
+   ]
+  }
+ ],
+ "zenpng-decode": []
+}

@@ -1,0 +1,14 @@
+format = "jpeg"
+language = "rust"
+about = "JPEG encoder in pure Rust."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "jpeg-encoder"
+types = ["Encoder"]
+bodies = ["SamplingFactor", "QuantizationTableType"]
+
+[excluded]
+"Encoder::set_density" = "Describes the picture."
+"Encoder::set_restart_interval" = "Restart markers only add bytes. They help with damaged files."

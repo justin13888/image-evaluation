@@ -1,7 +1,8 @@
 [package]
 name = "bench-gamut-png"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-gamut-png-encode"
@@ -17,3 +18,6 @@ benchmark-harness = { path = "../../../harness/rust" }
 gamut-png.workspace = true
 gamut-core.workspace = true
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

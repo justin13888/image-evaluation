@@ -1,7 +1,8 @@
 [package]
 name = "bench-jxl-rs"
 version = "0.1.0"
-edition = "2021"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
 
 [[bin]]
 name = "bench-jxl-rs-decode"
@@ -11,3 +12,6 @@ path = "src/decode.rs"
 benchmark-harness = { path = "../../../harness/rust" }
 jxl = { path = "../../../vendor/jxl-rs/jxl" }
 anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

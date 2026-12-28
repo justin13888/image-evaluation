@@ -1,0 +1,132 @@
+{
+ "gamut-avif-encode": [
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "lossless",
+   "upstream": [
+    "AvifEncoder::lossless",
+    "AvifEncoder::with_mode"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 100.0,
+   "min": 0.0,
+   "name": "quality",
+   "upstream": [
+    "AvifEncoder::lossy",
+    "AvifEncoder::with_quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3.0,
+   "min": 0.0,
+   "name": "effort",
+   "upstream": [
+    "AvifEncoder::with_effort"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "422",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "chroma",
+   "upstream": [
+    "AvifEncoder::with_chroma"
+   ]
+  },
+  {
+   "choices": [
+    "identity",
+    "bt709",
+    "bt601",
+    "ycgco"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "matrix",
+   "upstream": [
+    "AvifEncoder::with_matrix"
+   ]
+  },
+  {
+   "choices": [
+    "limited",
+    "full"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "range",
+   "upstream": [
+    "AvifEncoder::with_range"
+   ]
+  },
+  {
+   "choices": [
+    "8",
+    "10",
+    "12"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "depth",
+   "upstream": [
+    "AvifEncoder::with_bit_depth"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "auto_tiling",
+   "upstream": [
+    "AvifEncoder::with_auto_tiling"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6.0,
+   "min": 0.0,
+   "name": "tile_cols_log2",
+   "upstream": [
+    "AvifEncoder::with_tiling"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 6.0,
+   "min": 0.0,
+   "name": "tile_rows_log2",
+   "upstream": [
+    "AvifEncoder::with_tiling"
+   ]
+  }
+ ],
+ "gamut-avif-decode": [
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "planes",
+   "upstream": []
+  }
+ ]
+}

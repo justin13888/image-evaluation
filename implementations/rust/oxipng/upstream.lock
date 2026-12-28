@@ -1,0 +1,96 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+oxipng = "10.2.1"
+
+[about.oxipng]
+release = "10.2.1"
+license = "MIT"
+
+[items.Deflater]
+code = 'pub enum Deflater { Libdeflater { compression: u8, }, #[cfg(feature = "zopfli")] Zopfli(ZopfliOptions), }'
+doc = "DEFLATE algorithms supported by oxipng (for use in [`Options`][crate::Options])"
+setting = false
+
+[items.FilterStrategy]
+code = "pub enum FilterStrategy { Basic(RowFilter), MinSum, Entropy, Bigrams, BigEnt, Brute { num_lines: usize, level: u8, }, Predefined(Vec<RowFilter>), }"
+doc = "Filtering strategy for use in [`Options`][crate::Options]"
+setting = false
+
+[items."Options::bit_depth_reduction"]
+code = "pub bit_depth_reduction: bool"
+doc = "Whether to attempt bit depth reduction Default: `true`"
+
+[items."Options::color_type_reduction"]
+code = "pub color_type_reduction: bool"
+doc = "Whether to attempt color type reduction Default: `true`"
+
+[items."Options::default"]
+code = "impl Default for Options { fn default() -> Self { Self { fix_errors: false, force: false, filters: indexset! { FilterStrategy::NONE, FilterStrategy::SUB, FilterStrategy::Entropy, FilterStrategy::Bigrams }, interlace: Some(false), optimize_alpha: false, bit_depth_reduction: true, color_type_reduction: true, palette_reduction: true, grayscale_reduction: true, idat_recoding: true, scale_16: false, strip: StripChunks::None, deflater: Deflater::Libdeflater { compression: 11 }, fast_evaluation: true, timeout: None, max_decompressed_size: None, } } }"
+setting = false
+
+[items."Options::deflater"]
+code = "pub deflater: Deflater"
+doc = "Which DEFLATE (zlib) algorithm to use Default: `Libdeflater`"
+
+[items."Options::fast_evaluation"]
+code = "pub fast_evaluation: bool"
+doc = "Whether to use fast evaluation to pick the best filter Default: `true`"
+
+[items."Options::filters"]
+code = "pub filters: IndexSet<FilterStrategy>"
+doc = "Which `FilterStrategy` to try on the file Default: `None,Sub,Entropy,Bigrams`"
+
+[items."Options::fix_errors"]
+code = "pub fix_errors: bool"
+doc = "Attempt to fix errors when decoding the input file rather than returning an `Err`. Default: `false`"
+
+[items."Options::force"]
+code = "pub force: bool"
+doc = "Write to output even if there was no improvement in compression. Default: `false`"
+
+[items."Options::from_preset"]
+code = """pub fn from_preset(level: u8) -> Self { let opts = Self::default(); match level { 0 => opts.apply_preset_0(), 1 => opts.apply_preset_1(), 2 => opts.apply_preset_2(), 3 => opts.apply_preset_3(), 4 => opts.apply_preset_4(), 5 => opts.apply_preset_5(), 6 => opts.apply_preset_6(), _ => { warn!("Level 7 and above don't exist yet and are identical to level 6"); opts.apply_preset_6() } } }"""
+setting = false
+
+[items."Options::grayscale_reduction"]
+code = "pub grayscale_reduction: bool"
+doc = "Whether to attempt grayscale reduction Default: `true`"
+
+[items."Options::idat_recoding"]
+code = "pub idat_recoding: bool"
+doc = "Whether to perform recoding of IDAT and other compressed chunks If any type of reduction is performed, IDAT recoding will be performed regardless of this setting Default: `true`"
+
+[items."Options::interlace"]
+code = "pub interlace: Option<bool>"
+doc = "Whether to change the interlacing of the file. - `None` will not change the current interlacing. - `Some(x)` will turn interlacing on or off. Default: `Some(false)`"
+
+[items."Options::max_compression"]
+code = "pub fn max_compression() -> Self { Self::from_preset(6) }"
+setting = false
+
+[items."Options::max_decompressed_size"]
+code = "pub max_decompressed_size: Option<usize>"
+doc = "Maximum decompressed size of the input IDAT. If decompression would exceed this size, it will be rejected. Default: `None`"
+
+[items."Options::optimize_alpha"]
+code = "pub optimize_alpha: bool"
+doc = "Whether to allow transparent pixels to be altered to improve compression. Default: `false`"
+
+[items."Options::palette_reduction"]
+code = "pub palette_reduction: bool"
+doc = "Whether to attempt palette reduction Default: `true`"
+
+[items."Options::scale_16"]
+code = "pub scale_16: bool"
+doc = "Whether to forcibly reduce 16-bit to 8-bit by scaling Default: `false`"
+
+[items."Options::strip"]
+code = "pub strip: StripChunks"
+doc = "Which chunks to strip from the PNG file, if any Default: `None`"
+
+[items."Options::timeout"]
+code = "pub timeout: Option<Duration>"
+doc = "Maximum amount of time to spend on optimizations. Further potential optimizations are skipped if the timeout is exceeded. Default: `None`"
+
+[cited]
