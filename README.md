@@ -44,7 +44,7 @@ Tables come as Markdown, CSV or JSON.
 The site shows one study, the same for everyone. To ask your own question, choose the encoders, [settings](docs/tunables.md) and photos yourself:
 
 ```bash
-uv run --group notebook marimo run notebooks/studio.py    # choose, run and watch in the browser
+uv run marimo run notebooks/studio.py    # choose, run and watch in the browser
 ./bench run --study my-study.json                         # the same, without a browser
 ```
 

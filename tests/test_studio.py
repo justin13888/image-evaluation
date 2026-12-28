@@ -1,13 +1,9 @@
-"""The notebook. Skipped without its optional packages: ``uv sync --group notebook``."""
+"""The notebook."""
 
 import sys
 from types import SimpleNamespace
 
-import pytest
-
 from tests import sample_run
-
-marimo = pytest.importorskip("marimo")
 
 
 def test_shows_a_run_and_makes_a_report(tmp_path, monkeypatch):

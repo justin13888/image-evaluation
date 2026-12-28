@@ -337,24 +337,23 @@ def _avif() -> list[Series]:
             3,
         ),
         *_speeds(zenavif, "speed", 6, 2),
-        # At its usual speed, a photo of 1 megapixel already takes too long.
         _with(
             zenavif,
             "chroma-420",
-            "With less colour detail, like the other AVIF encoders here, and speed 6",
-            settings={"chroma": "420", "speed": 6},
+            "With less colour detail, like the other AVIF encoders here",
+            settings={"chroma": "420"},
         ),
         _with(
             zenavif,
             "tune-still-image",
-            "SVT-AV1's mode for still images, with 4:2:0 like there, and speed 6",
-            settings={"tune": "still-image", "chroma": "420", "speed": 6},
+            "SVT-AV1's mode for still images, with 4:2:0 like there",
+            settings={"tune": "still-image", "chroma": "420"},
         ),
         _with(
             zenavif,
             "backend-ravif",
-            "With its other encoder, a fork of rav1e",
-            settings={"backend": "ravif"},
+            "With its other encoder, a fork of rav1e, at its fastest",
+            settings={"backend": "ravif", "speed": 10},
         ),
         _lossless(
             "libavif-lossless-encode",

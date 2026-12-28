@@ -20,6 +20,8 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    # So that the notebook is type-checked and tested.
+    { include-group = "notebook" },
     "clang-format==23.1.8",
     "pytest>=9.0",
     "ruff>=0.14.6",

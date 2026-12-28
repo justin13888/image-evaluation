@@ -305,6 +305,7 @@ dependencies = [
 [package.dev-dependencies]
 dev = [
     { name = "clang-format" },
+    { name = "marimo" },
     { name = "pytest" },
     { name = "ruff" },
     { name = "ty" },
@@ -331,6 +332,7 @@ requires-dist = [
 [package.metadata.requires-dev]
 dev = [
     { name = "clang-format", specifier = "==23.1.8" },
+    { name = "marimo", specifier = ">=0.26.1" },
     { name = "pytest", specifier = ">=9.0" },
     { name = "ruff", specifier = ">=0.14.6" },
     { name = "ty", specifier = ">=0.0.6" },

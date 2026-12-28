@@ -161,7 +161,7 @@ run = "countersign check --report"
 
 [tasks.check-types]
 description = "Check Python types (ty)"
-run = "uv run --group notebook ty check"
+run = "uv run ty check"
 
 [tasks.check-generated]
 description = "Check that generated files are current"
@@ -180,7 +180,7 @@ run = "cargo test"
 
 [tasks.test-python]
 description = "Run the Python tests"
-run = "uv run --group notebook pytest -q"
+run = "uv run pytest -q"
 
 [tasks.test]
 description = "Run all tests"

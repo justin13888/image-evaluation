@@ -1,6 +1,6 @@
 """Put a study together, run it, watch it, and take the report with you.
 
-    uv run --group notebook marimo run notebooks/studio.py
+    uv run marimo run notebooks/studio.py
 
 A run is an ordinary ``./bench run``: it goes on when this page is closed, and can be
 continued from the command line. Every number comes from ``bench_lib.analysis.tables``;
