@@ -182,10 +182,3 @@ def cached_encode(binary: str, ppm: str, params: Dict[str, str], name: str) -> s
         if os.path.exists(tmp):
             os.remove(tmp)
     return target
-
-
-def to_viewable_png(src: str, out_png: str) -> None:
-    """Copy ``src`` to a PNG with the same pixels, for the report's gallery."""
-    if not os.path.exists(out_png):
-        with PILImage.open(src) as image:
-            _save_atomically(image, out_png, "PNG")

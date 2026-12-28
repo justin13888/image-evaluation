@@ -2,13 +2,14 @@
 import { AGAINST_JPEG } from "../charts/axis.ts";
 import { sizesChart, sizesLegend } from "../charts/sizes.ts";
 import Figure from "../components/Figure.astro";
+import RateDistortion from "../components/RateDistortion.astro";
 import SizeRanges from "../components/SizeRanges.astro";
-import { encoderName, formatName, FORMAT_ORDER, WEB_BAND } from "../data.ts";
+import { encoderName, formatName, FORMAT_ORDER, USUAL, WEB_BAND } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
 
 const rows = data.sizes.filter((r) => r.series === "main");
-const usual = new Set(["mozjpeg-encode", "libwebp-encode", "libavif-encode", "libjxl-encode"]);
+const usual = new Set(USUAL);
 const usualRows = rows.filter((r) => usual.has(r.encoder));
 // Only claims that both metrics support.
 const findings = rows
@@ -27,6 +28,8 @@ const { run } = data;
       <strong>This is a preview, not a final result:</strong> {run.limits.join(", ")}.
     </p></div>
   )}
+
+  <RateDistortion title="Quality against file size" points={data.rate_distortion} colorBy="format" />
 
   {findings.length > 0 && (
     <>

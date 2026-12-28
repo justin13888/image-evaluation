@@ -44,6 +44,14 @@ export interface SpeedRow {
   bytes_per_pixel: number | null;
   images: number;
 }
+export type Metric = "ssimulacra2" | "iw_ssim" | "butteraugli" | "psnr";
+export interface RdPoint extends Record<Metric, number | null> {
+  photo: string;
+  encoder: string;
+  format: string;
+  setting: string;
+  bpp: number;
+}
 export interface QualityPoint {
   encoder: string;
   format: string;
@@ -69,6 +77,15 @@ export interface LosslessCheck {
   pixels_changed: number;
   failed: number;
 }
+export interface DecoderRow {
+  decoder: string;
+  format: string;
+  input: "lossless" | "lossy";
+  verdict: "exact" | "differs, as the format allows" | "not checked" | "wrong pixels" | "failed";
+  exact: string | null;
+  largest_rgb_difference: number | null;
+  lowest_psnr: number | null;
+}
 export interface RunData {
   run: {
     dataset: string;
@@ -78,6 +95,7 @@ export interface RunData {
     processing: string[];
     photos: Photo[];
     images: number;
+    image_names: string[];
     measurements: number;
     date: string;
     commit: string;
@@ -88,12 +106,14 @@ export interface RunData {
   };
   bands: Band[];
   targets: Record<string, { tuned_on: string; evidence: string }>;
+  rate_distortion: RdPoint[];
   sizes: SizeRow[];
   sizes_in_format: SizeRow[];
   by_quality: QualityPoint[];
   lossless: LosslessRow[];
   lossless_checks: LosslessCheck[];
   speed: SpeedRow[];
+  decoders: DecoderRow[];
 }
 
 const FORMATS: Record<string, string> = {
@@ -105,6 +125,11 @@ const FORMATS: Record<string, string> = {
 };
 export const FORMAT_ORDER = ["jpeg", "webp", "avif", "jxl", "png"];
 export const formatName = (format: string) => FORMATS[format] ?? format;
+
+/** What most software already uses for each format. */
+export const USUAL = ["mozjpeg-encode", "libwebp-encode", "libavif-encode", "libjxl-encode"];
+/** `jpegli-encode@xyb` is a setting of `jpegli-encode`. */
+export const baseEncoder = (id: string) => id.split("@")[0] ?? id;
 
 /** `jpegli-encode@xyb` is shown as `jpegli (xyb)`. */
 export function encoderName(id: string): string {

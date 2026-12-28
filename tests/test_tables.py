@@ -109,9 +109,61 @@ def test_a_speed_setting_stands_in_for_an_encoder_that_was_not_run():
     assert _web(rows)["series"] == "main"
 
 
+def test_rate_distortion_averages_only_settings_that_every_photo_finished():
+    rows = _run(0.8)
+    points = tables.rate_distortion(rows)
+    images = {r["source_path"] for r in rows}
+    mine = [p for p in points if p["encoder"] == "mozjpeg-encode"]
+    everyone = [p for p in mine if p["photo"] == "all"]
+    assert len(mine) == len(everyone) * (len(images) + 1)
+    broken = next(r for r in rows if r["impl"] == "mozjpeg-encode")
+    broken["error"] = "crashed"
+    left = tables.rate_distortion(rows)
+    assert len([p for p in left if p["photo"] == "all"]) == (
+        len([p for p in points if p["photo"] == "all"]) - 1
+    )
+
+
 def test_the_quality_ranges_leave_no_gap():
     limits = list(tables.BANDS.values())
     assert all(low[1] == high[0] for low, high in zip(limits, limits[1:]))
+
+
+def _decoded(impl, fmt, image="i0", **changes):
+    return _row(impl, image, 3) | {
+        "type": "decode",
+        "format": fmt,
+        "metric_basis": "golden",
+        "bit_exact": True,
+        "rgb_max_diff": 0,
+        "planes_exact": None,
+        **changes,
+    }
+
+
+def test_decoders_are_judged_by_what_their_format_requires():
+    differs = {"bit_exact": False, "rgb_max_diff": 1}
+    rows = [
+        _decoded("webp-bad", "webp", **differs),
+        _decoded("jpeg-rounds", "jpeg", **differs),
+        _decoded("jxl-bad", "jxl", metric_basis="source", **differs),
+        _decoded("avif-own-rgb", "avif", planes_exact=True, **differs),
+        _decoded("avif-bad", "avif", planes_exact=True),
+        _decoded("avif-bad", "avif", "i1", planes_exact=False),
+        _decoded("avif-old-run", "avif", **differs),
+        _decoded("dead", "png", error="crashed", bit_exact=None),
+    ]
+    found = {r["decoder"]: r for r in tables.decoders(rows)}
+    assert {name: r["verdict"] for name, r in found.items()} == {
+        "webp-bad": "wrong pixels",
+        "jpeg-rounds": "differs, as the format allows",
+        "jxl-bad": "wrong pixels",
+        "avif-own-rgb": "exact",
+        "avif-bad": "wrong pixels",
+        "avif-old-run": "not checked",
+        "dead": "failed",
+    }
+    assert found["avif-own-rgb"]["largest_rgb_difference"] == 1
 
 
 def _lossless(impl, image, exact=True, **changes):

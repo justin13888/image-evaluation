@@ -23,7 +23,11 @@ from bench_lib.analysis.bdrate import (
     verdict,
 )
 from bench_lib.analysis.targets import tuned_on
-from bench_lib.models import is_effort_series
+from bench_lib.models import (
+    decode_approx_expected,
+    decode_judged_on_planes,
+    is_effort_series,
+)
 
 Row = dict[str, Any]
 
@@ -182,6 +186,43 @@ def sizes(
                 }
             table.append(row)
     return table
+
+
+_RD_VALUES = ("bpp", "ssimulacra2", "iw_ssim", "butteraugli", "psnr")
+
+
+def rate_distortion(rows: Iterable[Row]) -> list[Row]:
+    """The points of every size against quality curve: per photo, and averaged.
+
+    The average (photo "all") is the plain mean over the photos at one setting. A
+    setting that failed on any photo has none, or its photos would differ from
+    those of the point next to it."""
+    images = set()
+    groups: dict[tuple, dict[str, Row]] = defaultdict(dict)
+    for r in rows:
+        if r["type"] == "encode" and not r["lossless"]:
+            images.add(r["source_path"])
+            if not r["error"]:
+                key = (r["format"], r["impl"], r["label"])
+                groups[key][r["source_path"]] = r
+    points = []
+    for (fmt, encoder, setting), done in groups.items():
+        found = {Path(path).stem: [r] for path, r in done.items()}
+        if set(done) == images:
+            found["all"] = list(done.values())
+        for photo, encodes in found.items():
+            point = {
+                "photo": photo,
+                "format": fmt,
+                "encoder": encoder,
+                "setting": setting,
+            }
+            for name in _RD_VALUES:
+                values = [r[name] for r in encodes]
+                # PSNR is infinite, stored as None, if every pixel survived.
+                point[name] = None if None in values else sum(values) / len(values)
+            points.append(point)
+    return sorted(points, key=lambda p: (p["photo"], p["encoder"], p["bpp"]))
 
 
 def by_quality(rows: Sequence[Row]) -> list[Row]:
@@ -350,6 +391,57 @@ def lossless_checks(rows: Iterable[Row]) -> list[Row]:
         }
         for (encoder, fmt), tried in sorted(groups.items())
     ]
+
+
+def decoders(rows: Iterable[Row]) -> list[Row]:
+    """Whether each decoder gives the pixels it should.
+
+    Files made without loss are compared with the original photo, others with the
+    output of the format's reference decoder. AVIF is judged before the conversion
+    to RGB, which its standard leaves open."""
+    groups: dict[tuple, list[Row]] = defaultdict(list)
+    for r in rows:
+        if r["type"] == "decode" and r["format"]:
+            groups[(r["impl"], r["format"], r["metric_basis"])].append(r)
+    table = []
+    for (decoder, fmt, basis), tried in sorted(groups.items()):
+        by_planes = decode_judged_on_planes(fmt, basis)
+        # Runs before December 2026 did not look at the planes.
+        checked = not by_planes or any(r.get("planes_exact") is not None for r in tried)
+        exact = [r.get("planes_exact" if by_planes else "bit_exact") for r in tried]
+        failed = sum(bool(r["error"]) for r in tried)
+        if failed:
+            verdict = "failed"
+        elif not checked:
+            verdict = "not checked"
+        elif all(e is True for e in exact):
+            verdict = "exact"
+        elif decode_approx_expected(fmt, basis):
+            verdict = "differs, as the format allows"
+        else:
+            verdict = "wrong pixels"
+        differences = [
+            0 if r["bit_exact"] else r.get("rgb_max_diff")
+            for r in tried
+            if not r["error"]
+        ]
+        psnr = [r["psnr"] for r in tried if r["psnr"] is not None]
+        table.append(
+            {
+                "decoder": decoder,
+                "format": fmt,
+                "input": "lossless" if basis == "source" else "lossy",
+                "verdict": verdict,
+                "exact": f"{sum(e is True for e in exact)}/{len(tried)}"
+                if checked
+                else None,
+                "largest_rgb_difference": None
+                if None in differences
+                else max(differences, default=None),
+                "lowest_psnr": min(psnr, default=None),
+            }
+        )
+    return table
 
 
 def render(table: Sequence[Row], style: str) -> str:

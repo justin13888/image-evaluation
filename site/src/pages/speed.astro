@@ -2,7 +2,7 @@
 import { speedBars } from "../charts/bars.ts";
 import { speedChart, speedPoints, speedRange } from "../charts/speed.ts";
 import Figure from "../components/Figure.astro";
-import { FORMAT_ORDER, formatName, type SpeedRow } from "../data.ts";
+import { encoderName, FORMAT_ORDER, formatName, type SpeedRow } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data, REPO } from "../run.ts";
 
@@ -47,4 +47,29 @@ const fastest = Math.max(...decoders.flatMap((f) => f.rows.map((r) => r.megapixe
   {decoders.map(({ format, rows }) => (
     <Figure level={3} title={`${formatName(format)}: decoding speed`} about="Megapixels per second, on the same scale for every format. Longer is faster." csv="speed" draw={(width) => speedBars(rows, fastest, width)} />
   ))}
+
+  {data.decoders.length > 0 && (
+    <>
+      <h2 id="correct">Do the decoders give the right pixels?</h2>
+      <p>
+        Files made without loss must decode to the original photo. Other files are compared with the format’s reference decoder. JPEG and
+        lossy JPEG XL allow small differences. For AVIF the check is on the YCbCr pixels, because its standard leaves the conversion to RGB open.
+      </p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Decoder</th><th>Format</th><th>Input</th><th>Result</th><th class="n">Exact files</th><th class="n">Largest RGB difference</th><th class="n">Lowest PSNR</th></tr></thead>
+          <tbody>
+            {data.decoders.map((d) => (
+              <tr>
+                <td>{encoderName(d.decoder)}</td><td>{formatName(d.format)}</td><td>{d.input}</td>
+                <td class={d.verdict === "wrong pixels" || d.verdict === "failed" ? "bad" : undefined}>{d.verdict === "exact" ? "✓ exact" : d.verdict}</td>
+                <td class="n">{d.exact}</td><td class="n">{d.largest_rgb_difference ?? "unknown"}</td>
+                <td class="n">{d.lowest_psnr === null ? "" : `${d.lowest_psnr.toFixed(1)} dB`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )}
 </Page>

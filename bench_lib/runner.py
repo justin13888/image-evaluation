@@ -38,7 +38,6 @@ from bench_lib.imageprep import (
     cached_ppm,
     file_digest,
     image_pixels,
-    to_viewable_png,
 )
 from bench_lib.rundir import RunDir, in_shard, index_tasks, parse_shard
 from bench_lib.models import (
@@ -68,7 +67,6 @@ from bench_lib.models import (
     PPMImageFormat,
     PerfMode,
     ReadyArgs,
-    ReportArgs,
     RunArgs,
     TableArgs,
     TunableSchema,
@@ -84,7 +82,6 @@ from bench_lib.effort import (
     prepare_effort_images,
     write_effort_outputs,
 )
-from bench_lib.report import _git_info, generate_report_html
 from bench_lib.scaling import (
     SCALING_HYPERFINE_FLAGS,
     SCALING_LADDER_MP,
@@ -94,7 +91,6 @@ from bench_lib.scaling import (
     select_scaling_sources,
     write_scaling_outputs,
 )
-from bench_lib.summary import generate_summary
 from bench_lib.system_info import (
     _detect_mimalloc_version,
     fastest_core,
@@ -818,32 +814,12 @@ def _planes_exact(
     return (False, int(diff.sum()))
 
 
-def _publish_file_once(src: str, dst: str) -> None:
-    """Copy ``src`` to ``dst`` once, atomically. Shared across the parallel pool
-    — every decoder of an input publishes the same ``_inputs/`` artifact — so it
-    is a no-op when ``dst`` exists and copies via a temp + ``os.replace``,
-    leaving no half-written file for a concurrent reader."""
-    if os.path.exists(dst):
-        return
-    os.makedirs(os.path.dirname(dst) or ".", exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(dst) or ".", suffix=".tmp")
-    os.close(fd)
-    try:
-        shutil.copyfile(src, tmp)
-        os.replace(tmp, dst)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-
-
 def _measure_one(
     task: BenchmarkTask,
     temp_dir: str,
     env: Dict[str, str],
     golden_cache: GoldenCache,
     keep_temp: bool = False,
-    bundle_dir: Optional[str] = None,
-    capture: bool = False,
 ) -> tuple[Optional[BenchmarkMetrics], str]:
     """Encode one task, decode + score it, and return its metric row alongside a
     preformatted status line.
@@ -875,25 +851,11 @@ def _measure_one(
     # (unless --keep-temp). Filenames carry a random suffix via identifier(), so
     # per-task deletion never races another worker.
     temp_files: list[str] = []
-    # Gallery assets for this data point (None when capture is off / no bundle /
-    # null task): the exact encoded artifact and the browser-viewable source.
-    asset_rel = task.asset_relpath() if (capture and bundle_dir) else None
-    source_rel = task.source_asset_relpath() if (capture and bundle_dir) else None
     try:
         identifier = task.identifier()
         format_ext_str = FORMAT_EXT_MAP[task.output_ext()]
-        # An *encoder's* artifact is its output, so encode straight into the
-        # bundle's assets/ tree and keep it — the path is unique per
-        # (impl, label, image), so no worker races another for it. A *decoder's*
-        # artifact is the bitstream it consumed (its raw-PPM output is
-        # format-invariant), so the output stays a deleted-as-scored temp file
-        # and the input is published after scoring instead.
-        if asset_rel and task.impl.type == BenchmarkType.ENCODE:
-            output_path = os.path.join(bundle_dir, asset_rel)
-            os.makedirs(os.path.dirname(output_path), exist_ok=True)
-        else:
-            output_path = os.path.join(temp_dir, f"{identifier}.{format_ext_str}")
-            temp_files.append(output_path)
+        output_path = os.path.join(temp_dir, f"{identifier}.{format_ext_str}")
+        temp_files.append(output_path)
 
         # Run implementation once (no warmup) to get the output file. Force
         # discard=False so the binary writes a real file even though timing runs
@@ -1052,26 +1014,6 @@ def _measure_one(
             f"(took {elapsed_time:.1f} s){be_str}"
         )
 
-        # Publish this row's gallery assets (best-effort: a copy/convert failure
-        # must never fail a measurement). Encode artifacts were already written
-        # in place above; a decode artifact is the shared input bitstream.
-        asset_path_out: Optional[str] = None
-        source_asset_out: Optional[str] = None
-        if asset_rel and bundle_dir:
-            try:
-                if task.impl.type == BenchmarkType.DECODE:
-                    _publish_file_once(
-                        task.input_path, os.path.join(bundle_dir, asset_rel)
-                    )
-                asset_path_out = asset_rel
-                if source_rel:
-                    to_viewable_png(
-                        task.source_path, os.path.join(bundle_dir, source_rel)
-                    )
-                    source_asset_out = source_rel
-            except Exception:
-                pass  # leave the row without gallery links rather than failing it
-
         metric = BenchmarkMetrics(
             name=task.name(),
             impl=task.impl.name,
@@ -1102,8 +1044,6 @@ def _measure_one(
             rgb_max_diff=rgb_max_diff,
             planes_exact=planes_exact,
             planes_diff_count=planes_diff_count,
-            asset_path=asset_path_out,
-            source_asset=source_asset_out,
         )
         return (metric, status)
     except Exception as e:
@@ -1167,8 +1107,6 @@ def _measure_one(
             rgb_max_diff=None,
             planes_exact=None,
             planes_diff_count=None,
-            asset_path=None,
-            source_asset=None,
         )
         return (metric, status)
     finally:
@@ -1214,8 +1152,6 @@ def generate_metrics(
     result_dir: str,
     max_workers: int,
     keep_temp: bool = False,
-    bundle_dir: Optional[str] = None,
-    capture: bool = False,
     pin_cpus: Optional[list[int]] = None,
     on_row: Optional[Callable[[BenchmarkTask, BenchmarkMetrics], None]] = None,
 ) -> list[BenchmarkMetrics]:
@@ -1231,15 +1167,8 @@ def generate_metrics(
 
     By default each task's temp files are deleted as soon as it's scored, so peak
     disk use stays bounded on large sweeps; `keep_temp` keeps every intermediate
-    (and the staging dir) for inspection instead.
-
-    When `capture` is set (and `bundle_dir` given), each result's exact encoded
-    artifact and its source are persisted under `<bundle_dir>/assets` for the
-    report gallery (see `BenchmarkTask.asset_relpath`); these are deliverables,
-    not temp files, so they survive the per-task cleanup."""
+    (and the staging dir) for inspection instead."""
     print(f"{Fore.BLUE}{'=' * 70}\nCOLLECTING METRICS\n{'=' * 70}\n")
-    if capture and bundle_dir:
-        print(f"Persisting per-result images under: {bundle_dir}/assets\n")
 
     temp_dir = tempfile.mkdtemp()
     if keep_temp:
@@ -1289,8 +1218,6 @@ def generate_metrics(
                     env,
                     golden_cache,
                     keep_temp,
-                    bundle_dir,
-                    capture,
                 ): task
                 for task in ordered
             }
@@ -1586,7 +1513,7 @@ def _run_metric_pass(
 
     Runs each task once (encoders: IQA vs source; decoders: PSNR vs the golden
     decoder) and records its single-pass wall-clock as a relative time (issue
-    #29). Writes metrics.json, a manifest, and the per-pass summary.
+    #29). Writes metrics.json and a manifest.
 
     Runs only what this shard owns and has not finished yet, saving every row as
     it completes. Returns the names of runs that failed, or None if other shards
@@ -1652,8 +1579,6 @@ def _run_metric_pass(
                 result_dir,
                 max_workers,
                 args.keep_temp,
-                bundle_dir=str(run.path),
-                capture=args.report_images,
                 pin_cpus=pin_cpus,
                 on_row=save,
             )
@@ -1668,10 +1593,7 @@ def _run_metric_pass(
         json.dump(metrics, f, indent=2)
     print(f"\n✓ Metrics saved to {metrics_path}")
 
-    failures = [m["name"] for m in metrics if m["error"] is not None]
-    if not failures:
-        generate_summary(result_dir, None, metrics)
-    return failures
+    return [m["name"] for m in metrics if m["error"] is not None]
 
 
 def _plan(args: RunArgs, indexed: Dict[str, BenchmarkTask]) -> Dict[str, object]:
@@ -1981,48 +1903,10 @@ def _run_timing_overlay(
 
     print(f"\n✓ {len(timing)} timing benchmark(s) ready to run\n")
 
-    json_output = _time_by_cost(
-        timing, seconds, args.iterations, result_dir, args.debug
-    )
-
-    generate_summary(result_dir, json_output, None)
+    _time_by_cost(timing, seconds, args.iterations, result_dir, args.debug)
 
     if args.measure_memory:
         measure_memory(result_dir, timing)
-
-
-def _merge_rigorous_timing(perf_dir: str, qual_dir: str) -> None:
-    """Fold the overlay's isolated single-threaded timings back into the quality
-    metrics (issue #26 anchoring).
-
-    The overlay re-times a selected subset under hyperfine; each timed task's
-    command name equals the metric pass's row ``name`` (both are
-    ``task.name()``), so
-    we join on ``name``. Matched rows gain ``time_rigorous_s`` /
-    ``time_rigorous_stddev_s`` / ``time_runs`` (isolated, repeated-trial); the rest
-    keep only single-pass ``time_s``. No-op when either file is missing."""
-    raw_path = os.path.join(perf_dir, "raw.json")
-    metrics_path = os.path.join(qual_dir, "metrics.json")
-    if not (os.path.exists(raw_path) and os.path.exists(metrics_path)):
-        return
-    with open(raw_path) as f:
-        results = json.load(f).get("results", [])
-    by_name = {r["command"]: r for r in results if r.get("command") and r.get("times")}
-    with open(metrics_path) as f:
-        metrics = json.load(f)
-    merged = 0
-    for m in metrics:
-        r = by_name.get(m.get("name"))
-        if r is None:
-            continue
-        m["time_rigorous_s"] = r.get("mean")
-        m["time_rigorous_stddev_s"] = r.get("stddev")
-        m["time_runs"] = len(r.get("times") or [])
-        merged += 1
-    if merged:
-        with open(metrics_path, "w") as f:
-            json.dump(metrics, f, indent=2)
-        print(f"\n✓ Anchored {merged} metric row(s) with rigorous timing")
 
 
 def _run_scaling_suite(args: RunArgs, bundle_dir: str) -> bool:
@@ -2148,7 +2032,7 @@ def run_sweep(args: RunArgs) -> None:
     Always runs the metric pass (quality + a one-pass relative time for every
     operating point). When ``--perf`` is not ``off``, layers a rigorous hyperfine
     timing overlay on the selected subset (each impl's preset point for ``anchor``,
-    every point for ``all``) across both thread modes. Both halves cover the *same*
+    every point for ``all``). Both halves cover the *same*
     operating-point sweep, so quality and performance are reported together."""
     # Share the ceiling with every module that spawns a codec (runner, scaling,
     # effort, imageprep) before any task runs.
@@ -2201,7 +2085,6 @@ def run_sweep(args: RunArgs) -> None:
         # the fastest of all.
         seconds |= {t.name(): 0.0 for t in tasks if t.impl.format is None}
         _run_timing_overlay(args, tasks, perf_dir, seconds)
-        _merge_rigorous_timing(perf_dir, qual_dir)
         suites.append("performance")
 
     # 3. Scaling suite (optional): encode/decode time vs pixel count on a
@@ -2215,66 +2098,19 @@ def run_sweep(args: RunArgs) -> None:
         suites.append("effort")
 
     _finalize_bundle(bundle, suites)
-    _print_bundle(bundle, suites)
 
 
 def _finalize_bundle(bundle_dir: str, suites: list[str]):
-    """Write the bundle's top-level manifest, an index summary.md linking the
-    per-suite reports, and a self-contained report.html embedding every chart."""
-    manifest = {
-        **_base_manifest(),
-        "bundle": True,
-        "suites": suites,
-    }
+    """Write the top-level manifest and say how to look at the results."""
+    manifest = {**_base_manifest(), "bundle": True, "suites": suites}
     with open(os.path.join(bundle_dir, "manifest.json"), "w") as f:
         json.dump(manifest, f, indent=2)
-
-    lines = ["# Benchmark Bundle\n"]
-    if "performance" in suites:
-        lines.append(
-            "- Performance (timing): [`performance/summary.md`](performance/summary.md)"
-        )
-    if "quality" in suites:
-        lines.append(
-            "- Quality (rate-distortion): [`quality/summary.md`](quality/summary.md)"
-        )
-    if "scaling" in suites:
-        lines.append(
-            "- Scaling (time vs pixels): [`scaling/summary.md`](scaling/summary.md)"
-        )
-    if "effort" in suites:
-        lines.append(
-            "- Effort/speed (time vs quality vs size): "
-            "[`effort/summary.md`](effort/summary.md)"
-        )
-    lines.append(
-        "\nOpen [`report.html`](report.html) for a single self-contained view.\n"
-    )
-    with open(os.path.join(bundle_dir, "summary.md"), "w") as f:
-        f.write("\n".join(lines))
-
-    generated_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    report_path = generate_report_html(bundle_dir, generated_at=generated_at)
-    print(f"\n✓ Bundle report written to {report_path}")
-
-
-def _print_bundle(bundle_dir: str, suites: list[str]):
-    print("\n" + "=" * 70)
-    print("RESULTS")
-    print("=" * 70)
-    print(f"\nBundle saved to: {bundle_dir}/")
-    if "performance" in suites:
-        print("  - performance/   : raw.json, summary.md, timing charts, memory.csv")
-    if "quality" in suites:
-        print("  - quality/       : metrics.json, summary.md, rate-distortion charts")
-    if "scaling" in suites:
-        print("  - scaling/       : raw.json, summary.md, time-vs-pixels charts")
-    if "effort" in suites:
-        print("  - effort/        : metrics.json, summary.md, effort-tradeoff charts")
-    print("  - manifest.json  : bundle metadata")
-    print("  - summary.md     : index")
-    print("  - report.html    : self-contained report (all charts embedded)")
-    print()
+    print(f"\n✓ Results saved to {bundle_dir}")
+    print(f"  Tables: ./bench table {bundle_dir}")
+    print(f"  Charts: mise run site-dev {bundle_dir}")
+    for suite in ("scaling", "effort"):
+        if suite in suites:
+            print(f"  {suite.title()}: {bundle_dir}/{suite}/summary.md")
 
 
 def _abort_on_quality_failures(failures: list[str], bundle: str):
@@ -2284,8 +2120,8 @@ def _abort_on_quality_failures(failures: list[str], bundle: str):
     print(f"QUALITY SUITE FAILED — {len(failures)} run(s) errored")
     print(f"{'=' * 70}{Style.RESET_ALL}")
     print(
-        "\nThe rate-distortion sweep is incomplete, so no summary or report was "
-        "generated. Raw measurements (including error rows) were kept at:"
+        "\nThe rate-distortion sweep is incomplete, so the run is not "
+        "finished. Raw measurements (including error rows) were kept at:"
     )
     print(f"  {bundle}/quality/metrics.json\n")
     print("Failed run(s):")
@@ -2293,89 +2129,6 @@ def _abort_on_quality_failures(failures: list[str], bundle: str):
         print(f"  {Fore.RED}✗{Style.RESET_ALL} {name}")
     print()
     sys.exit(1)
-
-
-def _report_reuse_banner(bundle_dir: str) -> None:
-    """Print a loud warning that ``bench report`` only re-skins existing raw data,
-    and surface the bundle's recorded commit against the current HEAD so any
-    codebase drift is visible before the (reused) graphs are trusted."""
-    print(f"\n{Fore.YELLOW}{'=' * 70}")
-    print("REGENERATING HTML ONLY — NO BENCHMARK IS RE-RUN")
-    print(f"{'=' * 70}{Style.RESET_ALL}")
-    print(
-        "This rebuilds report.html from the raw metrics already in the bundle. "
-        "Those measurements were produced by whatever codebase made the bundle; "
-        "the regenerated graphs ASSUME that data still matches the current report "
-        "code and codec behaviour. If anything relevant changed, the charts can be "
-        f"{Fore.YELLOW}silently wrong{Style.RESET_ALL} — re-run a full sweep if in doubt."
-    )
-    bundle_git = _git_info(bundle_dir) or {}
-    bundle_commit = str(bundle_git.get("commit") or "")
-    current = get_git_info() or {}
-    current_commit = str(current.get("commit") or "")
-    if bundle_commit:
-        same = bundle_commit == current_commit
-        marker = (
-            f"{Fore.GREEN}(matches current HEAD){Style.RESET_ALL}"
-            if same
-            else f"{Fore.RED}(differs from current HEAD!){Style.RESET_ALL}"
-        )
-        print(
-            f"\n  bundle commit : {bundle_commit[:12]}"
-            f"{' · dirty' if bundle_git.get('dirty') else ''} {marker}"
-        )
-        print(
-            f"  current HEAD  : {current_commit[:12] or 'unknown'}"
-            f"{' · dirty' if current.get('dirty') else ''}"
-        )
-    else:
-        print(
-            f"\n  {Fore.YELLOW}This bundle records no git commit — its provenance "
-            f"is unknown.{Style.RESET_ALL}"
-        )
-    print()
-
-
-def run_report(args: ReportArgs) -> None:
-    """Rebuild ``report.html`` for an existing bundle from its raw metrics, without
-    re-running anything (issue: cheap report iteration on expensive results).
-
-    Reuses the single HTML entrypoint ``generate_report_html`` (the same call
-    ``_finalize_bundle`` makes), so there is no duplicate report logic — this only
-    adds the safety rail around it."""
-    bundle = os.path.abspath(args.directory)
-    if not os.path.isdir(bundle):
-        print(f"{Fore.RED}Error: not a directory: {bundle}{Style.RESET_ALL}")
-        sys.exit(1)
-    # A real bundle always has the quality suite (the metric pass always runs) or
-    # at least a top-level manifest; reject anything else early.
-    looks_like_bundle = os.path.exists(
-        os.path.join(bundle, "quality", "metrics.json")
-    ) or os.path.exists(os.path.join(bundle, "manifest.json"))
-    if not looks_like_bundle:
-        print(
-            f"{Fore.RED}Error: {bundle} does not look like a results bundle "
-            f"(no quality/metrics.json or manifest.json).{Style.RESET_ALL}"
-        )
-        sys.exit(1)
-
-    _report_reuse_banner(bundle)
-    if not args.assume_results_current:
-        try:
-            answer = (
-                input("Regenerate report.html from this reused data? [y/N] ")
-                .strip()
-                .lower()
-            )
-        except EOFError:
-            answer = ""
-        if answer not in ("y", "yes"):
-            print("Aborted (pass --assume-results-current to skip this prompt).")
-            sys.exit(1)
-
-    generated_at = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    report_path = generate_report_html(bundle, generated_at=generated_at)
-    print(f"\n✓ Report regenerated: {report_path}")
 
 
 def run_compile(args: CompileArgs):
@@ -2405,6 +2158,8 @@ def run_table(args: TableArgs) -> None:
         table = tables.speed(args.run)
     elif args.table == "lossless":
         table = tables.lossless(rows)
+    elif args.table == "decoders":
+        table = tables.decoders(rows)
     else:
         table = tables.results(rows)
     print(tables.render(table, args.style))

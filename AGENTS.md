@@ -5,7 +5,7 @@ Python orchestrator (`./bench`, `bench_lib/`), one small binary per codec (`impl
 ## Answer a question from results
 
 1. `ls results/` and pick a run. `manifest.json` in its `quality/` folder says what was run and where.
-2. `./bench table results/<run> sizes --style json`. Tables: `sizes`, `lossless`, `speed`, `results`. Styles: `md`, `csv`, `json`.
+2. `./bench table results/<run> sizes --style json`. Tables: `sizes`, `lossless`, `speed`, `decoders`, `results`. Styles: `md`, `csv`, `json`.
 3. Compare with something other than libjpeg-turbo using `--against <encoder>`, or `--against format` for each format's usual encoder.
 
 When you report a result:

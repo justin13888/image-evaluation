@@ -28,10 +28,12 @@ All can be interrupted. Run the same command again to continue.
 ./bench table results/<run>             # file size at equal quality
 ./bench table results/<run> speed       # speed and memory
 ./bench table results/<run> lossless    # lossless file sizes, and whether every pixel survived
+./bench table results/<run> decoders    # whether each decoder gives the right pixels
 ./bench table results/<run> results --style csv    # every encode
 
 mise run site-dev results/<run>         # the site, live
 mise run site-build results/<run>       # the site, as static files in site/dist
+mise run site-deploy results/<run>      # publish it, after `wrangler login`
 pnpm --dir site figure sizes sizes.svg light    # one figure for a blog post
 ```
 
@@ -44,7 +46,7 @@ Tables come as Markdown, CSV or JSON.
 ./bench run --dataset mine
 ```
 
-Your photos stay on your machine. Results name them by a hash, location data is never read, and the pictures stay out of reports unless you pass `--publish-images`. `./bench dataset list` shows the built-in datasets and their licenses.
+Your photos stay on your machine. Results name them by a hash, location data is never read, and the site never contains the pictures. `./bench dataset list` shows the built-in datasets and their licenses.
 
 ## Split a run over several machines
 

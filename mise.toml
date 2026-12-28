@@ -217,7 +217,7 @@ run = """
 #!/usr/bin/env bash
 set -euo pipefail
 out="results/preview-$(uname -n)-$(git rev-parse --short=8 HEAD)"
-./bench run --skip-build --quick --params axis --perf off --dataset mirrorless-raw-2048 --sample 2 --no-report-images --output "$out"
+./bench run --skip-build --quick --params axis --perf off --dataset mirrorless-raw-2048 --sample 2 --output "$out"
 ./bench check "$out"
 """
 
@@ -228,7 +228,7 @@ run = """
 #!/usr/bin/env bash
 set -euo pipefail
 out="results/preflight-$(uname -n)-$(git rev-parse --short=8 HEAD)"
-./bench run --skip-build --quick --dataset mirrorless-raw-2048 --sample 1 --no-report-images --output "$out"
+./bench run --skip-build --quick --dataset mirrorless-raw-2048 --sample 1 --output "$out"
 ./bench check "$out"
 """
 
@@ -241,7 +241,7 @@ run = """
 set -euo pipefail
 out="results/canonical-$usage_dataset-$(git rev-parse --short=8 HEAD)"
 ./bench ready
-./bench run --skip-build --dataset "$usage_dataset" --no-report-images --output "$out"
+./bench run --skip-build --dataset "$usage_dataset" --output "$out"
 ./bench check "$out"
 """
 
@@ -263,11 +263,15 @@ pnpm --dir site install --frozen-lockfile
 pnpm --dir site build
 '''
 
-[tasks.deploy-report]
-description = "Deploy a report bundle to Cloudflare Pages (default: newest under results/)"
-run = "scripts/deploy_report.sh"
-
-# --- Pre-commit hook task (invoked by hk; see hk.pkl) ---
+[tasks.site-deploy]
+description = "Build the site for a run and publish it: mise run site-deploy results/<run>"
+usage = 'arg "<run>" help="Run directory"'
+run = '''
+#!/usr/bin/env bash
+set -euo pipefail
+mise run site-build "$usage_run"
+wrangler pages deploy site/dist --project-name image-evaluation --branch master
+'''
 
 [tasks.pre-commit]
 description = "Check commit messages, format, lint, and verify nothing was left unstaged (git pre-commit hook)"

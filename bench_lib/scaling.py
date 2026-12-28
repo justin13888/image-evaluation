@@ -14,7 +14,7 @@ parallel-scaling efficiency (tiling/thread-pool effects), which is a separate
 question. The ladder is downscale-only (never upscales a source), so every rung
 is real detail, not interpolation.
 
-This module is pure (depends only on ``models`` + ``summary._parse_command_name`` +
+This module is pure (depends only on ``models`` +
 matplotlib/numpy); ``runner._run_scaling_suite`` orchestrates it (gathers the
 dataset files, pre-builds binaries, runs hyperfine via the shared driver).
 """
@@ -55,7 +55,7 @@ SCALING_HYPERFINE_FLAGS: List[str] = ["--warmup", "1", "--min-runs", "3"]
 def scaling_label(target_mp: float) -> str:
     """Grammar-safe operating-point label for a ladder rung, e.g. ``mp-0.5``.
     Must never contain ``", "``, ``"="`` or ``" ("`` (see ``BenchmarkTask.name``
-    / ``summary._parse_command_name``)."""
+    / ``_parse_command_name``)."""
     label = f"mp-{target_mp:g}"
     assert ", " not in label and "=" not in label and " (" not in label, (
         f"scaling label {label!r} would break command-name parsing"
@@ -226,14 +226,41 @@ def _fit_exponent(
     return float(k), r2
 
 
+def _parse_command_name(name: str) -> Optional[dict]:
+    """Parse a hyperfine command name produced by ``BenchmarkTask.name()``.
+
+    Expected form: ``"impl-name (fmt, type, label, tN, basename)"`` where
+    ``label`` is the operating-point token. The basename is kept whole even if
+    it contains ", " (it is the last field). Returns ``None`` for names not in
+    this decorated 5-field form.
+    """
+    if " (" not in name or not name.endswith(")"):
+        return None
+    base_name, _, rest = name.partition(" (")
+    rest = rest[:-1]  # strip trailing ")"
+    meta = rest.split(", ", 4)  # maxsplit keeps a comma-containing basename intact
+    if len(meta) < 5:
+        return None
+    fmt, bench_type, label, threads_tok, basename = meta
+    try:
+        threads = int(threads_tok.lstrip("t"))
+    except ValueError:
+        return None
+    return {
+        "impl": base_name,
+        "format": fmt,
+        "type": bench_type,
+        "label": label,
+        "threads": threads,
+        "basename": basename,
+    }
+
+
 def write_scaling_outputs(
     result_dir: str, raw_json_path: str, pixels_by_basename: Dict[str, int]
 ) -> None:
     """Parse the hyperfine export, fit a scaling exponent per (format, op, impl),
     write a log-log chart per (format, op), and a ``summary.md`` leaderboard."""
-    # Lazy import avoids a models→summary→… cycle at module load.
-    from bench_lib.summary import _parse_command_name
-
     try:
         with open(raw_json_path) as f:
             results = json.load(f).get("results", [])
