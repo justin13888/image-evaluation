@@ -1598,8 +1598,7 @@
     if (r.iw_ssim != null) parts.push("IW-SSIM " + num(r.iw_ssim, 4));
     if (r.butteraugli != null) parts.push("BA " + num(r.butteraugli, 2));
     parts.push(fmtBytes(r.filesize));
-    if (r.planes_exact != null) parts.push(planesText(r.planes_exact, r.rgb_max_diff));
-    else if (r.bit_exact === true) parts.push("bit-exact");
+    if (r.bit_exact === true) parts.push("bit-exact");
     else if (r.bit_exact === false) parts.push("not bit-exact");
     return parts.join(" · ");
   }
