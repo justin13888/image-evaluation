@@ -31,7 +31,7 @@ impl BenchmarkImplementation for GamutAvifEncodeBench {
             other => anyhow::bail!("Unknown chroma: {other}"),
         };
         // `--threads 0` means all cores. Threads only help a tiled image, and one
-        // tile is the default here as in libavif, so the count changes little.
+        // tile is the default here as in libavif, so the count makes no difference.
         let threads = match args.threads {
             0 => std::thread::available_parallelism()?,
             n => NonZeroUsize::new(n).expect("n is non-zero"),
