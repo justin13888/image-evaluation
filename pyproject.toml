@@ -15,6 +15,7 @@ dependencies = [
     "tyro>=1.0.3",
     "colorama>=0.4.6",
     "humanize>=4.15.0",
+    "threadpoolctl>=3.8.0",
 ]
 
 [dependency-groups]

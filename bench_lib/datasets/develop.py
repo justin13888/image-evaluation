@@ -30,7 +30,7 @@ from bench_lib.colour import DISPLAY_P3, REC2020, SRGB, linear_rgb_matrix
 Track = Literal["srgb", "p3", "hdr"]
 
 # Part of the cache key and of every result. Raise it when any step changes.
-DEVELOP_VERSION = 1
+DEVELOP_VERSION = 2
 
 GREY = 0.18
 GAIN_RANGE = (1.0, 4.0)
@@ -138,18 +138,23 @@ def check_levels(black: list[int], white: int) -> None:
 def load_raw(path: str) -> np.ndarray:
     """Linear Rec. 2020 in 0..1, upright, 1.0 at sensor clip."""
     import rawpy
+    from threadpoolctl import threadpool_limits
 
     with rawpy.imread(path) as raw:
         check_levels(list(raw.black_level_per_channel), int(raw.white_level))
-        pixels = raw.postprocess(
-            output_color=rawpy.ColorSpace.Rec2020,
-            demosaic_algorithm=rawpy.DemosaicAlgorithm.AHD,
-            highlight_mode=rawpy.HighlightMode.Clip,
-            use_camera_wb=True,
-            no_auto_bright=True,
-            gamma=(1, 1),
-            output_bps=16,
-        )
+        # LibRaw's threads race on X-Trans sensors (6x6 filters), so the pixels would
+        # change from one run to the next.
+        threads = 1 if raw.raw_pattern.shape == (6, 6) else None
+        with threadpool_limits(threads):
+            pixels = raw.postprocess(
+                output_color=rawpy.ColorSpace.Rec2020,
+                demosaic_algorithm=rawpy.DemosaicAlgorithm.AHD,
+                highlight_mode=rawpy.HighlightMode.Clip,
+                use_camera_wb=True,
+                no_auto_bright=True,
+                gamma=(1, 1),
+                output_bps=16,
+            )
     out = pixels.astype(np.float32)
     out /= 65535.0
     return out
