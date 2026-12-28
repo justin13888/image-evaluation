@@ -71,6 +71,7 @@ BENCHMARKED_CRATES: dict[str, list[str]] = {
 NO_CRATES_IO_CODEC = {
     "null",
     "jxl-rs",
+    "gamut-avif",
     "gamut-jpeg",
     "gamut-jxl",
     "gamut-png",

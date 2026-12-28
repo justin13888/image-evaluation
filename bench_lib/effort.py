@@ -46,6 +46,8 @@ EFFORT_AXES: Dict[str, Tuple[str, List[str]]] = {
     "libavif-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
     "svt-av1-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
     "rav1e-encode": ("speed", ["0", "2", "4", "6", "8", "10"]),
+    # gamut-avif effort: 0 = fastest, 3 = slowest/best.
+    "gamut-avif-encode": ("effort", ["0", "1", "2", "3"]),
     # libjxl / gamut-jxl effort: 1 = fastest, 9 = slowest/best.
     "libjxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
     "gamut-jxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
@@ -145,26 +147,27 @@ def _aggregate(
 
 
 def write_effort_outputs(result_dir: str, metrics: List[BenchmarkMetrics]) -> None:
-    """Per format, plot encode time / bpp / SSIMULACRA2 vs the effort knob (one
-    line per codec), and write a ``summary.md`` table of the swept points."""
+    """Per format and knob, plot encode time / bpp / SSIMULACRA2 vs the effort knob
+    (one line per codec), and write a ``summary.md`` table of the swept points."""
     agg = _aggregate(metrics)
 
-    # Group impls by format (each format shares one knob name).
-    by_format: Dict[str, List[Tuple[str, str, Dict[float, Tuple[float, float, float]]]]]
-    by_format = defaultdict(list)
+    # Different knobs never share an axis: AVIF `speed` and `effort` run opposite ways.
+    by_knob: Dict[
+        Tuple[str, str], List[Tuple[str, Dict[float, Tuple[float, float, float]]]]
+    ]
+    by_knob = defaultdict(list)
     for (fmt, impl, knob), pts in agg.items():
-        by_format[fmt].append((impl, knob, pts))
+        by_knob[(fmt, knob)].append((impl, pts))
 
     charts = [
         ("time", "Encode time (ms)", lambda tbs: tbs[0] * 1000.0),
         ("bpp", "Bits per pixel", lambda tbs: tbs[1]),
         ("quality", "SSIMULACRA2", lambda tbs: tbs[2]),
     ]
-    for fmt, impls in sorted(by_format.items()):
-        knob = impls[0][1] if impls else "effort"
+    for (fmt, knob), impls in sorted(by_knob.items()):
         for suffix, ylabel, pick in charts:
             fig, ax = plt.subplots(figsize=(7, 5))
-            for impl, _knob, pts in sorted(impls):
+            for impl, pts in sorted(impls):
                 xs = sorted(pts)
                 ys = [pick(pts[v]) for v in xs]
                 ax.plot(xs, ys, "o-", label=impl)
@@ -174,7 +177,7 @@ def write_effort_outputs(result_dir: str, metrics: List[BenchmarkMetrics]) -> No
             ax.grid(True, ls=":", alpha=0.4)
             ax.legend(fontsize=8)
             fig.tight_layout()
-            fig.savefig(os.path.join(result_dir, f"effort_{fmt}_{suffix}.svg"))
+            fig.savefig(os.path.join(result_dir, f"effort_{fmt}_{knob}_{suffix}.svg"))
             plt.close(fig)
 
     _write_summary_md(result_dir, agg)

@@ -49,6 +49,7 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 | `rav1e-encode` | rust | `quality` — 20→90 (8 pts, quality) | `speed-9`, `speed-3` | `chroma-444` | `speed`=6†, `chroma`=420 |
 | `libavif-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-ssim`, `speed-9`, `speed-3` | `yuv-444`, `tune-ssimulacra2`, `tune-psnr` | `speed`=6†, `yuv`=420, `tune`=iq |
 | `svt-av1-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-iq`, `speed-9`, `speed-3` | `tune-ssim`, `tune-ms-ssim` | `speed`=6†, `yuv`=420, `tune`=psnr |
+| `gamut-avif-encode` | rust | `quality` — 20→90 (8 pts, quality) | `effort-0`, `effort-3` | `chroma-444` | `effort`=2, `chroma`=420 |
 
 ### JXL
 
@@ -88,6 +89,8 @@ Knobs the implementation *reads* but is deliberately pinned (`pinned`), plus lib
 | `svt-av1-encode` | `codec-specific-options` | not wired | deferred: aom/svt keys (aq-mode/sharpness/denoise) via avifEncoderSetCodecSpecificOption are backend- and version-specific; tracked for follow-up |
 | `svt-av1-encode` | `tiling` | not wired | irrelevant: tileRowsLog2/tileColsLog2 affect parallelism, not RD |
 | `svt-av1-encode` | `min/maxQuantizer` | not wired | deprecated by libavif in favour of `quality` |
+| `gamut-avif-encode` | `tiling` | not wired | irrelevant: tiles affect parallelism, not RD; off by default, as in libavif |
+| `gamut-avif-encode` | `lossless` | not wired | deferred: no other AVIF encoder here has a lossless series to compare with |
 | `gamut-jxl-encode` | `modular` | pinned (wired) | same libjxl knob as libjxl-encode, which carries the modular series |
 | `libjxl-encode` | `responsive` | pinned (wired) | irrelevant: modular-mode progressive; not RD-relevant for VarDCT photos |
 | `libjxl-encode` | `progressive_dc` | pinned (wired) | irrelevant: low-res DC passes barely move final size |
@@ -123,6 +126,7 @@ Decoders take no tunables here — they consume the bitstream as-is and are scor
 | `dav1d-decode` | avif | c/asm | apply_grain / inloop_filters (conformance/post-processing, not a fidelity knob here) |
 | `libgav1-decode` | avif | c++ | post_filter_mask (post-processing, not a fidelity knob here) |
 | `rav1d-decode` | avif | rust | apply_grain / inloop_filters (conformance/post-processing, not a fidelity knob here) |
+| `gamut-avif-decode` | avif | rust | — |
 | `jxl-oxide-decode` | jxl | rust | — |
 | `jxl-rs-decode` | jxl | rust | — |
 | `libjxl-decode` | jxl | c++ | progressive decode (out of scope: the harness scores full-decode fidelity vs golden; partial/progressive-decode quality needs a different rig) |

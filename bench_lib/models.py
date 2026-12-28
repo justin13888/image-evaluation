@@ -638,6 +638,23 @@ IMPLEMENTATIONS: list[Implementation] = [
         type=BenchmarkType.DECODE,
         format=ImageFormat.AVIF,
     ),
+    # gamut-avif: pure-Rust AVIF codec (visualcommons/gamut).
+    Implementation(
+        name="gamut-avif-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-avif-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.AVIF,
+    ),
+    Implementation(
+        name="gamut-avif-decode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-gamut-avif-decode",
+        type=BenchmarkType.DECODE,
+        format=ImageFormat.AVIF,
+    ),
     # JXL
     Implementation(
         name="jxl-oxide-decode",
@@ -1419,6 +1436,45 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
             ),
         ],
     ),
+    # gamut-avif: quality (0-100) + its four effort presets. 4:2:0 and effort 2 are
+    # the library's lossy defaults.
+    "gamut-avif-encode": TunableSchema(
+        params=[
+            Tunable(name="quality", kind="int", default="65", min=0, max=100),
+            Tunable(
+                name="effort",
+                kind="int",
+                default="2",
+                min=0,
+                max=3,
+                description="gamut-avif effort preset (0 fastest .. 3 smallest)",
+            ),
+            Tunable(name="chroma", kind="enum", default="420", choices=["420", "444"]),
+        ],
+        quality_axis="quality",
+        quality_sweep=_AVIF_QUALITY_SWEEP,
+        perf_preset={"quality": "65", "effort": "2", "chroma": "420"},
+        variants=[
+            Variant(
+                tag="chroma-444",
+                overrides={"chroma": "444"},
+                description="4:4:4 (no chroma subsampling) vs the default 4:2:0",
+                default_on=False,  # universal chroma sweep -> `--full` only
+            )
+        ],
+        skipped=[
+            (
+                "tiling",
+                "irrelevant: tiles affect parallelism, not RD; off by default, as "
+                "in libavif",
+            ),
+            (
+                "lossless",
+                "deferred: no other AVIF encoder here has a lossless series to "
+                "compare with",
+            ),
+        ],
+    ),
     # libaom backend: exposes --tune (iq base + ssim/ssimulacra2/psnr series).
     "libavif-encode": _avif_schema(support_tune=True),
     # SVT-AV1 only encodes YUV 4:2:0 ("Svt[error]: Only support 420 now"), so it
@@ -1811,6 +1867,7 @@ EFFORT_LEVELS: Dict[str, Tuple[str, Tuple[str, str]]] = {
     "libavif-encode": ("speed", ("9", "3")),
     "svt-av1-encode": ("speed", ("9", "3")),
     "rav1e-encode": ("speed", ("9", "3")),
+    "gamut-avif-encode": ("effort", ("0", "3")),
     "libjxl-encode": ("effort", ("4", "9")),
     "gamut-jxl-encode": ("effort", ("4", "9")),
     "libwebp-encode": ("method", ("1", "6")),

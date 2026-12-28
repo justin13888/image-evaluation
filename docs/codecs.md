@@ -48,6 +48,7 @@ We include modern formats and their most competitive implementations.
 | **libgav1**    | C++      | Decoder via libavif (libgav1 backend)     |
 | **SVT-AV1**    | C        | Encoder via libavif (SVT-AV1 backend). The base series uses its own default tune (PSNR); `tune-iq` is its still-image mode. |
 | **rav1e**      | Rust     | Encoder. *Film grain synthesis not yet implemented (tracked as a TODO).* |
+| **gamut-avif** | Rust     | Pure-Rust AVIF from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](../METHODOLOGY.md#disclosure)). Encoder with its own defaults (4:2:0, effort 2); decoder. Version 3.0.0 plus later unreleased work, at the commit pinned in `Cargo.toml`. *Its public API is not frozen yet.* |
 | **rav1d**      | Rust     | Decoder (Rust port of dav1d). *Drop-in dav1d replacement; linked at binary level.* |
 
 ## JPEG XL
