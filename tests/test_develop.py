@@ -83,3 +83,36 @@ def test_misread_black_level_is_refused():
     # What LibRaw 0.22 reports for a Canon EOS R6 Mark III.
     with pytest.raises(develop.UnsupportedRaw):
         develop.check_levels([0, 58, 145, 113], 16383)
+
+
+@pytest.mark.parametrize(("filters", "limited"), [(6, True), (2, False)])
+def test_only_x_trans_is_demosaiced_on_one_thread(monkeypatch, filters, limited):
+    import rawpy
+    from threadpoolctl import threadpool_info
+
+    def threads():
+        pools = [p for p in threadpool_info() if p["user_api"] == "openmp"]
+        assert pools, "LibRaw's thread pool must be one that can be limited"
+        return [p["num_threads"] for p in pools]
+
+    class Raw:
+        black_level_per_channel = (0, 0, 0, 0)
+        white_level = 1023
+        raw_pattern = np.zeros((filters, filters))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *_):
+            pass
+
+        def postprocess(self, **_):
+            seen.extend(threads())
+            return np.zeros((1, 1, 3), dtype=np.uint16)
+
+    seen: list[int] = []
+    monkeypatch.setattr(rawpy, "imread", lambda _: Raw())
+    before = threads()
+    develop.load_raw("photo.raf")
+    assert seen == ([1] * len(before) if limited else before)
+    assert threads() == before

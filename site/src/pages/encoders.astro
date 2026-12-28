@@ -1,14 +1,17 @@
 ---
 import { qualityChart } from "../charts/quality.ts";
-import { sizesChart, sizesLegend } from "../charts/sizes.ts";
+import { IN_FORMAT } from "../charts/axis.ts";
 import Figure from "../components/Figure.astro";
+import RateDistortion from "../components/RateDistortion.astro";
+import SizeRanges from "../components/SizeRanges.astro";
 import { encoderName, FORMAT_ORDER, formatName } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
 
 const formats = FORMAT_ORDER.map((format) => ({
   format,
-  rows: data.sizes_in_format.filter((r) => r.format === format && r.band === "high to very high" && r.series === "main"),
+  rows: data.sizes_in_format.filter((r) => r.format === format && r.series === "main"),
+  curves: data.rate_distortion.filter((p) => p.format === format),
   points: data.by_quality.filter((p) => p.format === format),
 })).filter((f) => f.rows.length > 0);
 ---
@@ -16,24 +19,18 @@ const formats = FORMAT_ORDER.map((format) => ({
 <Page title="Encoders · Image Evaluation" description="Which encoder makes the smallest files within each image format?">
   <h1>Which encoder should I use for a format?</h1>
   <p class="lead">Each encoder against the one most software already uses for that format.</p>
-  {formats.map(({ format, rows, points }) => {
+  {formats.map(({ format, rows, curves, points }) => {
     const usual = encoderName(rows[0]?.against ?? "");
     return (
       <>
         <h2>{formatName(format)}</h2>
-        <Figure
-          level={3}
-          title={`${formatName(format)}: size against ${usual}`}
-          about="At equal quality, from high (70) to very high (80)."
-          csv="sizes-in-format"
-          legend={sizesLegend}
-          draw={(width) => sizesChart(rows, width)}
-        />
+        <RateDistortion level={3} title={`${formatName(format)}: quality against size`} points={curves} colorBy="encoder" />
+        <SizeRanges level={3} title={`Against ${usual}`} against={usual} rows={rows} axis={IN_FORMAT} csv="sizes-in-format" />
         {points.length > 0 && (
           <Figure
             level={3}
             title={`${formatName(format)}: does the answer change with quality?`}
-            about={`Below the dashed line, files are smaller than ${usual} at the same SSIMULACRA2 score. This is one metric only: the figure above says whether IW-SSIM agrees.`}
+            about={`Below the dashed line, files are smaller than ${usual} at the same SSIMULACRA2 score. A line ends where one of the two encoders cannot go lower or higher on some photo. This is one metric only: the figures above say whether the others agree.`}
             csv="by-quality"
             draw={(width) => qualityChart(points, width)}
           />

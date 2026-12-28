@@ -1,24 +1,26 @@
 ---
 import { speedBars } from "../charts/bars.ts";
-import { speedChart, speedPoints } from "../charts/speed.ts";
+import { speedChart, speedPoints, speedRange } from "../charts/speed.ts";
 import Figure from "../components/Figure.astro";
-import { FORMAT_ORDER, formatName, type SpeedRow } from "../data.ts";
+import { encoderName, FORMAT_ORDER, formatName, type SpeedRow } from "../data.ts";
 import Page from "../layouts/Page.astro";
-import { data } from "../run.ts";
+import { data, REPO } from "../run.ts";
 
 const { run } = data;
 const encoders = FORMAT_ORDER.map((format) => ({ format, points: speedPoints(data, format) })).filter((f) => f.points.length > 0);
+const range = speedRange(encoders.flatMap((f) => f.points));
 /** One bar per decoder: lossy files where the format has them. */
 const decoders = FORMAT_ORDER.map((format) => {
   const best = new Map<string, SpeedRow>();
   for (const row of data.speed) {
-    if (row.operation !== "decode" || row.threads !== "one" || row.format !== format) continue;
+    if (row.operation !== "decode" || row.format !== format) continue;
     if (row.codec.startsWith("null-")) continue;
     const lossless = /^(effort|method|compression|lossless)/.test(row.setting);
     if (!best.has(row.codec) || !lossless) best.set(row.codec, row);
   }
   return { format, rows: [...best.values()] };
 }).filter((f) => f.rows.length > 0);
+const fastest = Math.max(...decoders.flatMap((f) => f.rows.map((r) => r.megapixels_per_second)));
 ---
 
 <Page title="Speed · Image Evaluation" description="How fast each image encoder and decoder is, and what faster settings cost in file size.">
@@ -27,6 +29,7 @@ const decoders = FORMAT_ORDER.map((format) => {
   {run.virtual_machine && (
     <div class="notice"><p><strong>Do not quote these speeds.</strong> They come from a virtual machine, where other work can disturb timings.</p></div>
   )}
+  <p>Everything here runs on one core. Some codecs can use more, which we do not measure: <a href={`${REPO}/blob/master/docs/codecs.md#threads`}>which ones</a>.</p>
   {encoders.length === 0 && <p>This run did not measure speed.</p>}
 
   {encoders.length > 0 && <h2>Encoding</h2>}
@@ -34,14 +37,39 @@ const decoders = FORMAT_ORDER.map((format) => {
     <Figure
       level={3}
       title={`${formatName(format)}: encoding speed and file size`}
-      about={`Higher is faster, timed at the usual quality setting. Further left is smaller at equal SSIMULACRA2 quality.${points.some((p) => p.setting !== "usual setting") ? " Large dots are the usual setting; small dots are a faster and a slower one." : ""}`}
+      about={`All formats share the same two axes. Higher is faster, timed at the usual quality setting. Further left is smaller at equal quality, by SSIMULACRA2 scores from 70 to 80.${points.some((p) => p.setting !== "usual setting") ? " Large dots are the usual setting; small dots are a faster and a slower one." : ""}`}
       csv="speed"
-      draw={(width) => speedChart(points, width)}
+      draw={(width) => speedChart(points, range, width)}
     />
   ))}
 
   {decoders.length > 0 && <h2>Decoding</h2>}
   {decoders.map(({ format, rows }) => (
-    <Figure level={3} title={`${formatName(format)}: decoding speed`} about="Megapixels per second. Longer is faster." csv="speed" draw={(width) => speedBars(rows, width)} />
+    <Figure level={3} title={`${formatName(format)}: decoding speed`} about="Megapixels per second, on the same scale for every format. Longer is faster." csv="speed" draw={(width) => speedBars(rows, fastest, width)} />
   ))}
+
+  {data.decoders.length > 0 && (
+    <>
+      <h2 id="correct">Do the decoders give the right pixels?</h2>
+      <p>
+        Files made without loss must decode to the original photo. Other files are compared with the format’s reference decoder. JPEG and
+        lossy JPEG XL allow small differences. For AVIF the check is on the YCbCr pixels, because its standard leaves the conversion to RGB open.
+      </p>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Decoder</th><th>Format</th><th>Input</th><th>Result</th><th class="n">Exact files</th><th class="n">Largest RGB difference</th><th class="n">Lowest PSNR</th></tr></thead>
+          <tbody>
+            {data.decoders.map((d) => (
+              <tr>
+                <td>{encoderName(d.decoder)}</td><td>{formatName(d.format)}</td><td>{d.input}</td>
+                <td class={d.verdict === "wrong pixels" || d.verdict === "failed" ? "bad" : undefined}>{d.verdict === "exact" ? "✓ exact" : d.verdict}</td>
+                <td class="n">{d.exact}</td><td class="n">{d.largest_rgb_difference ?? "unknown"}</td>
+                <td class="n">{d.lowest_psnr === null ? "" : `${d.lowest_psnr.toFixed(1)} dB`}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )}
 </Page>

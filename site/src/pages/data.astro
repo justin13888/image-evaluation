@@ -9,7 +9,10 @@ const files = [
   ["sizes-in-format", "Each encoder against the usual one of its format"],
   ["by-quality", "Size difference at each quality score"],
   ["speed", "Speed and peak memory of every codec"],
+  ["rate-distortion", "Size and quality at every setting, averaged over photos"],
   ["lossless", "Every lossless encoder and setting"],
+  ["decoders", "Whether each decoder gives the right pixels"],
+  ["lossless-checks", "Whether each lossless encoder kept every pixel"],
 ] as const;
 ---
 
@@ -27,7 +30,7 @@ const files = [
   <div class="scroll">
     <table>
       <tbody>
-        <tr><th>Photos</th><td><a href={run.dataset_homepage}>{run.dataset}</a>: {run.images} used. {run.dataset_description}. License: {run.dataset_license}</td></tr>
+        <tr><th>Photos</th><td><a href={run.dataset_homepage}>{run.dataset}</a>: {run.images} used. {run.dataset_description}. License: {run.dataset_license}. <a href="/method/#photos">Cameras and processing</a></td></tr>
         <tr><th>Measurements</th><td>{run.measurements.toLocaleString("en")}</td></tr>
         <tr><th>Date</th><td>{run.date}</td></tr>
         <tr><th>Commit</th><td><a href={`${REPO}/tree/${run.commit}`}><code>{run.commit}</code></a></td></tr>

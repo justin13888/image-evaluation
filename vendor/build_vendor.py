@@ -4,6 +4,7 @@
 import glob
 import hashlib
 import inspect
+import io
 import json
 import os
 import platform
@@ -12,6 +13,8 @@ import shutil
 import stat
 import subprocess
 import sys
+import tarfile
+import urllib.request
 
 # Project root is one level up from this script
 SCRIPT_DIR = os.path.dirname(os.path.abspath(__file__))
@@ -34,6 +37,10 @@ INSTALL_JPEGLI = os.path.join(VENDOR_DIR, "install", "jpegli")
 # system-wide nasm — see build_nasm() and _prepend_vendor_bin_to_path().
 INSTALL_COMMON_BIN = os.path.join(INSTALL_COMMON, "bin")
 
+# scripts/check_updates.py reads the version.
+NASM_VERSION = "3.02"
+NASM_SHA256 = "87336eba53b4acfe917424ab5d500d2b0054d9f5148d35c2273ccf2cfb712f0d"
+
 # One fingerprint per built library (see fingerprint()).
 STAMP_DIR = os.path.join(VENDOR_DIR, "install", "stamps")
 
@@ -47,8 +54,9 @@ OPT_FLAGS = ["-O3", "-march=native", "-fPIC"]
 
 # `cmake --build --parallel` without a number runs `make -j`, which has no job
 # limit and can exhaust memory on the large C++ codecs. Always pass one. The
-# largest C++ files need about 0.75 GB each to compile.
-BUILD_JOBS = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or str(build_jobs(0.75))
+# largest C++ files need about 0.75 GB each to compile. Set again before each
+# library, so that one moment of low memory does not slow the whole build.
+BUILD_JOBS = "1"
 
 
 def run(cmd, cwd=None, env=None, label=None):
@@ -87,8 +95,8 @@ def cmake_build(
         f"-DCMAKE_INSTALL_PREFIX={install_prefix}",
         "-DCMAKE_BUILD_TYPE=Release",
         "-DBUILD_SHARED_LIBS=OFF",
-        "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
-        "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+        "-DCMAKE_C_COMPILER_LAUNCHER=sccache",
+        "-DCMAKE_CXX_COMPILER_LAUNCHER=sccache",
         "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
     ] + (cmake_args or [])
 
@@ -240,38 +248,27 @@ def _prepend_vendor_bin_to_path():
 
 
 def build_nasm():
-    """Build the NASM assembler from the vendored submodule.
+    """Build the NASM assembler, which the x86-64 SIMD code of most codecs needs.
 
-    NASM assembles the x86-64 SIMD kernels in aom, dav1d, rav1d, libjpeg-turbo,
-    mozjpeg, SVT-AV1 and libwebp. It is the one build tool not provided by the
-    C/C++/Rust language toolchains, so vendoring it lets a fresh machine run the
-    benchmark without `apt install nasm` / `brew install nasm`. Must run before
-    every other step so they pick up the installed binary via PATH.
-    """
+    From the release archive, not git: only the archive holds the generated files
+    that would otherwise need autotools and extra Perl modules."""
     label = "nasm"
-    sentinel = os.path.join(INSTALL_COMMON_BIN, "nasm")
-    src = os.path.join(VENDOR_DIR, "nasm")
-    if not os.path.exists(os.path.join(src, "autogen.sh")):
-        raise RuntimeError(
-            "vendor/nasm submodule is empty — run "
-            "`git submodule update --init --depth 1 vendor/nasm`"
-        )
-    # NASM is built in-tree (cwd = the submodule). Its autotools build does not
-    # support a VPATH/out-of-tree build of the perl-generated x86 instruction
-    # tables (the recipes redirect into x86/ without creating it first). The
-    # nasm submodule is marked `ignore = dirty` in .gitmodules so these build
-    # artifacts never surface as repo changes.
-    # A git checkout ships no ./configure; autogen.sh generates it (autoconf).
-    if not os.path.exists(os.path.join(src, "configure")):
-        run(["sh", "autogen.sh"], cwd=src, label=label)
+    name = f"nasm-{NASM_VERSION}"
+    url = f"https://www.nasm.us/pub/nasm/releasebuilds/{NASM_VERSION}/{name}.tar.xz"
+    build_dir = os.path.join(BUILD_DIR, "nasm")
+    os.makedirs(build_dir, exist_ok=True)
+    print(f"  [{label}] Downloading {url}")
+    with urllib.request.urlopen(url, timeout=60) as response:
+        archive = response.read()
+    if hashlib.sha256(archive).hexdigest() != NASM_SHA256:
+        raise RuntimeError(f"{url} does not match its recorded SHA-256")
+    with tarfile.open(fileobj=io.BytesIO(archive)) as tar:
+        tar.extractall(build_dir, filter="data")
+    src = os.path.join(build_dir, name)
     run(["./configure"], cwd=src, label=label)
-    # The default target builds only the nasm/ndisasm binaries — no man pages,
-    # so asciidoc/xmlto are not required.
-    run(["make", f"-j{os.cpu_count() or 1}"], cwd=src, label=label)
-
+    run(["make", f"-j{BUILD_JOBS}", "nasm"], cwd=src, label=label)
     os.makedirs(INSTALL_COMMON_BIN, exist_ok=True)
-    shutil.copy2(os.path.join(src, "nasm"), sentinel)
-    print(f"  [{label}] Installed nasm to {sentinel}")
+    shutil.copy2(os.path.join(src, "nasm"), INSTALL_COMMON_BIN)
 
 
 def _make_nasm_shim() -> str:
@@ -505,8 +502,8 @@ def build_jpegli():
             os.path.join(VENDOR_DIR, "jpegli"),
             "-DCMAKE_BUILD_TYPE=Release",
             "-DBUILD_SHARED_LIBS=OFF",
-            "-DCMAKE_C_COMPILER_LAUNCHER=ccache",
-            "-DCMAKE_CXX_COMPILER_LAUNCHER=ccache",
+            "-DCMAKE_C_COMPILER_LAUNCHER=sccache",
+            "-DCMAKE_CXX_COMPILER_LAUNCHER=sccache",
             "-DCMAKE_POSITION_INDEPENDENT_CODE=ON",
             "-DCMAKE_POLICY_VERSION_MINIMUM=3.5",
             "-DBUILD_TESTING=OFF",
@@ -578,7 +575,6 @@ def build_libwebp():
 # What each library is built from and which other steps it links or is assembled
 # by. A change to any of them rebuilds it.
 SOURCES = {
-    "nasm": "nasm",
     "zlib": "zlib",
     "mimalloc": "mimalloc",
     "libpng": "libpng",
@@ -673,7 +669,9 @@ def machine_state():
 def fingerprint(name, build_fn, machine, fingerprints):
     """Hash of everything that decides what a library's build produces."""
     parts = {
-        "source": source_state(os.path.join(VENDOR_DIR, SOURCES[name])),
+        "source": source_state(os.path.join(VENDOR_DIR, SOURCES[name]))
+        if name in SOURCES
+        else NASM_SHA256,
         "recipe": inspect.getsource(build_fn) + inspect.getsource(cmake_build),
         "flags": OPT_FLAGS,
         "machine": machine,
@@ -714,6 +712,7 @@ def remove_previous(name):
 
 
 def main(targets=None):
+    global BUILD_JOBS
     print("=" * 70)
     print("BUILDING VENDORED DEPENDENCIES")
     print("=" * 70)
@@ -778,6 +777,9 @@ def main(targets=None):
             print("  Up to date.")
             continue
         remove_previous(name)
+        BUILD_JOBS = os.environ.get("CMAKE_BUILD_PARALLEL_LEVEL") or str(
+            build_jobs(0.75)
+        )
         fn()
         os.makedirs(STAMP_DIR, exist_ok=True)
         with open(_stamp_path(name), "w") as f:

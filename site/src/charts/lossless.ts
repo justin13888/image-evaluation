@@ -1,20 +1,20 @@
-import { encoderName, formatName, type LosslessRow } from "../data.ts";
+import { encoderName, formatName, type LosslessCheck, type LosslessRow } from "../data.ts";
 import { label, scale, svg, tag, ticks } from "./svg.ts";
 
 const ROW = 28;
 const LEFT = 190;
 
-/** The smallest result of every lossless encoder, as bits per pixel. */
-export function losslessChart(rows: LosslessRow[], width: number): string {
+/** The smallest result of every lossless encoder that kept every pixel, as bits per pixel. */
+export function losslessChart(rows: LosslessRow[], checks: LosslessCheck[], width: number): string {
   const best = new Map<string, LosslessRow>();
   for (const row of rows) {
     const known = best.get(row.encoder);
-    if (row.bpp !== null && (!known || row.bpp < (known.bpp ?? Infinity))) best.set(row.encoder, row);
+    if (row.verdict === "identical" && row.bpp !== null && (!known || row.bpp < (known.bpp ?? Infinity))) best.set(row.encoder, row);
   }
   const shown = [...best.values()].sort((a, b) => (a.bpp ?? 0) - (b.bpp ?? 0));
   if (shown.length === 0) return "";
   const left = width < 560 ? 150 : LEFT;
-  const right = width - 44;
+  const right = width - 150;
   const high = Math.max(...shown.map((r) => r.bpp ?? 0));
   const x = scale([0, high], [left, right]);
   const height = shown.length * ROW + 40;
@@ -30,7 +30,10 @@ export function losslessChart(rows: LosslessRow[], width: number): string {
   shown.forEach((row, i) => {
     const [y, end] = [i * ROW, x(row.bpp ?? 0)];
     const value = (row.bpp ?? 0).toFixed(2);
-    const tip = [encoderName(row.encoder), `${value} bits per pixel`, `Setting: ${row.setting}`, `${row.images} photos`];
+    const check = checks.find((c) => c.encoder === row.encoder);
+    const passed = check?.identical === check?.files;
+    const verdict = passed ? "✓ all identical" : `✗ ${(check?.files ?? 0) - (check?.identical ?? 0)} of ${check?.files} not`;
+    const tip = [encoderName(row.encoder), `${value} bits per pixel`, `Setting: ${row.setting}`, `${row.images} photos`, `Identical after decoding: ${check?.identical} of ${check?.files} files`];
     const [top, tall] = [y + 6, ROW - 12];
     body.push(
       tag(
@@ -44,6 +47,7 @@ export function losslessChart(rows: LosslessRow[], width: number): string {
           fill: "var(--series-1)",
         }),
         label(end + 6, y + ROW / 2, value, { class: "tick" }),
+        label(width, y + ROW / 2, verdict, { "text-anchor": "end", class: passed ? "tick" : "bad" }),
       ),
     );
   });

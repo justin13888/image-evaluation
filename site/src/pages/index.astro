@@ -1,16 +1,19 @@
 ---
+import { AGAINST_JPEG } from "../charts/axis.ts";
 import { sizesChart, sizesLegend } from "../charts/sizes.ts";
 import Figure from "../components/Figure.astro";
-import { encoderName, formatName, FORMAT_ORDER } from "../data.ts";
+import RateDistortion from "../components/RateDistortion.astro";
+import SizeRanges from "../components/SizeRanges.astro";
+import { encoderName, formatName, FORMAT_ORDER, USUAL, WEB_BAND } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
 
-const BAND = "high to very high";
-const rows = data.sizes.filter((r) => r.band === BAND && r.series === "main");
-const usual = new Set(["mozjpeg-encode", "libwebp-encode", "libavif-encode", "libjxl-encode"]);
+const rows = data.sizes.filter((r) => r.series === "main");
+const usual = new Set(USUAL);
+const usualRows = rows.filter((r) => usual.has(r.encoder));
 // Only claims that both metrics support.
 const findings = rows
-  .filter((r) => usual.has(r.encoder) && (r.verdict === "smaller" || r.verdict === "larger"))
+  .filter((r) => r.band === WEB_BAND && usual.has(r.encoder) && (r.verdict === "smaller" || r.verdict === "larger"))
   .sort((a, b) => FORMAT_ORDER.indexOf(a.format) - FORMAT_ORDER.indexOf(b.format));
 const { run } = data;
 ---
@@ -18,7 +21,7 @@ const { run } = data;
 <Page title="Image Evaluation" description="How much smaller can photos get at the same quality? Open measurements of JPEG, WebP, AVIF, JPEG XL and PNG encoders.">
   <h1>How much smaller can photos get at the same quality?</h1>
   <p class="lead">
-    {run.measurements.toLocaleString("en")} encodes of {run.images} photos from mirrorless cameras, developed from RAW.
+    {run.measurements.toLocaleString("en")} encodes of {run.images} photos: {run.dataset_description}. <a href="/method/#photos">Cameras, formats and processing</a>
   </p>
   {run.limits.length > 0 && (
     <div class="notice"><p>
@@ -26,9 +29,12 @@ const { run } = data;
     </p></div>
   )}
 
+  <RateDistortion title="Quality against file size" points={data.rate_distortion} colorBy="format" />
+
   {findings.length > 0 && (
     <>
       <h2>Compared with libjpeg-turbo at high quality</h2>
+      <p>At SSIMULACRA2 scores from 70 (high) to 80 (very high), a common range for photos on the web. Other ranges give other numbers, shown below.</p>
       <ul>
         {findings.map((r) => {
           const [low = 0, high = 0] = [r.ssimulacra2_percent ?? 0, r.iw_ssim_percent ?? 0]
@@ -46,17 +52,21 @@ const { run } = data;
   )}
 
   <Figure
-    title="File size at equal quality"
-    about="Each encoder against libjpeg-turbo, at SSIMULACRA2 scores from 70 (high) to 80 (very high). Lines show the 95% interval over photos."
+    title="The usual encoder of each format, from low to excellent quality"
+    about={`File size against libjpeg-turbo at equal quality. The ranges are SSIMULACRA2 scores: ${data.bands.map((b) => `${b.name}, ${b.low} to ${b.high}`).join("; ")}. Lines show the 95% interval over photos.`}
     csv="sizes"
-    legend={sizesLegend}
-    draw={(width) => sizesChart(rows, width)}
+    legend={sizesLegend(usualRows)}
+    draw={(width) => sizesChart(usualRows, width, { axis: AGAINST_JPEG, bands: data.bands })}
   />
+
+  <h2>Every encoder</h2>
+  <SizeRanges level={3} title="Against libjpeg-turbo" against="libjpeg-turbo" rows={rows} axis={AGAINST_JPEG} csv="sizes" />
 
   <h2>How to read this</h2>
   <ul>
-    <li>We say “smaller” or “larger” only when two quality metrics agree, over at least 8 photos. Otherwise it is “unclear”.</li>
-    <li>Some encoders are tuned to score well on SSIMULACRA2. We found none tuned on IW-SSIM, so a wide gap between the two dots is a reason for caution. <a href="/method/">What each encoder is tuned on</a></li>
+    <li>We say “smaller” or “larger” only when every metric used in that range agrees, over at least 8 photos. Otherwise it is “unclear”.</li>
+    <li>Some encoders are tuned to score well on SSIMULACRA2. We found none tuned on IW-SSIM, so a wide gap between its dot and the others is a reason for caution. <a href="/method/">What each encoder is tuned on</a></li>
+    <li>Every size chart of one kind has the same axis, so distances can be compared. An arrow marks a value beyond its end.</li>
     <li>IW-SSIM ignores colour. Encoders that treat colour differently, like the “xyb” modes, can look much worse or better on it.</li>
     <li>Metrics are not people. A difference of a few percent may not be visible in either direction.</li>
   </ul>

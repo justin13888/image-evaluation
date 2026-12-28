@@ -69,9 +69,7 @@ def prepare_effort_images(sources: List[str]) -> List[str]:
         if src_px <= 0:
             continue
         target_px = min(int(EFFORT_MP * 1_000_000), src_px)  # never upscale
-        ppm = cached_ppm(src, target_px, ".effort")
-        if ppm:
-            out.append(ppm)
+        out.append(cached_ppm(src, target_px, ".effort"))
     return out
 
 

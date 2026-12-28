@@ -1,7 +1,6 @@
 """Enums, Pydantic models, constants, type aliases, and helpers."""
 
 import os
-import re
 import secrets
 import shlex
 import threading
@@ -11,7 +10,6 @@ from typing import (
     Annotated,
     Dict,
     Literal,
-    NotRequired,
     Optional,
     Tuple,
     TypedDict,
@@ -61,12 +59,6 @@ FORMAT_EXT_MAP: Dict[ImageFormats, str] = {
     ImageFormat.JXL: "jxl",
     PPMImageFormat.PPM: "ppm",
 }
-
-
-def is_format_lossless(format: ImageFormats) -> bool:
-    """Determine if a given image format is lossless."""
-    # Note: JXL can be lossless but all implementations in this repo assume it can very well be lossy
-    return format in {ImageFormat.PNG, PPMImageFormat.PPM}
 
 
 class BenchmarkMode(str, Enum):
@@ -143,7 +135,7 @@ class Variant(BaseModel):
     (exactly like the hand-written ``libjxl-lossless-encode``) plus a derived
     schema, so it becomes its own series end-to-end — its own rate-distortion
     curve, BD-rate row, and Pareto candidacy — without polluting the base
-    encoder's curve (every report/plot path groups by ``impl`` name). The quality
+    encoder's curve (every table groups by ``impl`` name). The quality
     axis is still swept *within* each variant, tracing a full curve at the fixed
     secondary setting."""
 
@@ -846,12 +838,6 @@ def decode_approx_expected(format: str, basis: str) -> bool:
         return False
 
 
-# Threading configurations: single-threaded (per-core efficiency) then all-cores
-# (real-world throughput). Output bytes are identical across these, so metrics
-# are collected for only one of them; only timing/memory vary by thread count.
-THREAD_MODES: list[int] = [1, 0]
-
-
 # ---------------------------------------------------------------------------
 # Per-implementation tunable schemas.
 #
@@ -865,20 +851,23 @@ THREAD_MODES: list[int] = [1, 0]
 # empty schema via `schema_for`.
 # ---------------------------------------------------------------------------
 
-# Shared quality-axis sweeps (ordered low-quality -> high-quality).
-_JPEG_QUALITY_SWEEP = ["10", "20", "30", "40", "50", "60", "70", "80", "85", "90", "95"]
-_WEBP_QUALITY_SWEEP = ["10", "20", "30", "40", "50", "60", "70", "80", "90", "95"]
+# Shared quality-axis sweeps (ordered low-quality -> high-quality). The ends reach
+# past every range in analysis/tables.py on ordinary photos: a photo that a curve
+# does not cover is left out of the comparison.
+_JPEG_QUALITY_SWEEP = "5 10 20 30 40 50 60 70 80 85 90 95 98".split()
+_WEBP_QUALITY_SWEEP = "5 10 20 30 40 50 60 70 80 90 95 98".split()
 # WebP encoder effort/speed method (0=fast/larger .. 6=slow/smaller). Used as the
 # effort axis for lossless VP8L.
 _WEBP_METHOD_SWEEP = ["0", "1", "2", "3", "4", "5", "6"]
-_AVIF_QUALITY_SWEEP = ["20", "30", "40", "50", "60", "70", "80", "90"]
+_AVIF_QUALITY_SWEEP = "10 20 30 40 50 60 70 80 90 95".split()
 # JXL distance: higher distance = lower quality. Full *lossy* range from very low
-# quality (15.0) down to near-lossless (0.1). Dense near the high-quality end
+# quality (20.0) down to near-lossless (0.1). Dense near the high-quality end
 # (small distances), which is where the rate-distortion curve is most sensitive.
 # distance 0 (true lossless) is a different encode mode (original profile, not
 # XYB) and is exposed as the separate `libjxl-lossless-encode` variant instead of
 # the tail of this lossy curve.
 _JXL_DISTANCE_SWEEP = [
+    "20.0",
     "15.0",
     "12.0",
     "10.0",
@@ -1089,7 +1078,7 @@ def _zenjpeg_schema() -> "TunableSchema":
       - XYB: zenjpeg 0.8.4's XYB output does not round-trip to correct sRGB through
         any decoder wired here (jpegli's decoder rejects it; zenjpeg's own decoder
         does not invert XYB->sRGB), so it cannot be scored fairly. See
-        docs/zen-integration.md."""
+        docs/codecs.md."""
     schema = _jpeg_full_schema(
         variants=[_JPEG_444_VARIANT, _JPEG_422_VARIANT, _JPEG_440_VARIANT]
     )
@@ -1105,7 +1094,7 @@ def _zenjpeg_schema() -> "TunableSchema":
         (
             "color (xyb)",
             "zenjpeg 0.8.4 XYB output does not round-trip to sRGB through any "
-            "harness decoder; cannot be scored fairly (see docs/zen-integration.md)",
+            "harness decoder; cannot be scored fairly (see docs/codecs.md)",
         ),
     ]
     return schema
@@ -1929,7 +1918,7 @@ def variant_impl_name(base: str, tag: str) -> str:
     """Series name for a derived secondary-knob variant: ``base@tag``.
 
     The ``@`` / ``-`` are safe in the impl-name slot of ``BenchmarkTask.name()``,
-    which ``summary._parse_command_name`` recovers by splitting on the first
+    which ``scaling._parse_command_name`` recovers by splitting on the first
     ``" ("`` then ``", "``. Assert the grammar so a bad tag fails loudly at import
     rather than silently corrupting a parsed metric row."""
     name = f"{base}@{tag}"
@@ -2024,7 +2013,7 @@ def _expand_variants() -> None:
     values (``--params all``), skipping any override already covered by a curated
     variant. Each derived entry reuses the base binary (like the hand-written
     ``libjxl-lossless-encode``) and carries a distinct name, so it becomes its own
-    series end-to-end without touching report/plot/summary code."""
+    series end-to-end without touching the code that shows results."""
     base_impls = {i.name: i for i in IMPLEMENTATIONS if not i.is_variant}
     for base_name, schema in list(TUNABLE_SCHEMAS.items()):
         base = base_impls.get(base_name)
@@ -2090,25 +2079,6 @@ def quality_label(axis: str, value: str) -> str:
     """Grammar-safe operating-point label for one quality-sweep step, e.g.
     ``quality-80`` or ``distance-1.0``. Never contains ``", "`` or ``"="``."""
     return f"{axis}-{value}"
-
-
-def slug(text: str) -> str:
-    """Normalize a token into a deterministic, filesystem- and URL-safe slug:
-    lowercase, every run of characters outside ``[a-z0-9._-]`` collapsed to a
-    single ``-``, leading/trailing ``-`` trimmed. Stable for a given input, so
-    the same (impl, label, image) always maps to the same report-asset path.
-
-    Operating-point labels (``quality-80``, ``distance-1.0``, ``lossless``) and
-    most impl names are already nearly slug-safe; this mainly maps a variant's
-    ``@`` separator (e.g. ``libjxl-encode@progressive``) to ``-``."""
-    return re.sub(r"[^a-z0-9._-]+", "-", text.lower()).strip("-") or "x"
-
-
-def image_slug(source_path: str) -> str:
-    """Deterministic per-image slug from a source path's stem. Corpus sources
-    are content-hash-named, so this is stable regardless of dataset ordering
-    (unlike a running index, which shifts when the sample set changes)."""
-    return slug(os.path.splitext(os.path.basename(source_path))[0])
 
 
 def select_sweep(sweep: list[str], steps: Optional[int]) -> list[str]:
@@ -2186,7 +2156,9 @@ class BaseArgs(BaseModel):
         bool,
         tyro.conf.FlagCreatePairsOff,
         Field(
-            description="Quick mode (2 quality points per impl; all-cores-only anchor timing)"
+            description="Fewer points: 5 or 6 quality settings per lossy encoder, one "
+            "effort per lossless one, one input per decoder, and no faster or "
+            "slower variants of an encoder"
         ),
     ] = False
     skip_build: Annotated[
@@ -2233,18 +2205,6 @@ class RunArgs(BaseArgs):
             "curated + the one-at-a-time expansion of every enum/bool knob). "
             "Restores the demoted chroma / progressive / integer-quality / "
             "PNG-filter series the lean default omits. Overrides --params."
-        ),
-    ] = False
-    demo: Annotated[
-        bool,
-        tyro.conf.FlagCreatePairsOff,
-        Field(
-            description="Demo preset: a fast, deliberately NON-rigorous sweep that "
-            "still fills every report section. Implies --quick plus --scaling and "
-            "--effort, defaults --sample to 2 and --jobs to all logical cores, and "
-            "keeps the default --perf anchor — a single run per point at maximum "
-            "parallelism. For showing off the whole report, not for accurate "
-            "measurements."
         ),
     ] = False
     quality_steps: Annotated[
@@ -2310,16 +2270,6 @@ class RunArgs(BaseArgs):
             "scored, bounding peak disk use on large sweeps."
         ),
     ] = False
-    report_images: Annotated[
-        bool,
-        Field(
-            description="Persist every quality-pass result's exact encoded artifact "
-            "(plus each source) into the bundle's assets/ tree, so the report's data "
-            "points are clickable into an image gallery. Default on. --no-report-images "
-            "restores the lean behavior (no images kept) for very large sweeps or to "
-            "stay well under a static host's file-count limit."
-        ),
-    ] = True
     pin_cores: Annotated[
         bool,
         Field(
@@ -2327,7 +2277,7 @@ class RunArgs(BaseArgs):
             "(default on, Linux/taskset). The parallel pool runs on physical cores 1..N-1 "
             "(core 0 reserved for the OS/IO), each quality-pass task pinned to one core; the "
             "rigorous single-threaded timing is fixed to one dedicated core. --no-pin-cores "
-            "disables it (and --demo relaxes it for throughput)."
+            "disables it."
         ),
     ] = True
     measure_memory: Annotated[
@@ -2376,41 +2326,9 @@ class RunArgs(BaseArgs):
 
     @model_validator(mode="after")
     def _apply_presets(self) -> "RunArgs":
-        """Expand the ``--full`` and ``--demo`` presets into the concrete flags the
-        runner reads.
-
-        ``--full`` is pure sugar for ``--params all`` (base + curated + the
-        one-at-a-time knob expansion); it wins over an explicit ``--params`` so
-        "give me everything" is unambiguous.
-
-        Demo is a fast, complete-coverage sweep (see the field help): the quick
-        metric pass (2 quality points, 1 decode point, all-cores-only timing,
-        single-run hyperfine) *plus* both opt-in suites so the scaling and effort
-        report sections have data, a small default sample, and all logical cores
-        for the always-parallel metric pass. ``--perf`` stays at its default
-        ``anchor`` so the performance section is populated cheaply. Explicit
-        ``--sample`` / ``--jobs`` still win; ``--scaling`` / ``--effort`` /
-        ``--quick`` only turn on, so forcing them on is consistent.
-
-        Demo deliberately *relaxes the timing-accuracy optimizations* — it
-        disables CPU pinning and runs the pool across all logical cores — to
-        maximize throughput for a fast functional check, not a rigorous
-        measurement. Every relaxation below is confined to this ``if self.demo:``
-        branch, so it never alters the non-demo defaults (physical N-1 pool,
-        pinned harnesses). ``--demo`` deliberately keeps the lean default variant
-        set for speed; combine with ``--full`` for a full-coverage demo."""
+        """``--full`` means ``--params all`` and wins over an explicit ``--params``."""
         if self.full:
             self.params = "all"
-        if self.demo:
-            self.quick = True
-            self.scaling = True
-            self.effort = True
-            # Accuracy off, throughput on: no core pinning, all logical cores.
-            self.pin_cores = False
-            if self.sample is None:
-                self.sample = 2
-            if self.jobs is None:
-                self.jobs = os.cpu_count()
         return self
 
 
@@ -2459,7 +2377,7 @@ class DatasetAddArgs(BaseModel):
 
     It stays on this machine. Results name images by a hash, GPS and other
     personal metadata are never read, and the pictures themselves are kept out of
-    published reports unless you pass --publish-images."""
+    anything published unless you pass --publish-images."""
 
     folder: tyro.conf.Positional[Path]
     name: Annotated[str, Field(description="Lowercase name for the dataset")]
@@ -2467,7 +2385,7 @@ class DatasetAddArgs(BaseModel):
     publish_images: Annotated[
         bool,
         tyro.conf.FlagCreatePairsOff,
-        Field(description="Allow these pictures in published reports"),
+        Field(description="Allow these pictures to be published"),
     ] = False
 
 
@@ -2486,44 +2404,20 @@ class DocsArgs(BaseModel):
     ] = False
 
 
-class ReportArgs(BaseModel):
-    """Rebuild ``report.html`` for an EXISTING results bundle from its raw metrics,
-    without re-running the (expensive) benchmark. Only the presentation is rebuilt;
-    the embedded raw measurements are reused exactly as they are on disk.
-
-    DANGER: this assumes the bundle's raw data was produced by a codebase
-    compatible with the *current* report code. If the metrics schema or a codec's
-    behaviour changed since the bundle was made, the regenerated graphs can be
-    silently wrong. Re-run a full sweep if in doubt. Requires the
-    ``--assume-results-current`` opt-in (or an interactive confirmation)."""
-
-    directory: Annotated[
-        str,
-        tyro.conf.Positional,
-        Field(description="Path to an existing results bundle directory."),
-    ]
-    assume_results_current: Annotated[
-        bool,
-        tyro.conf.FlagCreatePairsOff,
-        Field(
-            description="Confirm you understand this ONLY rebuilds the HTML from "
-            "reused raw metrics and assumes the codebase/results still match. "
-            "Without it you are prompted interactively."
-        ),
-    ] = False
-
-
 class TableArgs(BaseModel):
     """Print results as a table, for a spreadsheet, a script or an LLM.
 
     sizes: how much smaller each lossy encoder is at equal quality.
     lossless: total size of each lossless setting.
     speed: speed and peak memory of each codec.
+    decoders: whether each decoder gives the right pixels.
     results: one line per encode."""
 
     run: Annotated[tyro.conf.Positional[str], Field(description="Run directory")]
     table: Annotated[
-        tyro.conf.Positional[Literal["sizes", "lossless", "speed", "results"]],
+        tyro.conf.Positional[
+            Literal["sizes", "lossless", "speed", "decoders", "results"]
+        ],
         Field(description="Which table"),
     ] = "sizes"
     style: Annotated[
@@ -2559,7 +2453,6 @@ class ExportArgs(BaseModel):
 
 CliEntry = Union[
     Annotated[RunArgs, tyro.conf.subcommand(name="run")],
-    Annotated[ReportArgs, tyro.conf.subcommand(name="report")],
     Annotated[TableArgs, tyro.conf.subcommand(name="table")],
     Annotated[ExportArgs, tyro.conf.subcommand(name="export")],
     Annotated[CheckArgs, tyro.conf.subcommand(name="check")],
@@ -2599,9 +2492,7 @@ class BenchmarkTask(BaseModel):
     measure_memory: bool
     pin_cores: bool
     # CPU affinity for this task's harness, as a taskset cpu-list (e.g. "7" or
-    # "1-7"). Set by the runner when pin_cores is on: the rigorous single-threaded
-    # timing clone gets one dedicated core; the all-cores (fastest) timing clone
-    # gets None (every logical core). None → no taskset wrapper. The quality pass
+    # "1-7"). Set by the runner when pin_cores is on. None → no taskset wrapper. The quality pass
     # passes its per-worker core to cmd() directly rather than via this field.
     pin_cpu: Optional[str] = None
     # Decode-only: True when the encoded input was produced by the format's
@@ -2641,39 +2532,6 @@ class BenchmarkTask(BaseModel):
             return PPMImageFormat.PPM
         else:
             return self.impl.format
-
-    def asset_relpath(self) -> Optional[str]:
-        """Bundle-root-relative path where this result's *exact* encoded artifact
-        is persisted for the report's image gallery (``None`` for a null /
-        unformatted task). The directory groups exactly by a chart data point's
-        ``(format, impl, label)``::
-
-            encode: assets/<fmt>/<impl>/<label>/<image>.<ext>   # the produced output
-            decode: assets/<fmt>/_inputs/<label>/<image>.<ext>  # the consumed input
-
-        A decode point's image is the bitstream it decoded, which is identical
-        across every decoder of that input, so decode rows share one ``_inputs``
-        file (deduped) rather than one copy per decoder.
-
-        Deterministic, unlike :func:`identifier` — whose random suffix exists
-        only to keep per-task temp deletion race-free."""
-        if self.impl.format is None:
-            return None
-        fmt = self.impl.format.value
-        img = image_slug(self.source_path)
-        label = slug(self.label)
-        if self.impl.type == BenchmarkType.DECODE:
-            ext = os.path.splitext(self.input_path)[1].lstrip(".") or "bin"
-            return f"assets/{fmt}/_inputs/{label}/{img}.{ext}"
-        ext = FORMAT_EXT_MAP[self.impl.format]
-        return f"assets/{fmt}/{slug(self.impl.name)}/{label}/{img}.{ext}"
-
-    def source_asset_relpath(self) -> str:
-        """Bundle-root-relative path for this task's original source image,
-        stored once per image so the gallery can toggle original vs.
-        reconstruction. The codecs' actual input is the canonical PPM; it is
-        published here losslessly as PNG so a browser can render it."""
-        return f"assets/_sources/{image_slug(self.source_path)}.png"
 
     def cmd(
         self,
@@ -2725,7 +2583,7 @@ class BenchmarkTask(BaseModel):
         # reproducible timing (issue: rigorous-timing affinity). The effective
         # affinity is the explicit `pin_cpu` override (quality pass: the worker's
         # core) else the task's stored `pin_cpu` (timing overlay: the fixed
-        # dedicated core; None for the all-cores fastest mode). The runner only
+        # dedicated core). The runner only
         # sets these when pin_cores is on and taskset is available.
         affinity = pin_cpu if pin_cpu is not None else self.pin_cpu
         if affinity is not None:
@@ -2738,20 +2596,6 @@ class BenchmarkTask(BaseModel):
 
 # Build list is list[BenchmarkTask]
 BenchList = list[BenchmarkTask]
-
-# A timing chart is produced per (format, type, operating-point label); the two
-# thread modes are grouped *within* a chart, so threads are not part of the key.
-BenchmarkKey = Tuple[ImageFormat, BenchmarkType, str]
-
-
-def filename_from_key(key: BenchmarkKey) -> str:
-    """
-    Generate a filename-safe string from a benchmark key.
-
-    Does not include file extension.
-    """
-    format, bench_type, label = key
-    return f"{format.value}_{bench_type.value}_{label}_results"
 
 
 class BenchmarkMetrics(TypedDict):
@@ -2822,19 +2666,6 @@ class BenchmarkMetrics(TypedDict):
     # single-pass/relative caveat as time_s. Only set on encode rows; None on decode
     # rows (their time_s already *is* a decode time) and on error.
     decode_time_s: Optional[float]
-    # Rigorous-timing overlay results, merged back onto this row by matching its
-    # `name` against the overlay's single-threaded (t1) hyperfine command name (see
-    # runner._merge_rigorous_timing). Present ONLY on the rows the overlay actually
-    # re-timed in isolation (each impl's anchor point + — for lossless encoders —
-    # the min/max effort endpoints), absent otherwise. Unlike time_s these are
-    # isolated, repeated-trial measurements: time_rigorous_s is the mean over
-    # time_runs runs (time_runs > 1 ⇒ statistically significant; --quick's single
-    # run is not), with time_rigorous_stddev_s the run-to-run spread. The report
-    # uses these to anchor the lossless size-vs-effort endpoints and to decide when
-    # a timing axis is rigorous rather than single-pass.
-    time_rigorous_s: NotRequired[Optional[float]]
-    time_rigorous_stddev_s: NotRequired[Optional[float]]
-    time_runs: NotRequired[Optional[int]]
     # Definitive bit-exactness from a direct byte compare of the produced raster
     # against the reference it is scored against (decode rows: vs source for a
     # losslessly-encoded input, else vs the golden decoder; encode rows: vs source,
@@ -2855,10 +2686,3 @@ class BenchmarkMetrics(TypedDict):
     # is correct. Both None on every other row.
     planes_exact: Optional[bool]
     planes_diff_count: Optional[int]
-    # Bundle-root-relative paths to the images backing this data point in the
-    # report gallery (see BenchmarkTask.asset_relpath / source_asset_relpath):
-    # the exact encoded artifact for this result (encoder output, or — for a
-    # decoder — the bitstream it decoded) and the original source image. Both
-    # None when image capture is off (--no-report-images) or the row errored.
-    asset_path: Optional[str]
-    source_asset: Optional[str]

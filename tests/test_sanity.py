@@ -21,6 +21,7 @@ def _write(tmp_path, times, failed=0):
             "impl": "x",
             "lossless": False,
             "psnr": 40.0,
+            "bit_exact": None,
             "error": "crashed" if n < failed else None,
         }
         for n in range(3)
@@ -49,13 +50,18 @@ def test_speed_is_per_megapixel_and_memory_per_pixel(tmp_path):
     assert row["spread_percent"] == pytest.approx(2.0)
 
 
+def test_all_core_timings_of_older_runs_are_ignored(tmp_path):
+    times = {("mozjpeg-encode", 1): (0.5, 0.01), ("mozjpeg-encode", 0): (0.1, 0.01)}
+    (row,) = tables.speed(_write(tmp_path, times))
+    assert row["megapixels_per_second"] == pytest.approx(4.0)
+
+
 def test_a_healthy_run_has_no_findings(tmp_path):
     times = {
         ("null-cpp-encode", 1): (0.001, 0),
         ("libjpeg-turbo-encode", 1): (0.02, 0.0002),
         ("jpegli-encode", 1): (0.04, 0.0004),
         ("mozjpeg-encode", 1): (0.2, 0.002),
-        ("mozjpeg-encode", 0): (0.2, 0.002),
     }
     assert sanity.check(_write(tmp_path, times)) == []
 
@@ -65,7 +71,6 @@ def test_a_healthy_run_has_no_findings(tmp_path):
     [
         ({("jpegli-encode", 1): (0.9, 0), ("mozjpeg-encode", 1): (0.2, 0)}, "harness"),
         ({("mozjpeg-encode", 1): (0.2, 0.04)}, "at 20%"),
-        ({("a-encode", 1): (0.2, 0), ("a-encode", 0): (0.4, 0)}, "with all cores"),
         ({("null-cpp-encode", 1): (0.1, 0), ("a-encode", 1): (0.2, 0)}, "nothing"),
         ({(c, 1): (t, 0) for c, t in (("a", 1), ("b", 1), ("c", 99))}, "c: 99 times"),
     ],

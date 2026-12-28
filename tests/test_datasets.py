@@ -39,6 +39,18 @@ def test_own_photos_stay_private_and_anonymous(tmp_path):
     assert all("Holiday" not in f and "img-" in f for f in files)
 
 
+def test_a_sample_prepares_only_its_own_photos(tmp_path, monkeypatch):
+    _photos(tmp_path / "in")
+    add_dataset(tmp_path / "in", "mine", False, "Private")
+    fetched = []
+    fetch = registry._fetch
+    monkeypatch.setattr(
+        registry, "_fetch", lambda m, i: fetched.append(i.id) or fetch(m, i)
+    )
+    assert len(registry.files("mine", sample=1)) == len(fetched) == 1
+    assert registry.files("mine", sample=1) == registry.files("mine", sample=1)
+
+
 def test_changed_photo_is_refused(tmp_path):
     _photos(tmp_path / "in", 1)
     add_dataset(tmp_path / "in", "mine", False, "Private")

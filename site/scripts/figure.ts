@@ -2,21 +2,22 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { losslessChart } from "../src/charts/lossless.ts";
 import { qualityChart } from "../src/charts/quality.ts";
-import { speedChart, speedPoints } from "../src/charts/speed.ts";
+import { AGAINST_JPEG, IN_FORMAT } from "../src/charts/axis.ts";
+import { speedChart, speedPoints, speedRange } from "../src/charts/speed.ts";
 import { sizesChart, sizesLegend } from "../src/charts/sizes.ts";
 import { label, tag } from "../src/charts/svg.ts";
-import { formatName, photos, type RunData } from "../src/data.ts";
+import { FORMAT_ORDER, formatName, photos, type RunData, WEB_BAND } from "../src/data.ts";
 
 const [name = "", out = "", theme = "light", format = "jpeg"] = process.argv.slice(2);
 const data: RunData = JSON.parse(readFileSync(new URL("../src/data/run.json", import.meta.url), "utf8"));
-const band = "high to very high";
+const inBand = data.sizes.filter((r) => r.band === WEB_BAND && r.series === "main");
+const inFormat = data.sizes_in_format.filter((r) => r.band === WEB_BAND && r.format === format && r.series === "main");
 const figures: Record<string, () => string> = {
-  sizes: () => sizesChart(data.sizes.filter((r) => r.band === band && r.series === "main"), 860),
-  "sizes-in-format": () =>
-    sizesChart(data.sizes_in_format.filter((r) => r.band === band && r.format === format && r.series === "main"), 860),
+  sizes: () => sizesChart(inBand, 860, { axis: AGAINST_JPEG }),
+  "sizes-in-format": () => sizesChart(inFormat, 860, { axis: IN_FORMAT }),
   "by-quality": () => qualityChart(data.by_quality.filter((p) => p.format === format), 860),
-  speed: () => speedChart(speedPoints(data, format), 860),
-  lossless: () => losslessChart(data.lossless, 860),
+  speed: () => speedChart(speedPoints(data, format), speedRange(FORMAT_ORDER.flatMap((f) => speedPoints(data, f))), 860),
+  lossless: () => losslessChart(data.lossless, data.lossless_checks, 860),
 };
 const titles: Record<string, string> = {
   sizes: "File size against libjpeg-turbo at equal quality",
@@ -49,7 +50,7 @@ const HEAD = name.startsWith("sizes") ? 64 : 40;
 const FOOT = 34;
 const { run } = data;
 const keys = name.startsWith("sizes")
-  ? sizesLegend.flatMap((key, i) => [
+  ? sizesLegend(inBand).flatMap((key, i) => [
       tag("circle", { cx: 5 + i * 130, cy: 34 - HEAD, r: 4.5, fill: key.color }),
       label(16 + i * 130, 34 - HEAD, key.name),
     ])

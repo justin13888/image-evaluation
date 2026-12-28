@@ -32,3 +32,9 @@ Add `datasets/<name>.toml` with its source, license, checksums, and whether its 
 ## Keep versions current
 
 `mise run check-updates` lists newer releases. A monthly workflow keeps one issue open with the same list.
+
+## Audits
+
+[countersign](https://github.com/getkono/countersign) records which code a person has read. `.countersign/config.toml` lists that code, in the order to read it. `mise run check-audits` shows what is new or changed since it was signed; nothing is blocked by it.
+
+To audit, once per machine: `countersign init --key ~/.ssh/<key> --user <GitHub login>`. Then run `countersign`, and commit `.countersign/`.

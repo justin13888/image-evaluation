@@ -17,7 +17,6 @@ from bench_lib.models import (
     CleanArgs,
     CompileArgs,
     DocsArgs,
-    ReportArgs,
     RunArgs,
     DatasetAddArgs,
     DatasetListArgs,
@@ -31,7 +30,6 @@ from bench_lib.runner import (
     run_clean,
     run_compile,
     run_docs,
-    run_report,
     run_dataset_add,
     run_dataset_list,
     run_dataset_setup,
@@ -77,11 +75,6 @@ if __name__ == "__main__":
         elif isinstance(args, DocsArgs):
             run_docs(args)
 
-        elif isinstance(args, ReportArgs):
-            run_report(args)
-
-        # ReportArgs is a plain BaseModel, handled above, so branch order is
-        # irrelevant here.
         elif isinstance(args, RunArgs):
             run_sweep(args)
 

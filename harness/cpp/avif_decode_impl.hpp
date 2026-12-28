@@ -7,6 +7,7 @@
 #include <cstring>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "benchmark_harness.hpp"
@@ -69,9 +70,9 @@ class AvifDecodeBenchBase : public BenchmarkImplementation {
     if (!decoder) throw std::runtime_error("avifDecoderCreate failed");
 
     decoder->codecChoice = codec_;
-    if (threads > 0) {
-      decoder->maxThreads = threads;
-    }
+    // libavif's own default is one thread, not all of them.
+    decoder->maxThreads =
+        threads > 0 ? threads : std::thread::hardware_concurrency();
 
     struct DecoderGuard {
       avifDecoder *d;

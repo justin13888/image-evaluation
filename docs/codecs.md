@@ -62,9 +62,29 @@ We include modern formats and their most competitive implementations.
 | **jixel**       | Rust     | Pure-Rust encoder from [awxkee/jixel](https://github.com/awxkee/jixel) (**BSD-3-Clause OR Apache-2.0**), which began as a port of libjxl-tiny. Lossy and lossless (separate `jixel-lossless` series), with its own defaults. `effort` numbers its named speeds from 1 (`UltraFast`) to 7 (`ExtraSlow`); the default is 3 (`Fast`). These are not libjxl's effort levels. No decoder. |
 | **zune-jpegxl** | Rust     | Lossless only: it ignores the quality setting. A port of libjxl's fast lossless mode |
 
+## Threads
+
+Everything is timed on one thread, because most codecs have no other mode and one core is the fair comparison. This table is about the versions and build options used here.
+
+| Codec | More than one thread |
+| :-- | :-- |
+| libjxl, gamut-jxl (encode), jxl-oxide, gamut-webp (lossless), zenpng, zune-jpegxl | Yes. In a quick test they kept 4 to 12 cores busy. |
+| gamut-png, zenpng (decode), jpeg-decoder | Yes, but they gained little or nothing in that test. |
+| libaom, SVT-AV1, dav1d, rav1d, libgav1 (through libavif) | Supported, not measured |
+| rav1e, gamut-avif | Only for images split into tiles, which we do not do |
+| libwebp, jixel | Supported, not measured |
+| oxipng, zenjpeg | Supported, but left out of our build |
+| libjpeg-turbo, mozjpeg, jpegli, libpng, spng, png, image-webp, image-jpeg, jpeg-encoder, zune-jpeg, zune-png, zenwebp, gamut-jpeg | We know of no such mode |
+
+To try one, pass `--threads 0` (all cores) to its binary.
+
 ## Notes on the "zen" codecs
 
-`zenjpeg`, `zenpng` and `zenwebp` are **AGPL-3.0**. This repository is MIT, but a benchmark binary that links one of them is covered by the AGPL if you distribute it. [`zen-integration.md`](zen-integration.md) has the status of `zenjxl` and `zenavif`, which are not included.
+`zenjpeg`, `zenpng` and `zenwebp` are **AGPL-3.0**. This repository is MIT, but a benchmark binary that links one of them is covered by the AGPL if you distribute it.
+
+- **zenjpeg's XYB mode is not measured.** jpegli's decoder rejects those files, and zenjpeg's own decoder does not convert them back to sRGB (0.8.4, July 2026). `jpegli-encode@xyb` covers XYB.
+- **zenavif is not included.** Its decoder, `rav1d-safe` 0.5.7, crashed in about 10% of our decodes (June 2026).
+- **zenjxl is not included.** Version 0.2.1 needed a `jxl-encoder` release that was not on crates.io (June 2026).
 
 ## Every setting
 

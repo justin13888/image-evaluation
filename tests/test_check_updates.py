@@ -174,6 +174,10 @@ def test_benchmarked_crates_cover_repo():
     assert not {"anyhow", "bytemuck", "zune-core"} & crates, "helpers are not codecs"
 
 
+def test_nasm_version_is_found():
+    assert parse_release_tag(f"nasm-{check_updates.nasm_version()}")
+
+
 def test_incomplete_repo_is_a_failure():
     # Finding nothing, or an implementation nobody listed, must never read as
     # "everything current".

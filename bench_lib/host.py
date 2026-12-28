@@ -7,7 +7,7 @@ from pathlib import Path
 
 from bench_lib.system_info import get_git_info, get_timing_conditions
 
-PASSED = "preview-passed.json"
+PASSED = "check-passed.json"
 
 
 def record_pass(run: str | Path) -> None:
@@ -16,7 +16,7 @@ def record_pass(run: str | Path) -> None:
     (Path(run) / PASSED).write_text(json.dumps(note))
 
 
-def _preview_passed(results: Path) -> bool:
+def _check_passed(results: Path) -> bool:
     here = {"host": platform.node(), "commit": get_git_info()["commit"]}
     return any(json.loads(p.read_text()) == here for p in results.glob(f"*/{PASSED}"))
 
@@ -37,6 +37,8 @@ def problems(results: str | Path = "results") -> list[str]:
     busy = now["load_average_1m"]
     if busy > 0.1 * (os.cpu_count() or 1):
         found.append(f"the machine is busy (load {busy}); wait or close other programs")
-    if not _preview_passed(Path(results)):
-        found.append("no preview passed here at this commit; run `mise run preview`")
+    if not _check_passed(Path(results)):
+        found.append(
+            "no timing check passed here at this commit; run `mise run preflight`"
+        )
     return found

@@ -5,13 +5,14 @@ Python orchestrator (`./bench`, `bench_lib/`), one small binary per codec (`impl
 ## Answer a question from results
 
 1. `ls results/` and pick a run. `manifest.json` in its `quality/` folder says what was run and where.
-2. `./bench table results/<run> sizes --style json`. Tables: `sizes`, `lossless`, `speed`, `results`. Styles: `md`, `csv`, `json`.
+2. `./bench table results/<run> sizes --style json`. Tables: `sizes`, `lossless`, `speed`, `decoders`, `results`. Styles: `md`, `csv`, `json`.
 3. Compare with something other than libjpeg-turbo using `--against <encoder>`, or `--against format` for each format's usual encoder.
 
 When you report a result:
 
 - Repeat the `verdict` column. Never call something better when it says "no clear difference" or "too few images".
-- Say which dataset, how many photos, and which quality range.
+- Say which dataset, how many photos, and which quality range. `judged_by` names the metrics that had to agree.
+- A lossless encoder is only lossless if its `verdict` is "identical".
 - Never rank encoders by size at the same quality number. The numbers mean different things.
 - Negative percentages mean smaller files.
 - `name@tag` is the same encoder with another setting. `docs/tunables.md` explains each tag.
@@ -22,6 +23,7 @@ When you report a result:
 
 - `./bench run --help`. A quick try: `./bench run --dataset mirrorless-raw-2048 --sample 1 --quick --perf off --output results/try`
 - A run continues when started again with the same options and `--output`. Changing code, codecs or options needs a new directory.
+- `mise run preview` compares quality and size only. `mise run preflight` checks timings and is needed before `mise run canonical`.
 - `./bench check results/<run>` before trusting speeds.
 - Do not run other heavy work during timings.
 

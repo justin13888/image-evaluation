@@ -10,13 +10,13 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
-| `jpeg-encoder-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `progressive-false` | `progressive`=true, `subsampling`=420 |
-| `image-jpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | — | — |
-| `gamut-jpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | `trellis`, `xyb` | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-off` | `progressive`=true, `subsampling`=420, `quantization`=jpegli, `color`=ycbcr |
-| `zenjpeg-encode` | rust | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-false` | `progressive`=true, `subsampling`=420 |
-| `libjpeg-turbo-encode` | c | `quality` — 10→95 (11 pts, quality) | — | `subsampling-444`, `progressive-off` | `progressive`=true, `subsampling`=420 |
-| `mozjpeg-encode` | c | `quality` — 10→95 (11 pts, quality) | `trellis-off` | `subsampling-444`, `progressive-off` | `progressive`=true, `subsampling`=420, `trellis`=true |
-| `jpegli-encode` | c++ | `quality` — 10→95 (11 pts, quality) | `xyb` | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-false`, `quality_control-quality` | `progressive`=true, `subsampling`=420, `quality_control`=distance, `color`=ycbcr |
+| `jpeg-encoder-encode` | rust | `quality` — 5→98 (13 pts, quality) | — | `subsampling-444`, `progressive-false` | `progressive`=true, `subsampling`=420 |
+| `image-jpeg-encode` | rust | `quality` — 5→98 (13 pts, quality) | — | — | — |
+| `gamut-jpeg-encode` | rust | `quality` — 5→98 (13 pts, quality) | `trellis`, `xyb` | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-off` | `progressive`=true, `subsampling`=420, `quantization`=jpegli, `color`=ycbcr |
+| `zenjpeg-encode` | rust | `quality` — 5→98 (13 pts, quality) | — | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-false` | `progressive`=true, `subsampling`=420 |
+| `libjpeg-turbo-encode` | c | `quality` — 5→98 (13 pts, quality) | — | `subsampling-444`, `progressive-off` | `progressive`=true, `subsampling`=420 |
+| `mozjpeg-encode` | c | `quality` — 5→98 (13 pts, quality) | `trellis-off` | `subsampling-444`, `progressive-off` | `progressive`=true, `subsampling`=420, `trellis`=true |
+| `jpegli-encode` | c++ | `quality` — 5→98 (13 pts, quality) | `xyb` | `subsampling-444`, `subsampling-422`, `subsampling-440`, `progressive-false`, `quality_control-quality` | `progressive`=true, `subsampling`=420, `quality_control`=distance, `color`=ycbcr |
 
 ### PNG
 
@@ -35,32 +35,32 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
 | `image-webp-encode` | rust | — (single lossless point) | — | — | — |
-| `gamut-webp-encode` | rust | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4 |
+| `gamut-webp-encode` | rust | `quality` — 5→98 (12 pts, quality) | `method-1`, `method-6` | — | `method`=4 |
 | `gamut-webp-lossless-encode` | rust | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100 |
-| `zenwebp-encode` | rust | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4 |
+| `zenwebp-encode` | rust | `quality` — 5→98 (12 pts, quality) | `method-1`, `method-6` | — | `method`=4 |
 | `zenwebp-lossless-encode` | rust | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100 |
-| `libwebp-encode` | c | `quality` — 10→95 (10 pts, quality) | `method-1`, `method-6` | — | `method`=4†, `lossless`=false† |
+| `libwebp-encode` | c | `quality` — 5→98 (12 pts, quality) | `method-1`, `method-6` | — | `method`=4†, `lossless`=false† |
 | `libwebp-lossless-encode` | c | `method` — 0→6 (7 pts, effort, lossless) | — | — | `quality`=100, `lossless`=true† |
 
 ### AVIF
 
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
-| `rav1e-encode` | rust | `quality` — 20→90 (8 pts, quality) | `speed-9`, `speed-3` | `chroma-444` | `speed`=6†, `chroma`=420 |
-| `libavif-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-ssim`, `speed-9`, `speed-3` | `yuv-444`, `tune-ssimulacra2`, `tune-psnr` | `speed`=6†, `yuv`=420, `tune`=iq |
-| `svt-av1-encode` | c | `quality` — 20→90 (8 pts, quality) | `tune-iq`, `speed-9`, `speed-3` | `tune-ssim`, `tune-ms-ssim` | `speed`=6†, `yuv`=420, `tune`=psnr |
-| `gamut-avif-encode` | rust | `quality` — 20→90 (8 pts, quality) | `effort-0`, `effort-3` | `chroma-444` | `effort`=2, `chroma`=420 |
+| `rav1e-encode` | rust | `quality` — 10→95 (10 pts, quality) | `speed-9`, `speed-3` | `chroma-444` | `speed`=6†, `chroma`=420 |
+| `libavif-encode` | c | `quality` — 10→95 (10 pts, quality) | `tune-ssim`, `speed-9`, `speed-3` | `yuv-444`, `tune-ssimulacra2`, `tune-psnr` | `speed`=6†, `yuv`=420, `tune`=iq |
+| `svt-av1-encode` | c | `quality` — 10→95 (10 pts, quality) | `tune-iq`, `speed-9`, `speed-3` | `tune-ssim`, `tune-ms-ssim` | `speed`=6†, `yuv`=420, `tune`=psnr |
+| `gamut-avif-encode` | rust | `quality` — 10→95 (10 pts, quality) | `effort-0`, `effort-3` | `chroma-444` | `effort`=2, `chroma`=420 |
 
 ### JXL
 
 | Encoder | Lang | Swept axis | Curated variants (default) | `--params all` adds | Other knobs read |
 |---|---|---|---|---|---|
-| `gamut-jxl-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | `effort-4`, `effort-9` | — | `effort`=7, `modular`=-1† |
+| `gamut-jxl-encode` | rust | `distance` — 20.0→0.1 (16 pts, quality) | `effort-4`, `effort-9` | — | `effort`=7, `modular`=-1† |
 | `gamut-jxl-lossless-encode` | rust | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
-| `jixel-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | `effort-2`, `effort-6` | — | `effort`=3 |
+| `jixel-encode` | rust | `distance` — 20.0→0.1 (16 pts, quality) | `effort-2`, `effort-6` | — | `effort`=3 |
 | `jixel-lossless-encode` | rust | `effort` — 1→7 (7 pts, effort, lossless) | — | — | `distance`=0.0 |
 | `zune-jpegxl-encode` | rust | `effort` — 0→127 (5 pts, effort, lossless) | — | — | — |
-| `libjxl-encode` | c++ | `distance` — 15.0→0.1 (15 pts, quality) | `modular-on`, `effort-4`, `effort-9` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
+| `libjxl-encode` | c++ | `distance` — 20.0→0.1 (16 pts, quality) | `modular-on`, `effort-4`, `effort-9` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
 | `libjxl-lossless-encode` | c++ | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
 
 ## Intentionally not swept (documented as irrelevant / deferred)
@@ -70,7 +70,7 @@ Knobs the implementation *reads* but is deliberately pinned (`pinned`), plus lib
 | Implementation | Knob(s) | Status | Why |
 |---|---|---|---|
 | `zenjpeg-encode` | `quality_control (distance)` | not wired | zenjpeg's YCbCr quality already maps via jpegli's quality->distance formula; a distance variant would duplicate the base |
-| `zenjpeg-encode` | `color (xyb)` | not wired | zenjpeg 0.8.4 XYB output does not round-trip to sRGB through any harness decoder; cannot be scored fairly (see docs/zen-integration.md) |
+| `zenjpeg-encode` | `color (xyb)` | not wired | zenjpeg 0.8.4 XYB output does not round-trip to sRGB through any harness decoder; cannot be scored fairly (see docs/codecs.md) |
 | `mozjpeg-encode` | `optimize_scans` | not wired | irrelevant: scan-order micro-opt, not RD-relevant here |
 | `mozjpeg-encode` | `dc_scan_opt_mode` | not wired | irrelevant: DC scan tuning, marginal vs quality |
 | `mozjpeg-encode` | `base_quant_tbl_idx` | not wired | irrelevant: alternate quant tables, niche |

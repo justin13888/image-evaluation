@@ -3,6 +3,7 @@
 import functools
 import hashlib
 import json
+import random
 import urllib.request
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass
@@ -29,11 +30,25 @@ class Dataset:
         size = f", resized to {self.long_edge} px" if self.long_edge else ""
         return self.manifest.description + size
 
+    @property
+    def processing(self) -> list[str]:
+        """What was done to the original files before any codec saw them."""
+        if self.manifest.kind == "raw":
+            resize = f"Resized to {self.long_edge} pixels on the long edge, in linear light, with a Lanczos filter."
+            return develop.srgb_steps(resize if self.long_edge else None)
+        return [
+            "Used as its publisher distributes it: finished pictures, not camera RAW. We do not know how each was developed, resized or compressed before.",
+            "Turned upright, and converted to sRGB if tagged with another colour profile. 8 bits per channel.",
+        ]
+
     def facets(self) -> dict[str, dict]:
         """What is known about each image, by the name it has in results."""
-        fields = {"camera", "sensor", "cfa", "raw_bits", "iso", "scene"}
+        fields = {"camera", "sensor", "cfa", "raw_bits", "iso", "scene", "recording"}
         return {
-            image.id: image.model_dump(include=fields, exclude_none=True)
+            image.id: {
+                "file": Path(image.url or image.path or "").suffix[1:].upper(),
+                **image.model_dump(include=fields, exclude_none=True),
+            }
             for image in self.manifest.image
         }
 
@@ -126,22 +141,34 @@ def _develop(manifest: Manifest, image: Image, track: develop.Track) -> None:
         develop.write_ppm(str(path), pixels, gain, track)
 
 
-def files(name: str, track: develop.Track = "srgb") -> list[str]:
-    """Source images of a dataset, downloaded and developed if needed."""
+def _pick[T](items: list[T], name: str, sample: int | None) -> list[T]:
+    """The same few items every time, so encoders and decoders get the same."""
+    if sample is None or sample >= len(items):
+        return items
+    return random.Random(f"{name}_{sample}").sample(items, sample)
+
+
+def files(
+    name: str, track: develop.Track = "srgb", sample: int | None = None
+) -> list[str]:
+    """Source images of a dataset, downloaded and developed if needed.
+
+    With ``sample``, only that many are prepared."""
     dataset = get(name)
     manifest = dataset.manifest
     if manifest.kind != "raw" and track != "srgb":
         raise ValueError(f"{name} has no {track} version: its images are 8-bit sRGB")
     if manifest.kind == "fetcher":
-        return fetch.files(manifest.id)
+        return _pick(fetch.files(manifest.id), name, sample)
+    images = _pick(manifest.image, name, sample)
     # Downloads wait on the network; developing needs about 1.5 GB per photo.
     with ThreadPoolExecutor(4) as pool:
-        originals = list(pool.map(lambda i: _fetch(manifest, i), manifest.image))
+        originals = list(pool.map(lambda i: _fetch(manifest, i), images))
     if manifest.kind == "images":
         return [str(path) for path in originals]
     with ThreadPoolExecutor(2) as pool:
-        list(pool.map(lambda i: _develop(manifest, i, track), manifest.image))
-    return [str(developed_path(dataset, i, track)) for i in manifest.image]
+        list(pool.map(lambda i: _develop(manifest, i, track), images))
+    return [str(developed_path(dataset, i, track)) for i in images]
 
 
 def setup(name: str, force: bool = False) -> int:

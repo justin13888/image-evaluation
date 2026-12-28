@@ -7,6 +7,7 @@
 #include <map>
 #include <stdexcept>
 #include <string>
+#include <thread>
 #include <vector>
 
 #include "benchmark_harness.hpp"
@@ -61,9 +62,9 @@ class AvifEncodeBenchBase : public BenchmarkImplementation {
     encoder->quality = quality;
     encoder->qualityAlpha = quality;
     encoder->speed = speed;
-    if (args.threads > 0) {
-      encoder->maxThreads = args.threads;
-    }
+    // libavif's own default is one thread, not all of them.
+    encoder->maxThreads =
+        args.threads > 0 ? args.threads : std::thread::hardware_concurrency();
     std::string tune_value = tune;
     if (!tune.empty() && codec_ == AVIF_CODEC_CHOICE_SVT) {
       // SVT-AV1 numbers its tunes (Docs/Parameters.md, --tune).

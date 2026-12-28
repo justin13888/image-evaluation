@@ -2,7 +2,7 @@
 """
 Report benchmarked implementations that have a newer upstream release.
 
-The two dependency sources need different methods (issue #67):
+Each dependency source needs its own method (issue #67):
   - Vendored git submodules are pinned to release tags, so the pinned commit is
     matched to its tag via `git ls-remote --tags` and compared against the newest
     stable tag sharing that tag's prefix (`v`, `nasm-`, or none).
@@ -10,6 +10,7 @@ The two dependency sources need different methods (issue #67):
     (BENCHMARKED_CRATES) are resolved through Cargo.lock and compared against the
     newest release in the crates.io sparse index (the newest stable one, unless
     the locked version is itself a pre-release).
+  - nasm is built from a release archive whose version vendor/build_vendor.py names.
 
 Stdlib only, so it runs on a bare CI runner without uv, Rust, or submodules.
 
@@ -79,6 +80,7 @@ NO_CRATES_IO_CODEC = {
     "gamut-webp",
 }
 
+NASM_REPOSITORY = "https://github.com/netwide-assembler/nasm.git"
 SPARSE_INDEX = "https://index.crates.io/{}"
 USER_AGENT = (
     "image-evaluation dependency freshness check "
@@ -203,6 +205,20 @@ def check_submodule(path: str, url: str) -> Row:
     prefix, _ = parse_release_tag(pinned)  # type: ignore[misc]
     is_beta = BETA_TAG_RULES.get(path, lambda _: False)
     return Row("submodule", path, pinned, latest_release_tag(prefix, tags, is_beta))
+
+
+def nasm_version() -> str:
+    with open(os.path.join(REPO_ROOT, "vendor", "build_vendor.py")) as f:
+        match = re.search(r'^NASM_VERSION = "(.+)"$', f.read(), re.MULTILINE)
+    if match is None:
+        raise LookupError("no NASM_VERSION in vendor/build_vendor.py")
+    return match[1]
+
+
+def check_nasm(url: str) -> Row:
+    tags = parse_ls_remote(git("ls-remote", "--tags", url))
+    latest = latest_release_tag("nasm-", tags).removeprefix("nasm-")
+    return Row("archive", "nasm", nasm_version(), latest)
 
 
 # --- crates.io codecs ---
@@ -361,6 +377,7 @@ def run_checks() -> tuple[list[Row], list[str]]:
         for path, url in list_submodules()
         if path not in SKIPPED_SUBMODULES
     ]
+    jobs.append((check_nasm, (NASM_REPOSITORY,)))
     jobs += [
         (check_crate, (name, version, used_by))
         for (name, version), used_by in sorted(collect_crate_pins().items())

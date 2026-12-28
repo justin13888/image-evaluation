@@ -1,5 +1,6 @@
-import { encoderName, type RunData, signed, speedText } from "../data.ts";
-import { label, scale, svg, tag, ticks } from "./svg.ts";
+import { encoderName, type RunData, signed, speedText, WEB_BAND } from "../data.ts";
+import { AGAINST_JPEG, sizeMark, sizeScale, sizeTicks } from "./axis.ts";
+import { label, scale, svg, tag } from "./svg.ts";
 
 export interface SpeedPoint {
   /** The encoder without its speed setting, so its points can be joined. */
@@ -12,10 +13,10 @@ export interface SpeedPoint {
 /** Joins speed with size at equal quality, for the lossy encoders of one format. */
 export function speedPoints(data: RunData, format: string): SpeedPoint[] {
   const sizes = new Map(
-    data.sizes.filter((r) => r.band === "high to very high").map((r) => [r.encoder, r]),
+    data.sizes.filter((r) => r.band === WEB_BAND).map((r) => [r.encoder, r]),
   );
   return data.speed.flatMap((r) => {
-    if (r.operation !== "encode" || r.threads !== "one" || r.format !== format) return [];
+    if (r.operation !== "encode" || r.format !== format) return [];
     const size = sizes.get(r.codec);
     // libjpeg-turbo is what the others are compared with, so it has no row.
     const percent = r.codec === "libjpeg-turbo-encode" ? 0 : size?.ssimulacra2_percent;
@@ -35,16 +36,18 @@ const TOP = 20;
 const BOTTOM = 40;
 const LEFT = 52;
 
+/** The slowest and fastest of all formats, so that their charts share one axis. */
+export const speedRange = (all: SpeedPoint[]): [number, number] => {
+  const speeds = all.map((p) => p.speed);
+  return [Math.min(...speeds) / 1.4, Math.max(...speeds) * 1.4];
+};
+
 /** Speed against size at equal quality. Up and to the left is better. */
-export function speedChart(points: SpeedPoint[], width: number, height = 320): string {
+export function speedChart(points: SpeedPoint[], range: [number, number], width: number, height = 320): string {
   if (points.length === 0) return "";
   const right = width - 20;
-  const speeds = points.map((p) => p.speed);
-  const sizes = points.map((p) => p.percent);
-  const [low, high] = [Math.min(...sizes, 0), Math.max(...sizes, 0)];
-  const pad = Math.max(3, (high - low) * 0.12);
-  const x = scale([low - pad, high + pad], [LEFT, right]);
-  const [slow, fast] = [Math.log10(Math.min(...speeds) / 1.4), Math.log10(Math.max(...speeds) * 1.4)];
+  const x = sizeScale(AGAINST_JPEG, [LEFT + 8, right - 8]);
+  const [slow, fast] = [Math.log10(range[0]), Math.log10(range[1])];
   const log = scale([slow, fast], [height - BOTTOM, TOP]);
   const y = (speed: number) => log(Math.log10(speed));
 
@@ -62,7 +65,10 @@ export function speedChart(points: SpeedPoint[], width: number, height = 320): s
       );
     }
   }
-  for (const tick of ticks(low - pad, high + pad, width < 560 ? 4 : 7)) {
+  for (const tick of sizeTicks(AGAINST_JPEG, width < 560 ? 20 : 10)) {
+    if (tick === 0) {
+      body.push(tag("line", { x1: x(0), x2: x(0), y1: TOP, y2: height - BOTTOM, stroke: "var(--muted)", "stroke-dasharray": "6 4" }));
+    }
     body.push(label(x(tick), height - BOTTOM + 16, signed(tick), { "text-anchor": "middle", class: "tick" }));
   }
   body.push(
@@ -74,7 +80,8 @@ export function speedChart(points: SpeedPoint[], width: number, height = 320): s
   body.push(label(LEFT - 8, 6, "MP/s", { "text-anchor": "end", class: "tick" }));
 
   const families = [...new Set(points.map((p) => p.family))];
-  const taken: { x: number; y: number; w: number }[] = [];
+  // Names keep clear of every dot and of each other.
+  const taken = points.map((p) => ({ x: x(p.percent) - 6, y: y(p.speed), w: 12 }));
   for (const family of families) {
     const own = points.filter((p) => p.family === family).sort((a, b) => b.speed - a.speed);
     const anchor = own.find((p) => p.setting === "usual setting") ?? own[0];
@@ -92,8 +99,7 @@ export function speedChart(points: SpeedPoint[], width: number, height = 320): s
         sx > LEFT && sx + w < right + 16 && sy > 6 && sy < height - BOTTOM - 4 &&
         taken.every((t) => sx + w < t.x || sx > t.x + t.w || Math.abs(sy - t.y) > 13),
     );
-    const dots = own.map((p) => ({ px: x(p.percent), py: y(p.speed), usual: p === anchor }));
-    for (const dot of dots) taken.push({ x: dot.px - 6, y: dot.py, w: 12 });
+    const dots = own.map((p) => ({ px: x(p.percent), py: y(p.speed), percent: p.percent, usual: p === anchor }));
     if (free) taken.push({ x: free[0], y: free[1], w });
     const path = dots.map((d, i) => `${i ? "L" : "M"}${d.px.toFixed(1)} ${d.py.toFixed(1)}`).join("");
     const tip = [name, ...own.map((p) => `${p.setting}: ${speedText(p.speed)}, ${signed(p.percent)} size`)];
@@ -109,10 +115,7 @@ export function speedChart(points: SpeedPoint[], width: number, height = 320): s
           : []),
         ...dots.flatMap((d) => [
           tag("circle", { cx: d.px, cy: d.py, r: 12, fill: "transparent" }),
-          tag("circle", {
-            cx: d.px, cy: d.py, r: d.usual ? 5 : 3.5, fill: "var(--series-1)",
-            stroke: "var(--surface)", "stroke-width": 2,
-          }),
+          sizeMark(AGAINST_JPEG, d.percent, d.px, d.py, d.usual ? 5 : 3.5, "var(--series-1)"),
         ]),
         free
           ? label(free[0], free[1], name, {

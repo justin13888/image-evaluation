@@ -64,6 +64,12 @@ def image_log_ratio(
     return (integrals[0] - integrals[1]) / (high - low)
 
 
+def covered(curve: Curve) -> Optional[tuple[float, float]]:
+    """The lowest and highest score a curve reaches."""
+    fitted = _log_rate(curve)
+    return None if fitted is None else (float(fitted[0][0]), float(fitted[0][-1]))
+
+
 def rates_at(curve: Curve, scores: Sequence[float]) -> Optional[np.ndarray]:
     """Log size at each score, or None if the curve does not cover all of them."""
     fitted = _log_rate(curve)
