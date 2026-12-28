@@ -20,6 +20,7 @@ from bench_lib.plotting import (
     decoder_fidelity,
     lossless_efficiency,
     pareto_front_encoders,
+    planes_fidelity_text,
 )
 
 
@@ -319,7 +320,8 @@ def generate_summary(
             # so they are judged on decode speed and fidelity vs the format's golden
             # (reference) decoder of the same input — isolating decoder behaviour
             # from the encoder loss both share. ∞ = pixel-identical to golden; a
-            # finite worst-case PSNR flags an approximate decode path.
+            # finite worst-case PSNR flags an approximate decode path. AVIF is
+            # judged on its YCbCr planes instead.
             decoders = decoder_fidelity(metrics)
             if decoders:
                 buffer.write("\n### Decoder fidelity & speed\n\n")
@@ -329,7 +331,11 @@ def generate_summary(
                     "decoder fidelity from the encoder loss. Mean decode time is a "
                     "single relative pass (see the performance overlay for isolated "
                     "timing); fidelity ∞ = pixel-identical to golden, a finite "
-                    "worst-case PSNR flags an approximate decode path.\n\n"
+                    "worst-case PSNR flags an approximate decode path. AVIF decoders "
+                    "are judged on their decoded YCbCr planes, which AV1 fixes "
+                    "exactly; it does not fix the conversion to RGB, so the largest "
+                    "RGB difference is listed separately and is not a decoding "
+                    "error.\n\n"
                 )
                 buffer.write(
                     "| Format | Decoder | Mean decode (ms) | Mean input bpp | Fidelity vs golden |\n"
@@ -342,11 +348,12 @@ def generate_summary(
                     key=lambda i: (decoders[i]["format"], decoders[i]["mean_time_s"]),
                 ):
                     d = decoders[impl]
-                    fidelity = (
-                        "∞ (bit-exact)"
-                        if d["bit_exact"]
-                        else f"{d['worst_psnr']:.2f} dB (worst)"
-                    )
+                    if d["planes"]:
+                        fidelity = planes_fidelity_text(d)
+                    elif d["bit_exact"]:
+                        fidelity = "∞ (bit-exact)"
+                    else:
+                        fidelity = f"{d['worst_psnr']:.2f} dB (worst)"
                     buffer.write(
                         f"| {d['format'].upper()} | {impl} | "
                         f"{d['mean_time_s'] * 1000:.2f} | {d['mean_bpp']:.3f} | "

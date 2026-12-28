@@ -21,6 +21,7 @@ from bench_lib.models import (
     BenchmarkType,
     ImageFormat,
     decode_approx_expected,
+    decode_judged_on_planes,
     quality_label,
     schema_for,
 )
@@ -261,8 +262,14 @@ def decoder_fidelity(
     PSNR, whether every point was bit-exact, and a ``points`` list (decode time +
     PSNR + bit_exact vs input bpp) for the speed-vs-bitrate chart.
 
-    Bit-exactness uses the row's definitive ``bit_exact`` byte-compare field when
-    present, falling back to "no finite PSNR" for older bundles.
+    AVIF decoders are judged on their YCbCr planes (``planes`` is True): there
+    ``bit_exact`` is the row's ``planes_exact``, or None when a point was never
+    checked (older bundles), and ``worst_psnr`` and ``rgb_max_diff`` only describe
+    the conversion to RGB.
+
+    For other formats bit-exactness uses the row's definitive ``bit_exact``
+    byte-compare field when present, falling back to "no finite PSNR" for older
+    bundles.
 
     Formats with both a lossy and a lossless mode (WebP, JXL) decode inputs from
     both paths (issue #21); the two are reported separately — the lossless path is
@@ -270,9 +277,9 @@ def decoder_fidelity(
     approximate lossy one in the same decoder's aggregate.
 
     Returns ``{key: {format, mean_time_s, mean_bpp, count, bit_exact,
-    worst_psnr, basis, approx_expected, points:[{bpp, time_s, psnr, bit_exact,
-    label}]}}`` where ``key`` is the decoder name (lossy path) or ``"<impl>
-    (lossless)"`` (lossless path), and ``approx_expected`` marks a non-bit-exact
+    worst_psnr, basis, planes, rgb_max_diff, approx_expected, points:[{bpp,
+    time_s, psnr, bit_exact, rgb_max_diff, label}]}}`` where ``key`` is the decoder
+    name (lossy path) or ``"<impl> (lossless)"`` (lossless path), and ``approx_expected`` marks a non-bit-exact
     result that is expected/faithful (lossy JPEG or JXL vs golden) rather than a
     failure. Decoders with no valid scored row are omitted."""
     rows = [
@@ -294,17 +301,33 @@ def decoder_fidelity(
         finite_psnrs = [
             m["psnr"] for m in impl_rows if isinstance(m.get("psnr"), (int, float))
         ]
-        # Definitive bit-exactness from the per-row byte compare when available;
-        # legacy bundles (no field) fall back to the PSNR-non-finite inference.
-        explicit = [m["bit_exact"] for m in impl_rows if m.get("bit_exact") is not None]
-        bit_exact = all(explicit) if explicit else (len(finite_psnrs) == 0)
+        basis = impl_rows[0].get("metric_basis", "golden")
+        fmt = impl_rows[0]["format"]
+        planes = decode_judged_on_planes(fmt, basis)
+        exact_field = "planes_exact" if planes else "bit_exact"
+        verdicts = [m.get(exact_field) for m in impl_rows]
+        bit_exact: Optional[bool]
+        if planes:
+            # One wrong file is a defect; "exact" needs every file checked.
+            bit_exact = (
+                False if False in verdicts else None if None in verdicts else True
+            )
+        else:
+            # Definitive bit-exactness from the per-row byte compare when available;
+            # legacy bundles (no field) fall back to the PSNR-non-finite inference.
+            explicit = [v for v in verdicts if v is not None]
+            bit_exact = all(explicit) if explicit else (len(finite_psnrs) == 0)
+        rgb_diffs = [
+            m["rgb_max_diff"] for m in impl_rows if m.get("rgb_max_diff") is not None
+        ]
         points = sorted(
             (
                 {
                     "bpp": m["bpp"],
                     "time_s": m.get("time_s") or 0.0,
                     "psnr": m.get("psnr"),
-                    "bit_exact": m.get("bit_exact"),
+                    "bit_exact": m.get(exact_field),
+                    "rgb_max_diff": m.get("rgb_max_diff"),
                     "label": m["label"],
                     # Rigorous (isolated, single-core, repeated-trial) decode time on
                     # the rows the overlay re-timed (anchor label, perf-images subset);
@@ -323,8 +346,6 @@ def decoder_fidelity(
             ),
             key=lambda p: p["bpp"],
         )
-        basis = impl_rows[0].get("metric_basis", "golden")
-        fmt = impl_rows[0]["format"]
         # Lossy path keeps the bare impl name; the lossless path (issue #21) is a
         # distinct, self-describing row so the two are not conflated.
         display = f"{impl} (lossless)" if is_lossless else impl
@@ -336,15 +357,33 @@ def decoder_fidelity(
             "bit_exact": bit_exact,
             "worst_psnr": (min(finite_psnrs) if finite_psnrs else None),
             "basis": basis,
+            "planes": planes,
+            "rgb_max_diff": (max(rgb_diffs) if rgb_diffs else None),
             # True when a finite PSNR here is EXPECTED (a faithful, sub-LSB lossy
             # decode of a non-normative format: JPEG, lossy JXL) so the report
             # shows it neutrally, not as a failure. False for the lossless path
             # (source basis) and normative lossy formats (AV1/AVIF, VP8/WebP),
-            # where bit-exact is required.
+            # where bit-exact is required (for AVIF, of the YCbCr planes).
             "approx_expected": decode_approx_expected(fmt, basis),
             "points": points,
         }
     return result
+
+
+def planes_fidelity_text(decoder: Dict[str, Any]) -> str:
+    """The fidelity of a ``decoder_fidelity`` entry judged on its YCbCr planes.
+    Same wording as ``planesText`` in assets/report.js."""
+    if decoder["bit_exact"] is None:
+        return "YCbCr not checked"
+    diff = decoder["rgb_max_diff"]
+    if diff is None:
+        rgb = "RGB not compared"
+    elif diff == 0:
+        rgb = "RGB identical"
+    else:
+        rgb = f"RGB differs by up to {diff}/255"
+    verdict = "∞ (YCbCr bit-exact)" if decoder["bit_exact"] else "YCbCr not bit-exact"
+    return f"{verdict}; {rgb}"
 
 
 def create_plots_from_parsed_results(

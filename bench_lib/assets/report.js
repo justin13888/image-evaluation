@@ -138,7 +138,9 @@
   // `axis` is the swept effort knob ("" = single-knob encoder, no effort sweep).
   var LOSSLESS = readJSON("quality-lossless") || {};
   // Precomputed decoder fidelity/speed summary:
-  // { impl: {format, mean_time_s, mean_bpp, count, bit_exact, worst_psnr, basis, points} }.
+  // { impl: {format, mean_time_s, mean_bpp, count, bit_exact, worst_psnr, basis,
+  // planes, rgb_max_diff, points} }. Where `planes` is true, bit_exact is about the YCbCr
+  // planes and is null when they were not checked.
   var DECODERS = readJSON("quality-decoders") || {};
 
   // Whether this bundle persisted per-result images (asset_path on the rows; see
@@ -1347,10 +1349,14 @@
       // Three fidelity states (so expected lossy non-exactness is not flagged as a
       // failure): bit-exact -> good; a finite PSNR that is EXPECTED for a
       // non-normative lossy format (JPEG, lossy JXL) -> neutral "faithful"; a
-      // finite PSNR where bit-exact IS required (lossless path, or AV1/VP8) -> bad.
+      // finite PSNR where bit-exact IS required (lossless path, or VP8) -> bad.
+      // AVIF is judged on its YCbCr planes, so its PSNR does not enter into it.
       // The class goes on the <td> so .good/.bad/.q-approx actually match.
       var fidClass, fidText;
-      if (d.bit_exact) {
+      if (d.planes) {
+        fidClass = d.bit_exact ? "good" : d.bit_exact == null ? "q-approx" : "bad";
+        fidText = planesText(d.bit_exact, d.rgb_max_diff);
+      } else if (d.bit_exact) {
         fidClass = "good"; fidText = "∞ (bit-exact)";
       } else if (d.approx_expected) {
         fidClass = "q-approx";
@@ -1373,6 +1379,15 @@
     host.innerHTML = html + timingNoteHTML();
   }
 
+  // Fidelity of a decoder judged on its YCbCr planes (AVIF): the verdict, then the RGB
+  // difference, which never decides it. Same wording as planes_fidelity_text in plotting.py.
+  function planesText(exact, rgbMaxDiff) {
+    if (exact == null) return "YCbCr not checked";
+    return (exact ? "∞ (YCbCr bit-exact)" : "YCbCr not bit-exact") + "; " +
+      (rgbMaxDiff == null ? "RGB not compared"
+        : rgbMaxDiff === 0 ? "RGB identical" : "RGB differs by up to " + rgbMaxDiff + "/255");
+  }
+
   // Speed-vs-bitrate scatter: X = input bpp, Y = one-pass decode time. Bit-exact
   // points are filled; approximate-decode points (finite PSNR vs the reference)
   // are hollow rings.
@@ -1383,9 +1398,11 @@
       var byLabel = {};
       (d.points || []).forEach(function (p) {
         var a = byLabel[p.label] || (byLabel[p.label] =
-          { bpp: 0, t: 0, n: 0, approx: false, worst: null, label: p.label, rig: { sum: 0, sq: 0, vsum: 0, n: 0, runs: 0 } });
+          { bpp: 0, t: 0, n: 0, approx: false, exact: true, rgbMaxDiff: null, worst: null, label: p.label, rig: { sum: 0, sq: 0, vsum: 0, n: 0, runs: 0 } });
         a.bpp += p.bpp; a.t += isNum(p.time_s) ? p.time_s : 0; a.n += 1;
-        var notExact = p.bit_exact === false || (p.bit_exact == null && isNum(p.psnr));
+        var notExact = p.bit_exact === false || (p.bit_exact == null && (d.planes || isNum(p.psnr)));
+        if (a.exact !== false && p.bit_exact !== true) a.exact = p.bit_exact;
+        if (isNum(p.rgb_max_diff)) a.rgbMaxDiff = Math.max(a.rgbMaxDiff || 0, p.rgb_max_diff);
         if (notExact) { a.approx = true; if (isNum(p.psnr)) a.worst = a.worst == null ? p.psnr : Math.min(a.worst, p.psnr); }
         // Pool the isolated, single-core rigorous decode timings (already gated to
         // runs > 1 in plotting.decoder_fidelity) across this label's images.
@@ -1403,12 +1420,13 @@
         }
         // Plot the rigorous mean where the overlay anchored this step, else the
         // single-pass mean decode time.
-        return { x: a.bpp / a.n, y: rig ? rig.t : a.t / a.n, label: a.label, approx: a.approx, worst: a.worst, rig: rig, count: a.n };
+        return { x: a.bpp / a.n, y: rig ? rig.t : a.t / a.n, label: a.label, approx: a.approx, exact: a.exact, rgbMaxDiff: a.rgbMaxDiff, worst: a.worst, rig: rig, count: a.n };
       }).sort(function (a, b) { return a.x - b.x; });
       return {
         impl: impl, color: implTone(d.format, impl),
         points: points,
         approxExpected: d.approx_expected,
+        planes: d.planes,
       };
     }).filter(function (s) { return s.points.length > 0; });
     if (!series.length) { host.innerHTML = ""; return; }
@@ -1473,7 +1491,7 @@
       s.points.forEach(function (p) {
         var px = sx(p.x), py = sy(p.y);
         pts.push({ x: px, y: py });
-        hits.push({ sx: px, sy: py, r: PT_R, color: s.color, impl: s.impl, step: p.label, bpp: p.x, t: p.y, approx: p.approx, worst: p.worst, approxExpected: s.approxExpected, rig: p.rig || null, count: p.count });
+        hits.push({ sx: px, sy: py, r: PT_R, color: s.color, impl: s.impl, step: p.label, bpp: p.x, t: p.y, approx: p.approx, exact: p.exact, rgbMaxDiff: p.rgbMaxDiff, planes: s.planes, worst: p.worst, approxExpected: s.approxExpected, rig: p.rig || null, count: p.count });
       });
       if (s.points.length > 1) {
         svg.push('<path class="q-line" d="' + smoothPath(pts) + '" stroke="' + s.color + '"/>');
@@ -1496,7 +1514,7 @@
     else decNote = timingNoteHTML("* Ringed/whiskered points are rigorously timed (" + dRunsTxt + "runs, ±σ, isolated on a dedicated core); the rest are single-pass wall-clocks.");
     host.innerHTML = '<div class="q-plot"><svg role="img" aria-label="Decode time versus input bits per pixel" viewBox="0 0 ' + VBW + " " + VBH +
       '" preserveAspectRatio="xMidYMid meet">' + svg.join("") + "</svg></div>" +
-      '<p class="q-note">Hollow markers = approximate decode (differs from the reference it is scored against); filled = bit-exact.</p>' +
+      '<p class="q-note">Hollow markers = approximate decode (differs from the reference it is scored against, or was not checked); filled = bit-exact. AVIF is compared on its YCbCr planes, the rest on RGB.</p>' +
       decNote +
       '<div class="q-tooltip" hidden></div>';
 
@@ -1510,7 +1528,7 @@
             (best.rig.n < best.count ? ", rigorous on " + best.rig.n + "/" + best.count + " imgs" : "") + ")"
           : " (single-pass)") + "<br>" +
         '<span class="k">fidelity</span> ' +
-        (best.approx
+        (best.planes ? planesText(best.exact, best.rgbMaxDiff) : best.approx
           ? (best.worst != null
               ? (best.approxExpected
                   ? "≈ " + best.worst.toFixed(2) + " dB vs golden (faithful)"
@@ -1580,7 +1598,8 @@
     if (r.iw_ssim != null) parts.push("IW-SSIM " + num(r.iw_ssim, 4));
     if (r.butteraugli != null) parts.push("BA " + num(r.butteraugli, 2));
     parts.push(fmtBytes(r.filesize));
-    if (r.bit_exact === true) parts.push("bit-exact");
+    if (r.planes_exact != null) parts.push(planesText(r.planes_exact, r.rgb_max_diff));
+    else if (r.bit_exact === true) parts.push("bit-exact");
     else if (r.bit_exact === false) parts.push("not bit-exact");
     return parts.join(" · ");
   }

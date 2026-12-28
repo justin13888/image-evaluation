@@ -74,6 +74,7 @@ from bench_lib.models import (
     ReadyArgs,
     TableArgs,
     TunableSchema,
+    decode_judged_on_planes,
     find_implementation_by_name,
     quality_label,
     schema_for,
@@ -560,11 +561,17 @@ def _task_metric_fields(task: BenchmarkTask) -> Dict[str, str]:
     }
 
 
+# Makes an AVIF decoder write its YCbCr planes instead of a PPM. Never passed
+# when timing.
+PLANES_ARGS = ["--param", "planes=true"]
+
+
 def _decode_to_ppm(
     task: BenchmarkTask,
     encoded_path: str,
     ppm_path: str,
     env: Optional[Dict[str, str]] = None,
+    planes: bool = False,
 ) -> None:
     """Decode an encoded output back to PPM using the format's reference decoder,
     so iqa-cli can compare raw pixels (iqa does not decode codec formats).
@@ -572,7 +579,9 @@ def _decode_to_ppm(
     `env` (when set) is passed to the decoder process; the suite uses it to pin
     the decode to a single thread. `--threads 1` is also forced so codecs whose
     thread pool keys off the flag rather than env (e.g. libavif) stay capped —
-    both levers are needed to avoid oversubscription under the parallel pool."""
+    both levers are needed to avoid oversubscription under the parallel pool.
+
+    With `planes`, the decoder writes its YCbCr planes instead of a PPM."""
     # A variant may override the format's reference decoder when its output needs
     # a special decode to recover sRGB (e.g. XYB JPEGs -> jpegli-decode); fall back
     # to the one-trusted-decoder-per-format registry otherwise.
@@ -597,6 +606,7 @@ def _decode_to_ppm(
             "0",
             "--threads",
             "1",
+            *(PLANES_ARGS if planes else []),
         ],
         check=True,
         stderr=subprocess.PIPE,
@@ -605,7 +615,7 @@ def _decode_to_ppm(
     )
 
 
-# A per-run cache of golden-reference PPMs shared across decoder tasks:
+# A per-run cache of golden-reference decodes (PPMs, and YCbCr planes) shared across decoder tasks:
 # {"dir": staging subdir, "map": {key: published_path}, "lock": Lock}.
 GoldenCache = Dict[str, object]
 
@@ -618,41 +628,44 @@ def _new_golden_cache(temp_dir: str) -> GoldenCache:
     return {"dir": golden_dir, "map": {}, "lock": threading.Lock()}
 
 
-def _golden_reference_ppm(
+def _golden_reference(
     task: BenchmarkTask,
     golden_cache: GoldenCache,
     env: Dict[str, str],
     identifier: str,
+    planes: bool = False,
 ) -> str:
-    """Return the golden-reference PPM for a decoder task's input, decoding it at
-    most once across all decoders that share that input.
+    """Return the golden-reference PPM (or, with ``planes``, the YCbCr planes) for
+    a decoder task's input, decoding it at most once across all decoders that
+    share that input.
 
     Every decoder of a format scores against the *same* golden decode of the
     *same* bitstream, so the result is identical regardless of which decoder
     asked for it — memoizing it turns N redundant reference decodes per
-    (format, input) into one. The first task to see an input publishes the PPM
+    (format, input) into one. The first task to see an input publishes the file
     atomically (decode into a private ``.part`` outside the lock, then
     ``os.replace`` onto the canonical path); later tasks reuse it. A rare race
     (two tasks for the same input in flight at once) just decodes twice and
     republishes identical bytes — correct, only mildly wasteful. The returned
     path is owned by the cache dir and freed with the staging dir, so it is
     NEVER added to a task's ``temp_files`` (that would let one decoder delete the
-    PPM another still needs)."""
+    file another still needs)."""
     lock = golden_cache["lock"]
     cache_map = golden_cache["map"]
     ref_name = REFERENCE_DECODERS.get(task.impl.format)
-    key = f"{ref_name}\0{os.path.abspath(task.input_path)}"
+    ext = "ycbcr" if planes else "ppm"
+    key = f"{ref_name}\0{os.path.abspath(task.input_path)}\0{ext}"
     with lock:  # type: ignore[union-attr]
         canonical = cache_map.get(key)  # type: ignore[union-attr]
         published = canonical is not None and os.path.exists(canonical)
         if canonical is None:
             digest = hashlib.sha1(key.encode()).hexdigest()[:16]
-            canonical = os.path.join(str(golden_cache["dir"]), f"{digest}.ppm")
+            canonical = os.path.join(str(golden_cache["dir"]), f"{digest}.{ext}")
             cache_map[key] = canonical  # type: ignore[index]
     if published:
         return canonical
     part = f"{canonical}.{identifier}.part"
-    _decode_to_ppm(task, task.input_path, part, env=env)
+    _decode_to_ppm(task, task.input_path, part, env=env, planes=planes)
     os.replace(part, canonical)
     return canonical
 
@@ -719,30 +732,73 @@ def _read_ppm_raster(path: str) -> Optional[tuple[int, int, bytes]]:
 
 def _raster_bit_exact(
     reference_path: str, distorted_path: str
-) -> tuple[Optional[bool], Optional[int], Optional[int]]:
+) -> tuple[Optional[bool], Optional[int], Optional[int], Optional[int]]:
     """Definitive byte-level bit-exactness of ``distorted`` vs ``reference`` (both
     8-bit RGB rasters), independent of iqa-cli/PSNR.
 
-    Returns ``(bit_exact, first_diff_byte, diff_byte_count)``. ``bit_exact`` is
-    None (with None diagnostics) when either raster can't be read; differing
-    dimensions count as not-exact. The exact-match path is a single C-level
+    Returns ``(bit_exact, first_diff_byte, diff_byte_count, max_diff)``, where
+    ``max_diff`` is the largest difference in one sample. ``bit_exact`` is None
+    (with None diagnostics) when either raster can't be read; differing
+    dimensions count as not-exact, with no ``max_diff``. The exact-match path is a single C-level
     ``bytes`` compare (cheap); the per-byte diagnostic only runs on a mismatch."""
     ref = _read_ppm_raster(reference_path)
     dist = _read_ppm_raster(distorted_path)
     if ref is None or dist is None:
-        return (None, None, None)
+        return (None, None, None, None)
     (rw, rh, rb), (dw, dh, db) = ref, dist
     if (rw, rh) != (dw, dh) or len(rb) != len(db):
-        return (False, 0, max(len(rb), len(db)))
+        return (False, 0, max(len(rb), len(db)), None)
     if rb == db:  # fast path: most rows are bit-exact
-        return (True, None, 0)
+        return (True, None, 0, 0)
     # Mismatch is rare → vectorise the diagnostic instead of a Python byte loop.
     import numpy as np
 
     a = np.frombuffer(rb, dtype=np.uint8)
     b = np.frombuffer(db, dtype=np.uint8)
     diff = a != b
-    return (False, int(np.argmax(diff)), int(diff.sum()))
+    max_diff = int(np.abs(a.astype(np.int16) - b.astype(np.int16)).max())
+    return (False, int(np.argmax(diff)), int(diff.sum()), max_diff)
+
+
+def _read_planes(path: str) -> tuple[bytes, bytes]:
+    """Read a file an AVIF decoder wrote under ``PLANES_ARGS`` as ``(header,
+    samples)``. See ``encode_ycbcr_planes`` in harness/cpp/avif_decode_impl.hpp
+    for the format. Anything else raises: a binary built before the option
+    existed ignores it and writes a PPM, which must not pass for planes."""
+    with open(path, "rb") as f:
+        header, _, samples = f.read().partition(b"\n")
+    fields = re.fullmatch(rb"YCBCR (\d+) (\d+) (\d+) (420|422|444|400)", header)
+    if not fields:
+        raise RuntimeError(f"{path} holds no YCbCr planes; rebuild the decoders")
+    width, height, depth = (int(v) for v in fields.groups()[:3])
+    chroma_width, chroma_height = {
+        b"420": ((width + 1) // 2, (height + 1) // 2),
+        b"422": ((width + 1) // 2, height),
+        b"444": (width, height),
+        b"400": (0, 0),
+    }[fields[4]]
+    expected = width * height + 2 * chroma_width * chroma_height
+    if len(samples) != expected * (2 if depth > 8 else 1):
+        raise RuntimeError(f"{path} is truncated or has extra samples")
+    return header, samples
+
+
+def _planes_exact(
+    reference_path: str, distorted_path: str
+) -> tuple[bool, Optional[int]]:
+    """Whether two decodes hold the same YCbCr planes, and how many samples
+    differ (None when their size, depth or subsampling does)."""
+    ref_header, ref = _read_planes(reference_path)
+    header, samples = _read_planes(distorted_path)
+    if header != ref_header:
+        return (False, None)
+    if samples == ref:
+        return (True, 0)
+    import numpy as np
+
+    dtype = np.dtype("<u2" if int(header.split()[3]) > 8 else "u1")
+    diff = np.frombuffer(ref, dtype=dtype) != np.frombuffer(samples, dtype=dtype)
+    return (False, int(diff.sum()))
 
 
 def _publish_file_once(src: str, dst: str) -> None:
@@ -866,7 +922,9 @@ def _measure_one(
         #   - Lossy-input decoders (JPEG, AVIF, WebP/JXL lossy path): no source
         #     ground truth exists, so score against the *golden* (reference)
         #     decoder's PPM of the same input ("golden" basis), isolating decoder
-        #     fidelity from the encoder loss both share.
+        #     fidelity from the encoder loss both share. AVIF decoders are
+        #     judged on their YCbCr planes instead (step 3); for them these
+        #     scores only describe the conversion to RGB.
         decode_time_s: Optional[float] = None
         if task.impl.type == BenchmarkType.ENCODE:
             distorted_ppm = os.path.join(temp_dir, f"{identifier}_decoded.ppm")
@@ -888,9 +946,7 @@ def _measure_one(
                 # Lossy: the golden PPM is shared across every decoder of this input
                 # (memoized + atomically published), so it is owned by the golden
                 # cache dir, not this task — do NOT add it to temp_files.
-                reference_ppm = _golden_reference_ppm(
-                    task, golden_cache, env, identifier
-                )
+                reference_ppm = _golden_reference(task, golden_cache, env, identifier)
                 metric_basis = "golden"
         scores = _run_iqa(reference_ppm, distorted_ppm, env=env)
 
@@ -902,12 +958,39 @@ def _measure_one(
         bit_exact: Optional[bool] = None
         bit_exact_first_diff: Optional[int] = None
         bit_exact_diff_count: Optional[int] = None
+        rgb_max_diff: Optional[int] = None
         if task.impl.type == BenchmarkType.DECODE or lossless:
-            bit_exact, bit_exact_first_diff, bit_exact_diff_count = _raster_bit_exact(
-                reference_ppm, distorted_ppm
+            bit_exact, bit_exact_first_diff, bit_exact_diff_count, rgb_max_diff = (
+                _raster_bit_exact(reference_ppm, distorted_ppm)
             )
 
-        # 3. Get image dimensions from source file
+        # 3. Compare the YCbCr planes where those, not RGB, must be exact. Both
+        # sides are separate decodes, so time_s above is unaffected.
+        planes_exact: Optional[bool] = None
+        planes_diff_count: Optional[int] = None
+        judged_on_planes = task.impl.type == BenchmarkType.DECODE and (
+            decode_judged_on_planes(task.impl.format.value, metric_basis)
+        )
+        if judged_on_planes:
+            planes_path = os.path.join(temp_dir, f"{identifier}.ycbcr")
+            temp_files.append(planes_path)
+            subprocess.run(
+                shlex.split(
+                    task.cmd(planes_path, iterations=1, warmup=0, discard=False)
+                )
+                + PLANES_ARGS,
+                check=True,
+                capture_output=True,
+                text=True,
+                env=env,
+                timeout=_codec_timeout(),
+            )
+            planes_exact, planes_diff_count = _planes_exact(
+                _golden_reference(task, golden_cache, env, identifier, planes=True),
+                planes_path,
+            )
+
+        # 4. Get image dimensions from source file
         with PILImage.open(task.source_path) as img:
             width, height = img.size
         megapixels = (width * height) / 1_000_000
@@ -919,7 +1002,20 @@ def _measure_one(
         # it's caught while running (drives the per-codec deep-fix), against the
         # basis it was scored on (source for lossless, golden for lossy decode).
         be_str = ""
-        if bit_exact is False:
+        if judged_on_planes:
+            if not planes_exact:
+                what = (
+                    "size, depth or subsampling differs"
+                    if planes_diff_count is None
+                    else f"{planes_diff_count} samples differ"
+                )
+                be_str = (
+                    f" {Fore.YELLOW}[YCbCr NOT bit-exact vs golden: "
+                    f"{what}]{Style.RESET_ALL}"
+                )
+            elif rgb_max_diff:
+                be_str = f" [YCbCr bit-exact; RGB differs by up to {rgb_max_diff}]"
+        elif bit_exact is False:
             be_str = (
                 f" {Fore.YELLOW}[NOT bit-exact vs {metric_basis}: "
                 f"{bit_exact_diff_count} bytes differ]{Style.RESET_ALL}"
@@ -979,6 +1075,9 @@ def _measure_one(
             bit_exact=bit_exact,
             bit_exact_first_diff=bit_exact_first_diff,
             bit_exact_diff_count=bit_exact_diff_count,
+            rgb_max_diff=rgb_max_diff,
+            planes_exact=planes_exact,
+            planes_diff_count=planes_diff_count,
             asset_path=asset_path_out,
             source_asset=source_asset_out,
         )
@@ -1041,6 +1140,9 @@ def _measure_one(
             bit_exact=None,
             bit_exact_first_diff=None,
             bit_exact_diff_count=None,
+            rgb_max_diff=None,
+            planes_exact=None,
+            planes_diff_count=None,
             asset_path=None,
             source_asset=None,
         )
