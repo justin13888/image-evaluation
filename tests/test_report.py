@@ -10,8 +10,13 @@ Constructs small synthetic inputs and exercises:
 
 import os
 import re
+import sys
 import json
 
+import pytest
+
+from bench_lib import runner
+from bench_lib.plotting import decoder_fidelity
 from bench_lib.report import generate_report_html
 from bench_lib.summary import generate_summary
 from bench_lib.models import image_slug, slug
@@ -608,3 +613,170 @@ def test_asset_paths():
     assert da.asset_relpath() == db.asset_relpath(), (
         "decoders must share one input asset"
     )
+
+
+def _planes(width, height, depth, chroma, samples):
+    return b"YCBCR %d %d %d %d\n" % (width, height, depth, chroma) + bytes(samples)
+
+
+def test_planes_exact(tmp_path):
+    def compare(a, b):
+        (tmp_path / "a").write_bytes(a)
+        (tmp_path / "b").write_bytes(b)
+        return runner._planes_exact(str(tmp_path / "a"), str(tmp_path / "b"))
+
+    # 3x1 in 4:2:0: three luma samples, and two in each chroma plane.
+    golden = _planes(3, 1, 8, 420, [10, 11, 12, 1, 2, 3, 4])
+    assert compare(golden, golden) == (True, 0)
+    # A sample that is a newline does not end the header early.
+    newline = _planes(3, 1, 8, 420, [10] * 7)
+    assert compare(newline, newline) == (True, 0)
+    assert compare(golden, _planes(3, 1, 8, 420, [10, 11, 12, 1, 9, 3, 5])) == (
+        False,
+        2,
+    )
+    # 10-bit samples take two bytes but count once.
+    assert compare(
+        _planes(1, 1, 10, 400, [0x00, 0x01]), _planes(1, 1, 10, 400, [0xFF, 0x02])
+    ) == (False, 1)
+    # Same bytes, other shape.
+    assert compare(_planes(2, 1, 8, 400, [1, 2]), _planes(1, 2, 8, 400, [1, 2])) == (
+        False,
+        None,
+    )
+
+    # A decoder that ignores the option writes a PPM, which is not a result.
+    with pytest.raises(RuntimeError, match="no YCbCr planes"):
+        compare(golden, b"P6\n1 1\n255\nabc")
+    with pytest.raises(RuntimeError, match="truncated"):
+        compare(golden, golden[:-1])
+
+
+def _measure_fake_avif_decoder(tmp_path, monkeypatch, rgb, planes):
+    """Measure a decoder that writes ``rgb`` and ``planes`` against a golden one
+    that writes a grey pixel."""
+    from bench_lib.models import (
+        BenchmarkTask,
+        BenchmarkType,
+        ImageFormat,
+        Implementation,
+    )
+
+    def decoder(name, rgb, planes):
+        path = tmp_path / name
+        path.write_text(
+            f"#!{sys.executable}\n"
+            "import sys\n"
+            "out = sys.argv[sys.argv.index('--output') + 1]\n"
+            f"data = {planes!r} if 'planes=true' in sys.argv else {rgb!r}\n"
+            "open(out, 'wb').write(data)\n"
+        )
+        path.chmod(0o755)
+        return Implementation(
+            name=name,
+            build="cpp",
+            lang="c",
+            bin=str(path),
+            type=BenchmarkType.DECODE,
+            format=ImageFormat.AVIF,
+        )
+
+    golden = decoder(
+        "golden",
+        b"P6\n1 1\n255\n\x80\x80\x80",
+        _planes(1, 1, 8, 444, [128, 128, 128]),
+    )
+    monkeypatch.setattr(runner, "find_implementation_by_name", lambda name: golden)
+    monkeypatch.setattr(
+        runner,
+        "_run_iqa",
+        lambda *a, **k: {
+            "ssimulacra2": 99.0,
+            "iw_ssim": 1.0,
+            "psnr": 53.0,
+            "butteraugli": 0.1,
+        },
+    )
+    source = tmp_path / "source.ppm"
+    source.write_bytes(b"P6\n1 1\n255\n\x80\x80\x80")
+    encoded = tmp_path / "in.avif"
+    encoded.write_bytes(b"avif")
+    task = BenchmarkTask(
+        impl=decoder("candidate", rgb, planes),
+        params={},
+        label="quality-80",
+        input_path=str(encoded),
+        source_path=str(source),
+        iterations=1,
+        warmup=0,
+        threads=1,
+        discard_output=False,
+        measure_memory=False,
+        pin_cores=False,
+    )
+    staging = tmp_path / "staging"
+    staging.mkdir()
+    metric, status = runner._measure_one(
+        task, str(staging), dict(os.environ), runner._new_golden_cache(str(staging))
+    )
+    assert metric["error"] is None, status
+    assert [p.name for p in staging.iterdir()] == ["golden"], "temp files must go"
+    return metric, status
+
+
+def test_avif_decoder_with_its_own_rgb_conversion_is_exact(tmp_path, monkeypatch):
+    metric, status = _measure_fake_avif_decoder(
+        tmp_path,
+        monkeypatch,
+        b"P6\n1 1\n255\n\x80\x7f\x80",
+        _planes(1, 1, 8, 444, [128, 128, 128]),
+    )
+    assert metric["planes_exact"] is True
+    assert metric["planes_diff_count"] == 0
+    assert metric["bit_exact"] is False
+    assert metric["rgb_max_diff"] == 1
+    assert "NOT bit-exact" not in status
+
+
+def test_avif_decoding_defect_is_reported(tmp_path, monkeypatch):
+    # The RGB is identical, so only the planes can show the defect.
+    metric, status = _measure_fake_avif_decoder(
+        tmp_path,
+        monkeypatch,
+        b"P6\n1 1\n255\n\x80\x80\x80",
+        _planes(1, 1, 8, 444, [128, 128, 129]),
+    )
+    assert metric["planes_exact"] is False
+    assert metric["planes_diff_count"] == 1
+    assert metric["bit_exact"] is True
+    assert "YCbCr NOT bit-exact" in status
+
+
+def test_avif_decoders_are_judged_on_planes(tmp_path):
+    def row(impl, planes_exact, rgb_max_diff, psnr, img="a.png"):
+        return _decode(impl, "avif", "quality-80", 1.0, psnr, 0.1, img=img) | {
+            "bit_exact": rgb_max_diff == 0,
+            "rgb_max_diff": rgb_max_diff,
+            "planes_exact": planes_exact,
+        }
+
+    unchecked = _decode("old-decode", "avif", "quality-80", 1.0, 50.0, 0.1)
+    metrics = [
+        row("own-rgb-decode", True, 1, 60.0),
+        row("own-rgb-decode", True, 0, None, img="b.png"),
+        row("broken-decode", True, 0, None),
+        row("broken-decode", False, 0, None, img="b.png"),
+        unchecked,
+    ]
+    decoders = decoder_fidelity(metrics)
+    assert decoders["own-rgb-decode"]["bit_exact"] is True
+    assert decoders["own-rgb-decode"]["rgb_max_diff"] == 1
+    assert decoders["broken-decode"]["bit_exact"] is False
+    assert decoders["old-decode"]["bit_exact"] is None
+    assert not any(d["approx_expected"] for d in decoders.values())
+
+    generate_summary(str(tmp_path), None, metrics)
+    summary = (tmp_path / "summary.md").read_text()
+    assert "∞ (YCbCr bit-exact); RGB differs by up to 1/255" in summary
+    assert "YCbCr not bit-exact; RGB identical" in summary
+    assert "YCbCr not checked" in summary

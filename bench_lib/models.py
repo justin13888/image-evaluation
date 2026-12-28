@@ -802,11 +802,29 @@ REFERENCE_DECODERS: Dict[ImageFormats, str] = {
 #          across implementations.
 # AV1/AVIF and VP8/WebP are deliberately ABSENT: their integer inverse transforms
 # are normative, so every conformant decoder must match the reference bit-for-bit
-# and a mismatch there IS a real defect. PNG is lossless (scored vs the source,
-# not a golden decoder), so it never reaches this gate.
+# and a mismatch there IS a real defect. For AVIF that is judged on the decoded
+# YCbCr planes, not on RGB (see ``PLANE_JUDGED_DECODE_FORMATS``). PNG is lossless
+# (scored vs the source, not a golden decoder), so it never reaches this gate.
 NON_NORMATIVE_LOSSY_DECODE_FORMATS: frozenset = frozenset(
     {ImageFormat.JPEG, ImageFormat.JXL}
 )
+
+
+# Formats whose decoders are judged on the decoded YCbCr planes. AV1 fixes those
+# exactly but leaves the conversion to RGB (chroma upsampling, matrix, rounding)
+# to the application, so two correct decoders may return different RGB. The RGB
+# difference is reported next to the verdict and never decides it. Every decoder
+# listed under these formats must honour ``--param planes=true``.
+PLANE_JUDGED_DECODE_FORMATS: frozenset = frozenset({ImageFormat.AVIF})
+
+
+def decode_judged_on_planes(format: str, basis: str) -> bool:
+    """True when a decode row's correctness is its ``planes_exact`` field rather
+    than its RGB ``bit_exact`` one (a lossy decode of a
+    ``PLANE_JUDGED_DECODE_FORMATS`` format)."""
+    return basis == "golden" and format in {
+        f.value for f in PLANE_JUDGED_DECODE_FORMATS
+    }
 
 
 def decode_approx_expected(format: str, basis: str) -> bool:
@@ -817,8 +835,9 @@ def decode_approx_expected(format: str, basis: str) -> bool:
     non-normative (JPEG, JXL; see ``NON_NORMATIVE_LOSSY_DECODE_FORMATS``). A
     ``source``-basis decode (the lossless path: PNG always, the WebP/JXL lossless
     path) must always be bit-exact, as must a ``golden``-basis decode of a
-    normative format (AV1/AVIF, VP8/WebP); for those a finite PSNR is a genuine
-    failure, so this returns ``False``."""
+    normative format (AV1/AVIF, VP8/WebP), so for those this returns ``False``. A
+    finite PSNR is then a genuine failure, except where the YCbCr planes decide
+    instead (see ``decode_judged_on_planes``)."""
     if basis != "golden":
         return False
     try:
@@ -2770,8 +2789,10 @@ class BenchmarkMetrics(TypedDict):
     # What the IQA scores above are measured against: "source" for encoders (vs the
     # original image) or "golden" for decoders (vs the format's reference decoder on
     # the same input, isolating decoder fidelity from the encoder loss both share).
-    # A bit-exact decoder therefore scores ∞/identical; only approximate decode
-    # paths show a finite PSNR. "" for rows with no score.
+    # A decoder with identical RGB therefore scores ∞/identical. A finite PSNR means
+    # an approximate decode path, except in PLANE_JUDGED_DECODE_FORMATS, where a
+    # decoder with exact YCbCr planes can still differ in RGB (see planes_exact).
+    # "" for rows with no score.
     metric_basis: str
     error: Optional[str]
     type: str
@@ -2825,6 +2846,15 @@ class BenchmarkMetrics(TypedDict):
     # byte offset of the first differing sample, and the count of differing bytes.
     bit_exact_first_diff: Optional[int]
     bit_exact_diff_count: Optional[int]
+    # Largest difference in any 8-bit RGB sample (0 when bit-exact). None where
+    # bit_exact is, or when the two images differ in size.
+    rgb_max_diff: Optional[int]
+    # Whether the decoded YCbCr planes equal the golden decoder's, and how many
+    # samples differ (None when the planes differ in size, depth or subsampling).
+    # This, not bit_exact, says whether a decoder in PLANE_JUDGED_DECODE_FORMATS
+    # is correct. Both None on every other row.
+    planes_exact: Optional[bool]
+    planes_diff_count: Optional[int]
     # Bundle-root-relative paths to the images backing this data point in the
     # report gallery (see BenchmarkTask.asset_relpath / source_asset_relpath):
     # the exact encoded artifact for this result (encoder output, or — for a

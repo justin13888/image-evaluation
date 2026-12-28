@@ -60,7 +60,7 @@ The codecs agreed on opaque 8-bit photos, apart from the small decoder differenc
 
 JPEG and lossy JPEG XL allow decoders to differ slightly, so a decoder with a very high but finite PSNR is not broken. WebP and AVIF do not allow it.
 
-For AVIF, that rule covers the decoded YCbCr pixels, not the conversion to RGB that follows. We compare RGB, so a decoder that does its own conversion can be marked as not bit-exact even though it decoded correctly. `gamut-avif-decode` does this: in our check of 123 files, its YCbCr always matched libavif's, but in 53 files a few RGB samples differed by one level.
+For AVIF, that rule covers the decoded YCbCr pixels, not the conversion to RGB that follows, which the AV1 standard leaves open. So every AVIF decoder is judged on its YCbCr pixels, which must equal libavif's exactly. The largest difference in RGB is reported next to that and is not counted as an error. `gamut-avif-decode` does its own conversion: in our check of 123 files, its YCbCr always matched libavif's, but in 53 files a few RGB samples differed by one level.
 
 ## Disclosure
 
