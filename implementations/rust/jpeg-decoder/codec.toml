@@ -3,6 +3,8 @@ language = "rust"
 about = "JPEG decoder in pure Rust."
 # Whether it can use more than one, at this version and as built here.
 threads = "Yes, with little or no gain in a quick test"
+# Decoders are also given lossless JPEG files, which few programs can read.
+accepts = ["lossless-jpeg"]
 
 [[upstream]]
 crate = "jpeg-decoder"

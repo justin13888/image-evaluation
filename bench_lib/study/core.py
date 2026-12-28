@@ -31,7 +31,10 @@ from bench_lib.catalog.settings import (
     Rav1eEncode,
     SpngEncode,
     SvtAv1Encode,
+    ZenavifEncode,
     ZenjpegEncode,
+    ZenjxlEncode,
+    ZenjxlLosslessEncode,
     ZenpngEncode,
     ZenwebpEncode,
     ZenwebpLosslessEncode,
@@ -297,6 +300,12 @@ def _avif() -> list[Series]:
     libavif = series(
         "libavif-encode", LibavifEncode(quality=65, speed=6, yuv="420", tune="iq")
     )
+    zenavif = Series(
+        name="zenavif-encode",
+        settings=ZenavifEncode(quality=75.0, speed=4),
+        axis="quality",
+        values=(5, *AVIF[:-3], 75, *AVIF[-3:], 98),  # its default is 75
+    )
     svt = series("svt-av1-encode", SvtAv1Encode(quality=65, speed=6, tune="psnr"))
     return [
         *_speeds(libavif, "speed", 9, 3),
@@ -327,6 +336,26 @@ def _avif() -> list[Series]:
             0,
             3,
         ),
+        *_speeds(zenavif, "speed", 6, 2),
+        # At its usual speed, a photo of 1 megapixel already takes too long.
+        _with(
+            zenavif,
+            "chroma-420",
+            "With less colour detail, like the other AVIF encoders here, and speed 6",
+            settings={"chroma": "420", "speed": 6},
+        ),
+        _with(
+            zenavif,
+            "tune-still-image",
+            "SVT-AV1's mode for still images, with 4:2:0 like there, and speed 6",
+            settings={"tune": "still-image", "chroma": "420", "speed": 6},
+        ),
+        _with(
+            zenavif,
+            "backend-ravif",
+            "With its other encoder, a fork of rav1e",
+            settings={"backend": "ravif"},
+        ),
         _lossless(
             "libavif-lossless-encode",
             LibavifEncode(quality=100, speed=6, yuv="444", matrix="identity"),
@@ -338,6 +367,12 @@ def _avif() -> list[Series]:
             GamutAvifEncode(lossless=True, effort=2),
             "effort",
             range(4),
+        ),
+        _lossless(
+            "zenavif-lossless-encode",
+            ZenavifEncode(lossless=True, color="rgb", speed=4),
+            "speed",
+            (10, 8, 6, 4, 2, 1),
         ),
     ]
 
@@ -366,6 +401,18 @@ def _jxl() -> list[Series]:
             "effort",
             "2",
             "6",
+        ),
+        *_speeds(
+            series("zenjxl-encode", ZenjxlEncode(distance=1.0, effort=7)),
+            "effort",
+            4,
+            9,
+        ),
+        _lossless(
+            "zenjxl-lossless-encode",
+            ZenjxlLosslessEncode(effort=7),
+            "effort",
+            range(1, 10),
         ),
         _lossless(
             "libjxl-lossless-encode",
@@ -432,8 +479,10 @@ def _effort(series: list[Series]) -> Effort:
         "svt-av1-encode": ("speed", (10, 8, 6, 4, 2, 0)),
         "rav1e-encode": ("speed", (10, 8, 6, 4, 2, 0)),
         "gamut-avif-encode": ("effort", (0, 1, 2, 3)),
+        "zenavif-encode": ("speed", (10, 8, 6, 4, 2, 1)),
         "libjxl-encode": ("effort", (1, 3, 5, 7, 9)),
         "gamut-jxl-encode": ("effort", (1, 3, 5, 7, 9)),
+        "zenjxl-encode": ("effort", (1, 3, 5, 7, 9)),
         "jixel-encode": ("effort", tuple("1234567")),
         "libwebp-encode": ("method", (0, 2, 4, 6)),
         "gamut-webp-encode": ("method", (0, 2, 4, 6)),

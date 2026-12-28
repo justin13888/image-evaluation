@@ -1,0 +1,430 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+jxl-encoder = "0.4.1"
+zenjxl = "0.3.0"
+
+[about.jxl-encoder]
+release = "0.4.1"
+license = "AGPL-3.0-only OR LicenseRef-Imazen-Commercial"
+
+[about.zenjxl]
+release = "0.3.0"
+license = "AGPL-3.0-only OR LicenseRef-Imazen-Commercial"
+
+[items.EncoderStrategy]
+code = "pub enum EncoderStrategy { Libjxl, LeanFaster, #[default] Zenjxl, Aggressive, #[doc(hidden)] Custom(Box<EncoderImprovementsCustom>), }"
+doc = """Encoder behaviour bundle controlling which of our W44-* improvements over libjxl reference are active. **Default**: [`EncoderStrategy::Zenjxl`] — the production bundle we ship today. Equivalent to leaving every `with_*_hint` setter at its current default value. Set via [`crate::LossyConfig::with_strategy`] or [`crate::LosslessConfig::with_strategy`]. Lossless currently gates tree self-repair and the large-image bucket reduction; full lossless byte parity with libjxl v0.12 is not established. Individual `LossyConfig::with_*_hint` setters called AFTER `with_strategy` override the matching field on the resolved [`EncoderImprovementsCustom`]; this mirrors the `with_perceptual_optimizations(false).with_gaborish(true)` precedence pattern. **Variants**: - [`Self::Libjxl`] — strict libjxl-parity bundle. Disables every Section B content-aware lift, flips the Section A effort-gate divergences (`cfl_two_pass`, `try_dct64`, `epf_dynamic_sharpness`), and deliberately re-enables the Section D `BlockCtxMap` 15-cluster default (intentionally re-introduces the regression that KNOWN-BUG cluster describes — the point IS act exactly like libjxl, regressions and all). - [`Self::LeanFaster`] — drops the heavy per-image content gates (W22-1 screenshot lift, W44-65/68/123 DCT64/DCT32 admission, W44-105/107/108 buttloop chain, W44-109 adaptive-quant chain, W44-117/118/120 EPF chain, W44-34/35 smooth-photo DCT64). Keeps the photo-class entropy-mul lowering (cheap table swaps) and our effort-gate values. Faster encode without the heavy gates. - [`Self::Zenjxl`] — production default. `impl Default` returns this. Every Section B gate auto-fires per documented discriminator. - [`Self::Aggressive`] — currently equivalent to `Zenjxl` after W44-124's auto-discriminator obsoleted the previous "flip W44-123 globally" behaviour. Kept as a forward-compatible slot for the next opt-in chunk with a too-narrow auto-discriminator. - [`Self::Custom`] — caller picks every dial individually via [`EncoderImprovementsCustom`]. Includes the perf-dispatch policies (`EpfDispatch`, `PixelLossDispatch`, `SinglePassEntropyDispatch`, `PatchesDispatch`) absorbed as direct fields."""
+setting = false
+
+[items."LosslessConfig::default"]
+code = "impl Default for LosslessConfig { fn default() -> Self { Self::with_effort_level(7) } }"
+setting = false
+
+[items."LosslessConfig::new"]
+code = "pub fn new() -> Self { Self::default() }"
+doc = "Create a new lossless config with defaults (effort 7)."
+setting = false
+
+[items."LosslessConfig::with_ans"]
+code = "pub fn with_ans(mut self, enable: bool) -> Self"
+doc = "Enable/disable ANS entropy coding (default: true)."
+
+[items."LosslessConfig::with_auto_delta_frames"]
+code = "pub fn with_auto_delta_frames(mut self, enable: bool) -> Self"
+doc = 'Opt-in: enable automatic delta-frame mode selection for multi-frame animation encodes (A1 audit "Animation" — Skip / delta frame encoding). See the field doc on [`auto_delta_frames`][Self::auto_delta_frames] for the full rollout plan. Chunk 1 POC scope: one heuristic — identical-frame short-circuit using [`BlendMode::Add`] over a 1×1 zero-pixel crop. Chunk 2 will add the full trial-encode loop (`Regular` vs `Add(prev)` vs `Blend(prev)`). Default `false` — no hash-locked bitstream changes at default.'
+
+[items."LosslessConfig::with_buffering"]
+code = "pub fn with_buffering(mut self, mode: Buffering) -> Self"
+doc = "Set the input/output buffering policy (streaming refactor scaffolding, jxl-encoder#11). Mirrors libjxl `cjxl --buffering -1..3`. See [`Buffering`] for variant semantics and the chunk schedule. **Chunk 1: no dispatch is wired** — every variant currently routes through the existing one-shot path, so output bytes are identical regardless of which `Buffering` value is selected. Chunks 2-7 land the per-DC-group split, the buffered-output streaming path (libjxl level 2), the seekable streaming-output path (libjxl level 3), and the lossless mirror."
+
+[items."LosslessConfig::with_container_mode"]
+code = "pub fn with_container_mode(mut self, mode: ContainerMode) -> Self"
+doc = "Container-wrap policy. Mirrors libjxl `cjxl --container 0|1`. Default [`ContainerMode::Auto`] wraps the codestream only when metadata is attached or the codestream level requires it. See [`ContainerMode`] for the per-variant semantics."
+
+[items."LosslessConfig::with_effort"]
+code = "pub fn with_effort(mut self, effort: u8) -> Self"
+doc = "Set effort level (1–12). Higher effort = slower, better compression. This adjusts all effort-dependent defaults: - **e1–3**: Huffman encoding - **e4–6**: + ANS entropy coding - **e7**: + content-adaptive tree learning, LZ77 RLE - **e8**: + LZ77 greedy hash chain - **e9–13**: + LZ77 optimal (Viterbi DP) **e10** aligns with libjxl e10 (kGlacier): the MA-tree split threshold drops 89 → 75, admitting more splits (its other modular additions — global MA tree, per-leaf predictor search, no chunked encoding — our e9 already does). **e11/e12/e13 are our extensions** beyond libjxl (RFC#45 pick #1, renumbered +1 by the 2026-08-29 ladder shift): multi-seed tree learning fans out 2/16/16 seeded runs, and e11+ supersets libjxl e11 with the TectonicPlate per-image config trial — the whole frame is re-encoded under ~22 modular header/transform configurations (palette, channel-compact, group size, predictor, patches, sample density) at e10 search effort, the winner re-encoded at the full tier profile, smallest stream wins. Caller-explicit knobs are pinned across trials; streaming ([`LosslessEncoder`]) skips the trial (whole-image only), and explicit [`SectionedTrees::On`]/`Hybrid` skips it too. Bitstreams remain 100% spec-valid (djxl / jxl-rs / jxl-oxide decode unchanged). **WARNING — e6→e7 cliff** (#23): tree learning at e7 dominates the time profile and is significantly slower than e6 (a single 1024×683 illustration measured ~28× slower at e7 vs e3 for a ~38% size win). Picking e7 as a default silently pays this cost; for batch / interactive workloads where time matters more than the last 5-10% of size, e6 is often the better trade. Re-evaluate when the tree-learning sample budget gets a tunable knob. Individual `with_*()` calls after `with_effort()` override these defaults."
+
+[items."LosslessConfig::with_fast_decode"]
+code = "pub fn with_fast_decode(mut self) -> Self"
+doc = "Shape the bitstream for the fastest lossless *decoding*. Every channel is coded with one fixed Gradient predictor and no MA tree, using prefix (Huffman) codes without LZ77, patches or squeeze. The output is an ordinary conformant JPEG XL codestream that every decoder reads; decoders that special-case a single-leaf tree with prefix codes decode it fastest. Set the effort, palette and RCT options as usual. Measured 2026-10-01 on four CLIC 2025 photos (M4 Pro, zenjxl-decoder with its fused prefix-code fast path, single thread): ~132 MP/s, versus ~52 MP/s for the same decoder on libjxl effort-1 files. Files were ~3% larger than the same settings with ANS and ~17% smaller than PNG. This sets the same overrides as `with_ans(false)`, `with_tree_learning(false)`, `with_modular_predictor(Some(5))`, `with_lz77(false)`, `with_patches(false)` and `with_squeeze(false)`; calling any of those afterwards replaces the corresponding choice."
+
+[items."LosslessConfig::with_faster_decoding"]
+code = "pub fn with_faster_decoding(mut self, tier: u8) -> Self"
+doc = "Bias the modular encode toward simpler bitstreams that decode faster, at the cost of compression. Mirrors libjxl `cjxl --faster_decoding 0..4` ([`cparams.decoding_speed_tier`][libjxl-cparams]). Values are clamped to `0..=`[`MAX_FASTER_DECODING`]. The default `0` keeps the existing behaviour (no speed bias). Per-tier effect on the modular path ([libjxl `enc_modular.cc:469-516`][libjxl-modular], [`enc_frame.cc:340`][libjxl-frame]). Every tier `t >= 1` also raises the tree-split threshold by `10 * t`. - `1`: no Weighted predictor or WP-error property in the MA tree. Below effort 10 the leaves use Gradient only (libjxl's lossless predictor set there is {Weighted, Gradient}); from effort 10 every other predictor stays available. Previous-channel properties are left out (libjxl only uses them with `-E`), and a split on the channel or group id replaces a better split costing up to 0.5% less (`fast_decode_multiplier = 1.005`). - `2`: tier 1 with a 1.5% static-split margin, no patches, and `modular_group_size_shift = 0` (small groups for multithreaded decode). libjxl also caps the histogram count at 12; this encoder does not. - `3`: the tree uses the Gradient predictor and splits only on the gradient property, which decoders can evaluate with one table lookup per sample (libjxl `kGradientOnly`). - `4`: the tree splits only on the channel and group id, so every group decodes as one Gradient leaf with its own histograms; LZ77 and the e1-e6 integer tree lift are off. libjxl learns no tree here but keeps one single-leaf tree per group, and keeps LZ77. LZ77 stays enabled at tiers 1-3, as in libjxl. Measured 2026-10-02 (M4 Pro, effort 7, two 2048x1358 photos, single-threaded zenjxl-decoder; bytes and MP/s, cjxl v0.12 in brackets): tier 0 3,873,677 / 8.6 (3,906,277 / 10.0); tier 1 3,969,394 / 13.1 (3,941,743 / 14.3); tier 2 4,036,728 / 16.4 (4,023,115 / 17.1); tier 3 4,322,665 / 39.7 (4,461,635 / 45.6); tier 4 4,496,299 / 56.1 (4,778,313 / 58.8). [libjxl-cparams]: https://github.com/libjxl/libjxl/blob/main/lib/jxl/enc_params.h [libjxl-modular]: https://github.com/libjxl/libjxl/blob/main/lib/jxl/enc_modular.cc [libjxl-frame]: https://github.com/libjxl/libjxl/blob/main/lib/jxl/enc_frame.cc"
+
+[items."LosslessConfig::with_force_rct"]
+code = "pub fn with_force_rct(mut self, rct: Option<crate::modular::rct::RctType>) -> Self"
+doc = "Force a specific Reversible Color Transform colorspace, skipping the per-effort RCT search. Mirrors libjxl's `cparams.colorspace`. Use cases: - Known-best RCT for a specific content class (e.g. `RctType::YCOCG` for screenshots) — saves the search cost without losing quality on average. - Reproducibility / determinism (skip search variability). - Picker output: when an offline sweep has identified the best RCT for a feature signature, the runtime picker can dial it directly. `None` (default) keeps the per-effort search. `Some(rct)` applies the given RCT directly without evaluating others. Common values: [`crate::modular::rct::RctType::YCOCG`] (libjxl default fallback, 6), [`crate::modular::rct::RctType::NONE`] (no transform, 0), [`crate::modular::rct::RctType::SUBTRACT_GREEN`] (G-R / G-B decorrelation, 3)."
+
+[items."LosslessConfig::with_internal_params"]
+code = "pub fn with_internal_params(mut self, params: crate::effort::LosslessInternalParams) -> Self"
+doc = "Apply picker / sweep override knobs scoped to the **lossless (modular)** encode path. Each `Some(_)` field on the supplied [`crate::effort::LosslessInternalParams`] overrides the corresponding effort-derived default; `None` fields keep the default. Per-knob public setters (`with_lz77_method`, `with_squeeze`, …) called after this still take precedence on the few knobs they cover. The type system enforces mode-correctness: lossy-only knobs (AC strategy gates, CfL, cost-model constants) live on [`crate::effort::LossyInternalParams`] and cannot be passed here. **Requires the `__expert` cargo feature.** Not stable; the underlying field set may grow additively between minor versions."
+
+[items."LosslessConfig::with_keep_invisible"]
+code = "pub fn with_keep_invisible(mut self, keep: bool) -> Self"
+doc = "Preserve or drop RGB samples in fully-transparent (alpha=0) pixels. Mirrors libjxl `cparams.keep_invisible` + the lossless branch of `SimplifyInvisible` (`enc_frame.cc:511`, `enc_frame.cc:1588-1597`). - `true` (**default**) — preserve all RGB bytes exactly. Encoded output is bit-exact RGBA. Matches libjxl default for lossless (`ApplyOverride(kDefault, IsLossless()) == true`, i.e. simplify pass does **not** run). - `false` — overwrite RGB with `0` wherever alpha=0 before the modular encoder sees the channel. Decoded *visible* pixels stay bit-exact; only data no decoder will display changes. Lets modular's predictor + LZ77 compress long zero runs for **5–20 % smaller files on sprites / UI assets / icons** with large transparent regions; near-zero overhead on photos with mostly-opaque alpha (single linear scan to detect any invisible pixel). No-op when: - the input layout has no alpha channel (Rgb8, Bgr8, Gray8, Rgb16, Gray16, RgbLinearF32, GrayLinearF32, …); - the alpha channel is fully opaque (no pixel has alpha=0); - the request signals premultiplied alpha — alpha=0 pixels already hold RGB=0 by construction, so zeroing is redundant."
+
+[items."LosslessConfig::with_limits"]
+code = "pub fn with_limits(mut self, limits: &Limits) -> Self"
+doc = "Attach resource limits to this lossless encode. Lossless limits previously arrived only through [`crate::EncodeRequest::with_limits`], so any entry point that does not build an `EncodeRequest` ran on defaults with no way for the caller to tighten them. [`Self::encode_planar_int`] is exactly such an entry point, which meant the wide-integer path — the one that accepts up to 31-bit samples and therefore the widest inputs in the API — was the least constrainable."
+
+[items."LosslessConfig::with_lossy_palette"]
+code = "pub fn with_lossy_palette(mut self, enable: bool) -> Self"
+doc = "Enable/disable lossy delta palette (default: false). When enabled, uses quantized palette with delta entries and error diffusion for near-lossless encoding. This is NOT pixel-exact — it trades some color accuracy for significantly smaller files on images with many colors. Matching libjxl's modular lossy palette mode."
+
+[items."LosslessConfig::with_lz77"]
+code = "pub fn with_lz77(mut self, enable: bool) -> Self"
+doc = "Enable/disable LZ77 backward references on modular token streams. Default follows the effort schedule (on at effort >= 7). **Currently inert on the lossless modular path** (jxl-encoder#69): the global-tree + per-group-section design cannot apply LZ77 to the combined stream without a histogram mismatch — the global ANS code would include LZ77 symbols the per-group sections don't emit (see the deliberate drop in `modular/section.rs`) — so the section writer ignores the flag. ICC payload compression and the squeeze multi-group path do honor LZ77. Toggling this does not change lossless output bytes today."
+
+[items."LosslessConfig::with_lz77_method"]
+code = "pub fn with_lz77_method(mut self, method: Lz77Method) -> Self"
+doc = "Set the LZ77 match-search method. Default follows the effort schedule (Rle at effort <= 7, Greedy at e8, Optimal at e9+). Only meaningful where LZ77 is actually applied — see [`Self::with_lz77`] for the lossless-path caveat (jxl-encoder#69): on that path this is stored but unused today."
+
+[items."LosslessConfig::with_mode"]
+code = "pub fn with_mode(mut self, mode: EncoderMode) -> Self"
+doc = "Set encoder mode (default: [`EncoderMode::Reference`]). `Reference` matches libjxl's algorithm choices for comparable output. `Experimental` enables encoder-specific improvements."
+
+[items."LosslessConfig::with_modular_channel_colors_global_percent"]
+code = "pub fn with_modular_channel_colors_global_percent(mut self, p: Option<f32>) -> Self"
+doc = "Override the global channel-colours percentage cap (CLI passthrough — mirrors libjxl `cjxl --modular_channel_colors_global_percent`). `None` (default) keeps the built-in `crate::modular::palette::CHANNEL_COLORS_PERCENT` (95.0). `Some(p)` for `p in 0.0..=100.0` overrides. Values outside that range are clamped silently. Encoder-side wiring is queued follow-on work."
+
+[items."LosslessConfig::with_modular_channel_colors_group_percent"]
+code = "pub fn with_modular_channel_colors_group_percent(mut self, p: Option<f32>) -> Self"
+doc = "Override the per-group channel-colours percentage cap (CLI passthrough — mirrors libjxl `cjxl --modular_channel_colors_group_percent`). `None` (default) keeps the libjxl default (80.0). `Some(p)` for `p in 0.0..=100.0` overrides. Values outside that range are clamped silently. Encoder-side wiring is queued follow-on work."
+
+[items."LosslessConfig::with_modular_group_size"]
+code = "pub fn with_modular_group_size(mut self, shift: Option<u8>) -> Self"
+doc = "Sets the modular group-size knob (libjxl `cjxl -g 0..3`, [`cparams.modular_group_size_shift`][libjxl-cparams]). The value is the `group_size_shift` signalled in the frame header, mapping to a group dimension of `128 << shift` pixels: | `shift` | group dim | |---------|-----------| | `0` | 128 | | `1` | 256 (default) | | `2` | 512 | | `3` | 1024 | `None` (default) keeps the current 256-pixel partitioning so bitstreams are byte-identical to before this knob existed. `Some(n)` for `n > 3` is clamped to `3` by the encoder; values outside `0..=3` are not representable in the 2-bit `group_size_shift` field. **What this affects:** the modular (lossless) encoder's group partitioning + the frame-header signal that tells the decoder what group dimension to use. Smaller groups (`-g 0`, 128 px) give a denser TOC and more parallel decode at the cost of per-group entropy-coder overhead. Larger groups (`-g 2`/`-g 3`) reduce TOC + global-state overhead and can compress better on small/medium images that would otherwise be split into many near-empty 256-px groups, at the cost of less parallelism on the decode side. **What this does NOT affect:** VarDCT (lossy) encoding. libjxl and this encoder both fix VarDCT groups at 256 pixels; the `group_size_shift` field is only emitted when the frame `encoding == Modular`. [libjxl-cparams]: https://github.com/libjxl/libjxl/blob/main/lib/jxl/enc_params.h"
+
+[items."LosslessConfig::with_modular_nb_prev_channels"]
+code = "pub fn with_modular_nb_prev_channels(mut self, n: Option<i32>) -> Self"
+doc = """Override the previous-channel context-properties limit (CLI passthrough — mirrors libjxl `cjxl -E` / `--modular_nb_prev_channels`). `None` (default) keeps the effort-derived behaviour. `Some(n)` for `n in 0..=11` would cap the count of additional previous-channel properties offered to the MA tree learner. `Some(-1)` mirrors libjxl's "use default" sentinel. Stored on the config; tree-learning wiring is queued follow-on work — our current learner does not consume previous-channel properties."""
+
+[items."LosslessConfig::with_modular_palette_colors"]
+code = "pub fn with_modular_palette_colors(mut self, n: Option<i64>) -> Self"
+doc = "Override the palette-transform colour cap (CLI passthrough — mirrors libjxl `cjxl --modular_palette_colors`). `None` (default) keeps the built-in `crate::modular::palette::MAX_PALETTE_COLORS` (1024). `Some(0)` disables palette detection. `Some(n)` for `n > 0` caps the palette-colour search. Consumed on BOTH lossless paths (issue #69 item 2): the single-group palette writer and the multi-group full-image palette gate in `modular/frame.rs` (nc >= 2; single-channel palette is ChannelCompact's domain and is governed by the channel-colours knobs instead)."
+
+[items."LosslessConfig::with_modular_predictor"]
+code = "pub fn with_modular_predictor(mut self, p: Option<u8>) -> Self"
+doc = "Force a fixed modular predictor (CLI passthrough — mirrors libjxl `cjxl -P` / `--modular_predictor`). `None` (default) lets the MA tree learner pick. `Some(n)` for `n in 0..=13` corresponds to `crate::modular::Predictor` variants `Zero..Average4` (see the enum in `jxl-encoder/src/modular/predictor.rs`). `Some(15)` is libjxl's `Variable` meta-mode — falls through to the per-leaf ID3 tree learner. `Some(14)` is libjxl's `Best` slot, which we repurpose as **RIGED** (Sharma 2018, Resolution- Independent Gradient-aware Edge Detection): the tree learner is replaced with a hand-crafted 3-leaf gradient-aware MA tree switching between `Top`/`Left`/`Average((W+N)/2)` per pixel based on `|NW - W|` and `|W - WW|` thresholds. Encoder-only meta-mode — the wire bitstream uses only spec-conformant predictors and properties, so any JXL decoder rounds-trips pixel-exact. See `crate::modular::tree::riged_tree` for the tree shape. Values outside `0..=15` are clamped silently."
+
+[items."LosslessConfig::with_patches"]
+code = "pub fn with_patches(mut self, enable: bool) -> Self"
+doc = "Enable/disable patches (dictionary-based repeated pattern detection). Default per the effort schedule: true at effort >= 5. **Not yet consumed by the lossless modular path** (jxl-encoder#69): the patch-dictionary search currently runs only on the VarDCT pipeline, so this flag is stored for API-surface parity and takes effect the day lossless patch detection lands. Toggling it does not change lossless output bytes today."
+
+[items."LosslessConfig::with_sectioned_trees"]
+code = "pub fn with_sectioned_trees(mut self, mode: SectionedTrees) -> Self"
+doc = "Sectioned local-tree mode selection — see [`SectionedTrees`]. Additive knob (imazen/jxl-encoder#96); `Auto` is the default and keeps ordinary encodes byte-identical."
+
+[items."LosslessConfig::with_small_image_fallback_override"]
+code = "pub fn with_small_image_fallback_override(mut self, val: Option<bool>) -> Self"
+doc = "Override the small-image parallel-tree-learning fallback gate. See [`Self::small_image_fallback_override`]. `None` (the default) keeps the gate **OFF** — the bench data gathered during landing of this knob (paired 10× on top of chunk-3c `79ff70ed`) showed the audit-claimed +0.85% cb5e202 regression no longer reproduces (def 255.74 ms vs nofallback 254.73 ms, median Δ -0.40% at 0.26 MP × e7 × 8T). The cache is at parity or slightly winning across all measured cells. The infrastructure stays in place behind this opt-in for future investigation if the regression re-emerges. `Some(true)` forces the auto-gate ON (flips the fallback for inputs below 1 MP AT EFFORT ≤ 7). `Some(false)` forces the gate OFF regardless of size/effort (same as `None`). Intended for sweep harnesses + A/B benches; not stable."
+
+[items."LosslessConfig::with_smart_fanout"]
+code = "pub fn with_smart_fanout(mut self, on: bool) -> Self"
+doc = "Opt-in: enable per-image smart-fanout for parallel tree learning. When enabled, the encoder re-tunes the rayon fanout depth / recursion floor / root threshold for the input image's pixel count. See [`crate::effort::EffortProfile::adapt_to_image`] for the rule. **Bitstream-equivalent** — the tree topology is determined by the samples, not the build order, so output bytes are identical with the smart-fanout knob on or off. This is purely a wall-clock knob. Not stable; the rule may change in patch releases as the sweep-correlation evidence grows."
+
+[items."LosslessConfig::with_squeeze"]
+code = "pub fn with_squeeze(mut self, enable: bool) -> Self"
+doc = "Enable/disable squeeze (Haar wavelet) transform (default: false). Squeeze is disabled by default because tree learning provides better compression on both photos and screenshots. Squeeze can still be enabled via `.with_squeeze(true)` for experimentation. **MEASURED: ALWAYS LARGER OUTPUT** — squeeze+tree vs tree-only: +14.7 % on 1024² CLIC photos, +62 % on screenshots (imac_dark). Its purpose is progressive decoding, not compression; enable only when progressive lossless decode is the requirement."
+
+[items."LosslessConfig::with_strategy"]
+code = "pub fn with_strategy(mut self, strategy: EncoderStrategy) -> Self"
+doc = "Select the divergence bundle for this lossless encode. Zen strategies retain cost-based tree self-repair and the large-image tree-bucket reduction. Zenjxl and Aggressive also compare lossless LZ77 candidates by coded size at effort 8+ with Greedy/Optimal; LeanFaster avoids that extra work. [`EncoderStrategy::Libjxl`] disables all three. [`EncoderStrategy::Custom`] controls them individually through the shared registry. Other modular divergences remain: this does not promise byte-exact lossless output matching libjxl v0.12."
+
+[items."LosslessConfig::with_threads"]
+code = "pub fn with_threads(mut self, threads: usize) -> Self"
+doc = "Set thread count for parallel encoding. - `0` (default): use the ambient rayon pool. The caller can control thread count by wrapping the encode call in `pool.install(|| ...)`. - `1`: force sequential encoding (no rayon). - `N >= 2`: create a dedicated N-thread pool for this encode. Requires the `parallel` feature. When `parallel` is not enabled, this value is ignored and encoding is always sequential."
+
+[items."LosslessConfig::with_tree_learning"]
+code = "pub fn with_tree_learning(mut self, enable: bool) -> Self"
+doc = "Enable/disable content-adaptive tree learning (default: from the effort profile — on at e7+). Explicitly calling this (either way) also opts out of the automatic 16-bit e5/e6 budgeted-tree lift (issue #72)."
+
+[items."LosslessConfig::with_tree_learning_sample_fraction"]
+code = "pub fn with_tree_learning_sample_fraction(mut self, f: f32) -> Self"
+doc = """Override the tree-learning pixel sampling fraction (refs #23). Tree learning at e7 walks a fraction of the image's pixels to build the per-context histogram used for split selection. The effort-derived defaults are roughly: | effort | sample fraction | |-------:|----------------:| | ≤4 | 0.15 | | 5 | 0.25 | | 6 | 0.35 | | 7 | 0.50 | | 8 | 0.55 | | ≥9 | 0.65 | Sampling more pixels = better tree quality (smaller files) but linearly more time. e7 is the cliff in #23 because tree learning *first* turns on there; lowering the sample fraction at e7 gives a smoother time/size trade between e6 (no tree) and e7-default (tree at 0.5). # Calibrated values for e7 Sweep on 5 real photos (0.26 / 1.05 / 4.19 MP), single-thread release build, source data `benchmarks/lossless_e7_sample_fraction_sweep_2026-05-15.tsv`: | fraction | bytes vs e7 default | encode time vs e7 default | |---------:|--------------------:|--------------------------:| | 0.10 | +0.40 to +2.30 % | -60 to -69 % | | 0.15 | +0.36 to +1.43 % | -54 to -61 % | | 0.20 | -0.01 to +1.43 % | -48 to -55 % | | 0.25 | +0.11 to +1.12 % | -29 to -41 % | | 0.35 | +0.14 to +0.88 % | -18 to -30 % (≤1 MP) | | 0.50 | baseline (0 %) | baseline | **Recommendation**: start at `f = 0.25` for an "e7-lite" tier — average -36 % wall-clock and ≤ +0.6 % bytes on photos. Use `0.10..=0.20` for the most aggressive "fast e7" trade (size regresses up to ~2 % on small images, but encode-time drops ~50–70 %). Range `[0.0, 1.0]`; `f.clamp(0.0, 1.0)` is applied so a stray caller can't trip the validator. No-op when `tree_learning` is disabled. Effective sampling is **stride-quantized**: the gather walks every k-th pixel with `k = ceil(1 / f)`, so `f` rounds down to the nearest `1/k` — 0.65 and 0.55 sample 1-in-2 exactly like 0.5, and 0.4 samples 1-in-3 like 1/3. Every fraction in the table above lands on a distinct stride; overrides in `(0.5, 1.0)` are byte-identical to 0.5 (jxl-encoder#69)."""
+
+[items."LossyConfig::from_quality"]
+code = "pub fn from_quality(quality: Quality) -> core::result::Result<Self, EncodeError> { let distance = quality.to_distance()?; Ok(Self::new(distance)) }"
+doc = "Create from a [`Quality`] specification."
+setting = false
+
+[items."LossyConfig::new"]
+code = "pub fn new(distance: f32) -> Self { Self::new_with_effort(distance, 7) }"
+doc = "Create with butteraugli distance (1.0 = high quality). Default effort 7."
+setting = false
+
+[items."LossyConfig::with_adaptive_gaborish"]
+code = "pub fn with_adaptive_gaborish(mut self, enable: bool) -> Self"
+doc = "Enable EX-J13 — per-tile contrast-adaptive gaborish kernel strength (default: `false`). When enabled, the encoder samples local Laplacian contrast per 16×16 tile on the Y (luma) channel and modulates the 5×5 sharpening kernel's strength multiplier in `[0.8, 1.0]` — the libjxl-faithful baseline `mul = 1.0` on edges/text, gentler `mul ≈ 0.8` on smooth regions. X (red-green) and B (blue) keep `mul = 1.0`. The bias below the baseline is deliberate: pushing `mul > 1.0` over-sharpens natural content and blows up AC coefficient energy with no perceptual win the decoder's fixed 3×3 inverse blur can recover. **Encoder-only.** The decoder always applies the same fixed 3×3 inverse Gabor blur; any adaptive sharpening must be pre-baked into the post-Gab samples. Bitstream-compatible with all conformant decoders. Silent gate: when [`Self::with_gaborish`] is `false` (or the `effective_gaborish()` distance/speed-tier gates disable gab), this flag is also a no-op."
+
+[items."LossyConfig::with_alpha_distance"]
+code = "pub fn with_alpha_distance(mut self, d: Option<f32>) -> Self"
+doc = "Set a separate butteraugli distance for the alpha extra channel (CLI passthrough — mirrors libjxl `cjxl --alpha_distance`). `None` (default) and `Some(0.0)` keep the lossless alpha path (gradient predictor + LZ77 RLE). `Some(d)` with `d > 0.0` engages the lossy alpha pipeline: an integer pixel quantizer derived from libjxl's no-squeeze formula (`enc_modular.cc:973-1027`) snaps each alpha pixel to the nearest multiple of `q` and the decoder reconstructs via the modular-tree leaf's `(mul_log, mul_bits)` multiplier. `d` is clamped to `[0.01, 25.0]` (matches libjxl `encode.cc:1552`). Applies per-channel: with a mixed-extras frame (alpha + depth / spot color / selection mask / ...) only the alpha-typed extras take this `q`; all other types stay lossless until per-channel `ec_distance` is wired through the public API (libjxl `cparams.ec_distance[i]`). Sample yields at 8-bit alpha: `d=1.0` → `q=1` (still lossless), `d=2.0` → `q=3`, `d=10.0` → `q=15`."
+
+[items."LossyConfig::with_alpha_squeeze"]
+code = "pub fn with_alpha_squeeze(mut self, on: bool) -> Self"
+doc = "Encode a single alpha extra using squeeze bands and the v0.12 responsive=1 per-band quantizers. Default `false`. This engages when [`Self::with_alpha_distance`] is positive and the image has a nonconstant alpha channel. Single- and multi-group pixel requests are supported. A lossless alpha distance, absent alpha or constant alpha retains the ordinary extra-channel writer. An engaged request with additional extras is rejected; shifted VarDCT extras also remain unsupported. The streaming pixel API uses the same request pipeline. Animation forwards both alpha controls to its per-frame writer; positive alpha distance uses integer alpha coding for float layouts as it does for still images. Lossless alpha retains its exact representation. See [`Self::with_alpha_distance`] for the distance selection."
+
+[items."LossyConfig::with_already_downsampled"]
+code = "pub fn with_already_downsampled(mut self, already: bool) -> Self"
+doc = "Tell the encoder the input is **already** at the post-resampling resolution; the encoder should write the matching `upsampling` factor in the bitstream but skip the internal downsample step. Mirrors libjxl's `cparams.already_downsampled`. Use case: the caller has a GPU pipeline that already produced a downsampled image at the target encode resolution, and wants the encoder to honour it (write `upsampling=N`, decoder upsamples on the way out, file header advertises original dims = `input_dims * N`). Without this flag, `with_resampling(N)` would downsample the input *again*. Spatial resampling is supported by the Full444 still/streaming path. Animation and optional subsampled coefficient paths reject factors above one. No-op when `effective_resampling() == 1`. Pair with [`Self::with_resampling`]; pass the **already downsampled** dimensions to [`crate::api::EncodeRequest`] — the file header will advertise `dims * N` as the original size. Because the encoder never sees the original, `dims * N` is the only size it can advertise: an original with a dimension not divisible by `N` (downsampled as `ceil(dim / N)`) decodes to the next multiple of `N` on that axis. Let the encoder downsample (leave this `false`) when the exact source size matters — that path advertises the true source size for any dimensions (imazen/jxl-encoder#45, #101). libjxl's `already_downsampled` carries the same odd-size caveat (`enc_frame.cc:431`)."
+
+[items."LossyConfig::with_ans"]
+code = "pub fn with_ans(mut self, enable: bool) -> Self"
+doc = "Enable/disable ANS entropy coding (default: true)."
+
+[items."LossyConfig::with_auto_delta_frames"]
+code = "pub fn with_auto_delta_frames(mut self, enable: bool) -> Self"
+doc = 'Opt-in: enable automatic delta-frame mode selection for multi-frame animation encodes (A1 audit "Animation" — Skip / delta frame encoding). See the field doc on [`auto_delta_frames`][Self::auto_delta_frames] for the full rollout plan. Chunk 1 POC scope: one heuristic — identical-frame short-circuit using [`BlendMode::Add`] over a 1×1 zero-pixel crop. Chunk 2 will add the full trial-encode loop. Default `false` — no hash-locked bitstream changes at default. Lossy path: the chunk 1 heuristic is wired but the lossy pipeline reconstructs from the already-quantised reference frame, not the original pixels — the residual semantics are only safe when the per-frame quantisation is locked. Treat `with_auto_delta_frames(true)` on [`LossyConfig`] as experimental until chunk 2 lands; the safe demoable path is the [`LosslessConfig`] variant.'
+
+[items."LossyConfig::with_auto_resampling"]
+code = "pub fn with_auto_resampling(mut self, enable: bool) -> Self"
+doc = "Pin libjxl's auto-resample-at-d≥10 rule on or off (refs #12, #101). When enabled and the caller has *not* pinned a resampling factor via [`Self::with_resampling`], the encoder engages 2× sharper downsampling at distance ≥ 10 and adjusts the internal target distance to `d * 0.25 + 0.25` (libjxl `enc_frame.cc:108-114`). Unset, the strategy decides: ON under `EncoderStrategy::Libjxl` (parity), OFF for Zenjxl / Aggressive / LeanFaster. The zen default is measured (issue #101 follow-up, 2026-09-05, 20 real images × e5/e8): at the d = 10 switch photos paid +12 %/+30 % bytes for slightly worse butteraugli and graphics lost 9–26 butteraugli / 30–85 SSIM2, and the 2× regime was never the cheaper one at matched butteraugli at d = 10 (wins only at d ≥ 17 on 6/40 cells, ≤ 14 %). With one regime per ladder, bytes and quality have no structural discontinuity in `distance`."
+
+[items."LossyConfig::with_auto_splines"]
+code = "pub fn with_auto_splines(mut self, enable: bool) -> Self"
+doc = "Enable automatic spline detection from the input image. When enabled AND [`Self::with_splines`] has not been called AND the effective effort is ≥ 7, the encoder runs a thin-feature detector (power lines, horizons, hair) and subtracts the resulting curves from XYB before VarDCT. The decoder adds them back after reconstruction. Mirrors libjxl `enc_heuristics.cc:1048-1054` (`speed_tier <= kSquirrel`). **Default `false` at every effort level.** A flip-on-at-e8+ proposal was investigated and rejected: the chunk-3 detector's trial-encode cost gate rejects every candidate on every tested image at e8 plus e9 (10 / 10 byte-identical, including the multi-line power-line synthetics the detector was designed to win on at e7). Default-on would ship CPU overhead (Sobel, NMS, Hessian, polyline trace, trial-encode) for zero byte change. See [`crate::effort::EffortProfile::auto_splines_default`] and `benchmarks/auto_splines_bench_2026-05-17.tsv` for the data. Opt-in usage: `with_auto_splines(true)` at e7 admits the chunk-3 detector and wins 138 / 557 bytes saved on the 4-line / 8-line synthetic ridges (118 bytes cost on the 1-line edge case). Photo content stays byte-identical because the gate rejects all candidates. Calling this method pins the value across subsequent [`Self::with_effort`] calls. A manual [`Self::with_splines`] call always wins outright — the auto-detector is only consulted when no manual splines are set."
+
+[items."LossyConfig::with_buffering"]
+code = "pub fn with_buffering(mut self, mode: Buffering) -> Self"
+doc = "Set the input/output buffering policy (streaming refactor scaffolding, jxl-encoder#11). Mirrors libjxl `cjxl --buffering -1..3`. See [`Buffering`] for variant semantics and the chunk schedule. **Chunk 1: no dispatch is wired** — every variant currently routes through the existing one-shot path, so output bytes are identical regardless of which `Buffering` value is selected. Chunks 2-7 land the per-DC-group split, the buffered-output streaming path (libjxl level 2), the seekable streaming-output path (libjxl level 3), and the lossless mirror."
+
+[items."LossyConfig::with_butteraugli_iters"]
+code = "pub fn with_butteraugli_iters(mut self, n: u32) -> Self"
+doc = "Set butteraugli quantization loop iterations explicitly. Overrides the automatic effort-based default (effort 7: 0, effort 8: 2, effort 9+: 4). Stores the value as-given for [`Self::validate`] to surface as [`crate::ValidationError::IterCountOutOfRange`] if it exceeds [`MAX_QUANT_LOOP_ITERS`]. The encoder additionally saturates at consumption time so callers that skip `validate()` still cannot DoS the encoder by passing a huge value. An explicit budget also opts HDR input into the selected loop metric; the default HDR policy keeps the loop disabled. Zero still disables it. Requires the `butteraugli-loop` feature."
+
+[items."LossyConfig::with_canonicalize_input"]
+code = "pub fn with_canonicalize_input(mut self, enable: bool) -> Self"
+doc = "Enable exact two-pass input canonicalization (default: `false`). One-shot encoding uses zenpixels-convert to remove uniformly opaque alpha, collapse exactly equal RGB channels, and narrow full-range u16 samples that are exact 8-bit replications. Transparent alpha and colored outliers are retained. ICC signaling follows the reduced format. Unproven reductions are retained: BGR, CMYK, f16, non-linear f32 and reduced-precision u16 inputs currently keep their original layout. Canonicalization preserves input values; lossy encoder decisions and encoded bytes can change, and smaller output is not guaranteed. Requires the whole source image for both passes. Creating a streaming [`crate::LossyEncoder`] with this enabled returns an error; use [`crate::EncodeRequest::encode`] instead."
+
+[items."LossyConfig::with_center_first"]
+code = "pub fn with_center_first(mut self, enable: bool) -> Self"
+doc = 'Reorder AC groups in the multi-group TOC by concentric-square distance from the image center (closes #14). When `true`, the encoder writes the AC group sections in "center-first" order so progressive decoders display the most important content (image center) before edges/corners. The codestream `permuted` flag is set and the permutation is encoded as Lehmer codes via the existing permutation entropy code (8 contexts). No effect on single-group images (≤256×256 pixels) — the reorder is a no-op when num_groups ≤ 1. libjxl `cparams.centerfirst`. Default `false`.'
+
+[items."LossyConfig::with_center_x"]
+code = "pub fn with_center_x(mut self, x: Option<i64>) -> Self"
+doc = 'Set a custom centre X coordinate for the center-first AC group reorder (CLI passthrough — mirrors libjxl `cjxl --center_x`). `None` (default) anchors the reorder at the image centre. Stored on the config; encoder-side honouring of a non-default centre is queued follow-on work. Negative values are interpreted by libjxl as "use image centre"; we follow the same convention.'
+
+[items."LossyConfig::with_center_y"]
+code = "pub fn with_center_y(mut self, y: Option<i64>) -> Self"
+doc = "Set a custom centre Y coordinate for the center-first AC group reorder (CLI passthrough — mirrors libjxl `cjxl --center_y`). See [`Self::with_center_x`] for semantics."
+
+[items."LossyConfig::with_chroma_subsampling"]
+code = "pub fn with_chroma_subsampling(mut self, mode: ChromaSubsampling) -> Self"
+doc = "Set the chroma subsampling mode (issue #47). Default [`ChromaSubsampling::Full444`] uses the standard XYB path. The three subsampled modes support RGB8 still images when both `chroma-subsampling` and `jpeg-reencoding` are enabled, through the JPEG-shaped YCbCr coefficient path. Other layouts, additional extra channels, spatial resampling and subsampled animations return [`EncodeError::InvalidConfig`]. See [`ChromaSubsampling`] for the per-mode shifts and supported feature combinations."
+
+[items."LossyConfig::with_container_mode"]
+code = "pub fn with_container_mode(mut self, mode: ContainerMode) -> Self"
+doc = "Container-wrap policy. Mirrors libjxl `cjxl --container 0|1`. Default [`ContainerMode::Auto`] wraps the codestream only when metadata is attached or the codestream level requires it. See [`ContainerMode`] for the per-variant semantics."
+
+[items."LossyConfig::with_content_class"]
+code = "pub fn with_content_class(mut self, class: Option<crate::effort::ImageContentClass>) -> Self"
+doc = "**RFC #45 pick #4 chunk 1 — content-class dispatch.** Inform the encoder of a pre-computed coarse content class ([`crate::effort::ImageContentClass`]). When set, the per-image adapter [`crate::effort::EffortProfile::adapt_to_image_content`] runs and may flip effort-derived defaults based on the class (currently: `Screenshot` enables `patches` one or two effort levels earlier than libjxl's e ≥ 7 default). Defaults to `None` (no dispatch). Pass `None` explicitly to clear a previously-set class. Callers typically derive the class from [`zenanalyze`](https://lib.rs/crates/zenanalyze) Tier 1 features (cheap stripe-sampled scan). The encoder intentionally does NOT depend on zenanalyze; classification is the caller's responsibility so the encoder stays no-default-features for CI / wasm builds. **Hash-lock impact**: default `None` keeps every existing hash-lock fixture byte-identical. The dispatch fires only when (a) `with_content_class(Some(class))` is explicitly set AND (b) the per-class rule matches the (effort, distance, pixels) of the encode."
+
+[items."LossyConfig::with_cvvdp_bytes_tighten"]
+code = "pub fn with_cvvdp_bytes_tighten(mut self, enable: Option<bool>) -> Self"
+doc = """cvvdp-fork Phase 8d (2026-05-25): caller-supplied preference for the post-convergence bytes-tighten exit pass on the cvvdp seed loop. See [`Self::cvvdp_bytes_tighten`] field doc for the full semantics. Brief: - `None` (default): "on when both the `cvvdp-loop-tighten` cargo feature is compiled AND [`Self::resolve_perceptual_metric`] returns [`PerceptualMetric::Cvvdp`]". - `Some(true)`: explicit opt-in. Same behaviour as `None` inside the feature gate. - `Some(false)`: explicit opt-out. Skips the tighten pass even when the cargo feature is compiled and cvvdp is the active metric. The tighten pass NEVER fires on the butteraugli loop regardless of this setting — see [`Self::resolve_cvvdp_bytes_tighten`]. **Multi-metric Phase 0 rename**: this is now the LAST surviving cvvdp-specific setter. The metric-selection setters (`with_cvvdp_loop` / `with_cvvdp_use_cpu` / `with_gpu_butteraugli`) were collapsed into [`Self::with_perceptual_metric`] + [`Self::with_perceptual_device`]; this knob stays because it tunes cvvdp's post-convergence pass, not the metric choice. Requires the `butteraugli-loop` feature (the underlying buttloop dispatch surface). The tighten pass itself further requires the `cvvdp-loop-tighten` cargo feature (which transitively requires `cvvdp-loop`)."""
+
+[items."LossyConfig::with_denoise"]
+code = "pub fn with_denoise(mut self, enable: bool) -> Self"
+doc = "Enable/disable Wiener denoising pre-filter (default: false). Implies noise."
+
+[items."LossyConfig::with_dot_detection"]
+code = "pub fn with_dot_detection(mut self, enable: bool) -> Self"
+doc = "Enable libjxl-style **dot detection** (refs #19). Default `true`, mirroring libjxl's `Override::kDefault` semantics for `--dots` (`tools/cjxl_main.cc:363-367` + `enc_patch_dictionary.cc:632-643`). When enabled, the encoder will run a star-field / specular-highlight detector **only** if all of the following hold (matching libjxl's internal gates exactly): * effort ≥ 7 (`speed_tier <= kSquirrel`) * distance ≥ 3.0 (`kMinButteraugliForDots`) * no text-like patches were found for this frame When the gates fire, the detector finds isolated bright Gaussian-shaped pixels too small to survive VarDCT quantization at high distances. Each surviving dot is appended to the patch dictionary so the decoder reconstructs it exactly. **Niche feature** — outside its gates the call is a no-op. Even inside, it only fires on astronomy images, specular highlights on dark backgrounds, certain noise patterns. Has no effect on typical photographic content. libjxl ports the algorithm in `enc_detect_dots.cc`; we mirror its gating + the 7-neighbor flood-fill bug for bit-parity. Pass `false` to force-disable (mirrors `cjxl --dots=0`). `AdaptiveRdo` requires an explicit opt-in because ExtraSlow has no equivalent dot detector."
+
+[items."LossyConfig::with_effort"]
+code = "pub fn with_effort(mut self, effort: u8) -> Self"
+doc = "Set effort level (1–12). Higher effort = slower, better compression. This adjusts all effort-dependent defaults: - **e1–3**: DCT8 only, Huffman, no gaborish/patches/butteraugli - **e4**: + ANS entropy coding, custom coefficient orders - **e5**: + gaborish, pixel-domain loss, AC strategy search, AdjustQuantBlockAC - **e6**: + DCT4x8/AFV strategies, non-aligned eval, EPF dynamic sharpness - **e7**: + patches, error diffusion, CfL two-pass, LZ77 RLE, DCT64 strategies - **e8**: + butteraugli loop (2 iters), LZ77 greedy, WP param search (2 modes) - **e9**: + LZ77 optimal (Viterbi DP), 4 butteraugli iters, WP search (5 modes) - **e10**: + finer non-aligned AC-strategy step (libjxl kGlacier parity) - **e11**: + 8 butteraugli iters, 2 buttloop seeds, 2 tree-learn seeds - **e12**: + 16 butteraugli iters, 4 lossy-search seeds, 16 tree-learn seeds - **e13**: + 32 butteraugli iters (requires `MAX_QUANT_LOOP_ITERS = 32`) e10 supersets libjxl e10; e11/e12/e13 extend past libjxl with strictly-longer search budgets (RFC#45 pick #1, renumbered +1 by the 2026-08-29 ladder shift); the bitstream remains 100% spec-valid. See RFC issue #45. Individual `with_*()` calls after `with_effort()` override these defaults."
+
+[items."LossyConfig::with_epf_level"]
+code = "pub fn with_epf_level(mut self, level: i8) -> Self"
+doc = "Override the edge-preserving filter (EPF) iteration count. Mirrors libjxl `cjxl --epf -1..3` and the `JXL_ENC_FRAME_SETTING_EPF` C API knob (`enc_frame.cc:284-285`). The encoder runs the filter for the requested iteration count and signals it in the frame header (`LoopFilter.epf_iters`); the decoder applies the matching number of passes. - `-1` (default) — encoder chooses based on butteraugli distance (libjxl thresholds `[0.7, 1.5, 4.0]`). - `0` — forced off; decoder skips EPF entirely. - `1`/`2`/`3` — forced iteration count (1 = Step 2 only, 2 = Step 1+2, 3 = Step 0+1+2). Higher iteration counts smooth harder at the cost of decode time. Values outside `-1..=3` are clamped to that range. Setting `0` also disables the per-block dynamic sharpness search, since there is no filter to tune."
+
+[items."LossyConfig::with_error_diffusion"]
+code = "pub fn with_error_diffusion(mut self, enable: bool) -> Self"
+doc = "Enable/disable error diffusion in AC quantization (default: false). Error diffusion propagates 1/4 of the quantization error to the next coefficient in zigzag order. Note: libjxl's `QuantizeBlockAC` accepts this parameter but never references it — the feature is effectively a no-op in the reference encoder. Our implementation actually performs the diffusion, which can hurt quality on certain content (bright features in dark regions), especially when combined with gaborish."
+
+[items."LossyConfig::with_faster_decoding"]
+code = "pub fn with_faster_decoding(mut self, tier: u8) -> Self"
+doc = "Bias the VarDCT encode toward simpler bitstreams that decode faster, at the cost of compression. Mirrors libjxl `cjxl --faster_decoding 0..4` ([`cparams.decoding_speed_tier`][libjxl-cparams]). Values are clamped to `0..=`[`MAX_FASTER_DECODING`]. The default `0` keeps the existing behaviour (no speed bias). Per-tier effect on the VarDCT path (libjxl [`enc_frame.cc:280`][libjxl-frame], [`enc_ac_strategy.cc:884`][libjxl-acs], [`enc_ans.cc:1372`][libjxl-ans]): - `1`: cluster all AC blocks into a single block-context map (simpler entropy contexts); cap VarDCT histograms at 6 (the AC pass) / 12 (the modular fallback pass); skip the patches pre-pass. - `2`: same as tier 1 plus tighter group-size shift for multithreaded decode. - `3`: skip EPF (the lowest threshold drops out — only `>= 1.5` and `>= 4.0` butteraugli distances still enable any EPF iters). - `4`: gaborish is forced off; AC strategy search prunes anything larger than 32x32; DCT32x32 itself is disabled. [libjxl-cparams]: https://github.com/libjxl/libjxl/blob/main/lib/jxl/enc_params.h [libjxl-frame]: https://github.com/libjxl/libjxl/blob/main/lib/jxl/enc_frame.cc [libjxl-acs]: https://github.com/libjxl/libjxl/blob/main/lib/jxl/enc_ac_strategy.cc [libjxl-ans]: https://github.com/libjxl/libjxl/blob/main/lib/jxl/enc_ans.cc"
+
+[items."LossyConfig::with_force_strategy"]
+code = "pub fn with_force_strategy(mut self, strategy: Option<u8>) -> Self"
+doc = "Force a specific AC strategy for all blocks. `None` for auto-selection."
+
+[items."LossyConfig::with_gaborish"]
+code = "pub fn with_gaborish(mut self, enable: bool) -> Self"
+doc = "Enable/disable gaborish inverse pre-filter (default: true)."
+
+[items."LossyConfig::with_group_order"]
+code = "pub fn with_group_order(mut self, order: Option<u8>) -> Self"
+doc = "Set the modular-group encoding order (CLI passthrough — mirrors libjxl `cjxl --group_order`). `None` (default) = scanline order. `Some(0)` = explicit scanline. `Some(1)` = center-first; mirrors [`Self::with_center_first(true)`](Self::with_center_first) and flips that flag so the existing center-first reorder kicks in. `Some(2)` is reserved for future encoder modes (stored, no-op)."
+
+[items."LossyConfig::with_hdr_loss"]
+code = "pub fn with_hdr_loss(mut self, loss: HdrLoss) -> Self"
+doc = "Pick the perceptual loss used by the butteraugli quantization loop on HDR encodes (EX-J11). Default [`HdrLoss::Auto`] (chunk 4) dispatches to [`HdrLoss::Vdp2`] on PQ / HLG content and [`HdrLoss::Butteraugli`] on everything else — see [`HdrLoss::resolve`] for the dispatch matrix. SDR hash-lock fixtures stay byte-identical. Override with [`HdrLoss::Butteraugli`] to pin the SDR-tuned loss regardless of transfer function (e.g. for byte-stable encodes on PQ-tagged but visually-SDR content), or [`HdrLoss::Vdp2`] to force the HDR-VDP-2-lite metric on any content. Requires the `butteraugli-loop` feature."
+
+[items."LossyConfig::with_internal_params"]
+code = "pub fn with_internal_params(mut self, params: crate::effort::LossyInternalParams) -> Self"
+doc = "Apply picker / sweep override knobs scoped to the **lossy (VarDCT)** encode path. Each `Some(_)` field on the supplied [`crate::effort::LossyInternalParams`] overrides the corresponding effort-derived default; `None` fields keep the default. Per-knob public setters (`with_butteraugli_iters`, `with_gaborish`, …) called after this still take precedence on the few knobs they cover. The type system enforces mode-correctness: modular-only knobs (RCT search, WP parameter scan, tree-learning shape) live on [`crate::effort::LosslessInternalParams`] and cannot be passed here. **Requires the `__expert` cargo feature.** Not stable; the underlying field set may grow additively between minor versions."
+
+[items."LossyConfig::with_keep_invisible"]
+code = "pub fn with_keep_invisible(mut self, keep: bool) -> Self"
+doc = "Preserve or drop the RGB samples in fully-transparent (alpha=0) pixels — libjxl-named alias for the inverse of [`Self::with_simplify_invisible`]. Mirrors libjxl `cparams.keep_invisible` (`enc_params.h:83`) + `ApplyOverride(keep_invisible, IsLossless())` at `enc_frame.cc:1590`. - `true` — keep the RGB bytes under transparent pixels intact. No `SimplifyInvisible` pre-pass runs. Use this for steganography / side-channel data / fuzzing reproducers that need bit-exact preservation of pixels no decoder will display. - `false` (**default for [`LossyConfig`]**) — smear the invisible pixels' RGB to a weighted average of visible neighbors so the downstream DCT doesn't waste bits on hidden noise. 5-20% smaller files on sprites / UI assets / icons with large transparent regions; near-zero overhead on photos. Equivalent to `with_simplify_invisible(!keep)`; we expose both names so callers porting from cjxl can use libjxl terminology."
+
+[items."LossyConfig::with_knobs"]
+code = "pub fn with_knobs(mut self, knobs: crate::tuning::coupling::Tier2Knobs) -> Self"
+doc = 'W44-222: install a Tier-2 knob set for this encode. The knobs are expanded to a full 6-param [`crate::tuning::runtime::RuntimeTuning`] at encode start and installed via [`crate::tuning::runtime::install_or_check_idempotent`]. At [`crate::tuning::coupling::Tier2Knobs::default()`] the expander returns `RuntimeTuning::default()` byte-for-byte → no install is attempted → the production code path stays unaffected and every existing hash-lock fixture remains byte-identical. **Single-shot semantics** (W44-222 known limitation; see W44-223+): the underlying `runtime::install` uses a `OnceLock`, so a process can only install ONE distinct `RuntimeTuning`. Subsequent encodes with the SAME knobs no-op (idempotent); subsequent encodes with DIFFERENT knobs return [`EncodeError::InvalidConfig`]. Production callers should set knobs at process start; sweep runners install once per worker. A thread-local override is queued as W44-227. Pass `None` (or do not call this method) to keep the default behaviour (no override installed). Gated on `tuning-override`; the underlying types only exist under that feature. **MEASURED DANGER REGION**: raw per-stratum sweep optima with `k1 < 0.5` or `k2 < 1.0` on screen/{very_high,high} strata re-incur the W44-105 SHIP-cell catastrophe (−4.9 to −5.1 SSIM2; W44-228c1 validation). Knob sets must be Pareto-validated on SHIP cells (bytes AND SSIM2) before install — see the "Tier-2 knobs / sweeps" binding constraints in CLAUDE.md.'
+
+[items."LossyConfig::with_lf_frame"]
+code = "pub fn with_lf_frame(mut self, enable: bool) -> Self"
+doc = "Enable LfFrame (separate DC frame). When true, DC coefficients are encoded as a separate modular frame before the main VarDCT frame, matching libjxl's `progressive_dc >= 1`. Ignored when the frame is resampled (`with_resampling` or automatic resampling), as in libjxl. Animation encoding returns an error because separate LF payloads are not implemented for animation."
+
+[items."LossyConfig::with_lossy_tuning"]
+code = "pub fn with_lossy_tuning(mut self, tuning: LossyTuning) -> Self"
+doc = "Select a perceptual rate-distortion tuning target for lossy encoding. Defaults to [`LossyTuning::Standard`]. Order-independent with [`Self::with_effort`] and [`Self::with_strategy`]."
+
+[items."LossyConfig::with_lz77"]
+code = "pub fn with_lz77(mut self, enable: bool) -> Self"
+doc = "Enable/disable LZ77 backward references (default: false)."
+
+[items."LossyConfig::with_lz77_method"]
+code = "pub fn with_lz77_method(mut self, method: Lz77Method) -> Self"
+doc = "Set LZ77 method (default: Greedy)."
+
+[items."LossyConfig::with_manual_noise_lut"]
+code = "pub fn with_manual_noise_lut(mut self, lut: Option<[f32; 8]>) -> Self"
+doc = "Set a caller-supplied 8-point noise LUT (matches libjxl `cparams.manual_noise`). Each entry is the per-intensity noise level the decoder will synthesise; positions 0–7 are the standard JXL noise points covering the intensity range. Values are clamped to `[0.0, ~0.9995]` so the 10-bit quantisation can't trip the writer's debug-asserts. Priority order (matches libjxl `enc_frame.cc:680-689`): 1. [`Self::with_photon_noise_iso`] (highest) 2. This (`manual_noise_lut`) 3. [`Self::with_noise`] + content estimation 4. No noise An all-zero LUT is silently dropped (no noise header is emitted). Useful when the caller has its own noise model (e.g. film grain emulation, calibrated sensor noise from downstream metadata). `None` disables the override; the encoder falls back to the next-priority noise source. # Gate / silent-drop conditions Wired through all three encode entry points (since the 2026-05-17 photon-noise audit): one-shot [`EncodeRequest::encode`] (api.rs:4540), streaming [`LossyEncoder::finish`] (api.rs:5424), and animation `AnimationRequest::encode` (api.rs:6901). The bitstream emission gate is in `VarDctEncoder::encode` (vardct/encoder.rs:699) and `bitstream::write_animation_frame` (vardct/bitstream.rs:1274): - Caller LUT is clamped per-entry to `[0.0, ~0.9995]` before emission (10-bit-quantise assert guard). - All-zero post-clamp LUT → no noise header. (The clamp can silently zero entries that were `< 0.0`; an entire negative LUT therefore drops.) - Effort / XYB gating: same as [`Self::with_photon_noise_iso`] (no effort gate, lossy-only)."
+
+[items."LossyConfig::with_max_strategy_size"]
+code = "pub fn with_max_strategy_size(mut self, size: Option<u8>) -> Self"
+doc = "Limit the maximum AC strategy transform size. Controls the largest DCT transform the encoder will consider: - `8`: Only 8×8-class transforms (DCT8, DCT4x4, DCT4x8, AFV, IDENTITY, DCT2x2) - `16`: Up to 16×16 (adds DCT16x16, DCT16x8, DCT8x16) - `32`: Up to 32×32 (adds DCT32x32, DCT32x16, DCT16x32) - `64`: No restriction (adds DCT64x64, DCT64x32, DCT32x64) — the default `None` means no restriction (same as `64`). Values are clamped to the nearest valid size."
+
+[items."LossyConfig::with_mode"]
+code = "pub fn with_mode(mut self, mode: EncoderMode) -> Self"
+doc = "Set encoder mode (default: [`EncoderMode::Reference`]). `Reference` matches libjxl's algorithm choices for comparable output. `Experimental` enables encoder-specific improvements."
+
+[items."LossyConfig::with_noise"]
+code = "pub fn with_noise(mut self, enable: bool) -> Self"
+doc = "Enable/disable content-estimated noise synthesis (default: false). When `true`, the encoder scans flat XYB patches, fits an 8-point noise LUT via SCG optimisation, and emits a noise header. # Gate / silent-drop conditions Lowest-priority noise source. Both [`Self::with_photon_noise_iso`] and [`Self::with_manual_noise_lut`] override this when set. Order matches libjxl `enc_frame.cc:680-689`: 1. `photon_noise_iso` (highest) 2. `manual_noise_lut` 3. `with_noise(true)` + content estimation (this) 4. No noise Bitstream emission gate (vardct/encoder.rs:709, bitstream.rs:1284): - `estimate_noise_params` returns `None` when no flat patches are detected — header is silently skipped. This is normal on noise-free synthetic content (gradients, solid fills, UI). - [`Self::with_denoise(true)`](Self::with_denoise) implies this (`with_denoise` sets `noise = true` automatically). - Lossy-only (no field on [`LosslessConfig`])."
+
+[items."LossyConfig::with_non_finite_action"]
+code = "pub fn with_non_finite_action(mut self, action: NonFiniteAction) -> Self"
+doc = "Set the policy for non-finite XYB values at the conversion→pipeline boundary. See [`NonFiniteAction`] for the trade-off between fail-fast (default, `Error`) and best-effort (`Sanitize`)."
+
+[items."LossyConfig::with_original_distance"]
+code = "pub fn with_original_distance(mut self, original: Option<f32>) -> Self"
+doc = "Set the caller-supplied source-image butteraugli distance for re-encode pipelines. Mirrors libjxl `cparams.original_butteraugli_distance`. When the source isn't ground truth (e.g. re-encoding an already-lossy JPEG or JXL), the encoder's distance-based heuristics that compare against source quality — primarily `x_qm_scale` (libjxl `enc_frame.cc:658`) — should ramp against the *source's* distance, not the target. The target distance is what we ask butteraugli to hit; the source distance is the existing error budget the source ships with. `None` (default) keeps libjxl's behaviour: treat source as ground truth, original = target. `Some(orig)` with `orig > target_distance` enables; `Some(orig)` with `orig <= target_distance` is silently treated as `None` (no need — already encoding to a tighter budget than the source). Negative / NaN / zero are quietly ignored."
+
+[items."LossyConfig::with_patches"]
+code = "pub fn with_patches(mut self, enable: bool) -> Self"
+doc = "Enable/disable patches (dictionary-based repeated pattern detection). Default: true at effort ≥ 7 (libjxl-parity). Huge wins on screenshots, zero cost on photos. Calling this method pins the value — it suppresses the content-class dispatch ([`crate::effort::EffortProfile::adapt_to_image_content`]) so an explicit `with_patches(false)` is respected even when a `Screenshot` class has been set via [`Self::with_content_class`]."
+
+[items."LossyConfig::with_perceptual_device"]
+code = "pub fn with_perceptual_device(mut self, device: PerceptualDevice) -> Self"
+doc = "Multi-metric Phase 0 (RFC #3, 2026-05-25): set the compute-device preference for the active perceptual metric. See [`PerceptualDevice`]. Default: [`PerceptualDevice::Auto`]. `Auto` resolves per-metric: for butteraugli, GPU when the `gpu-butteraugli` cargo feature is compiled in (W44-PHASE3-B5-flip parity), CPU otherwise. For cvvdp, GPU first when `cvvdp-loop` is compiled and CUDA inits; CPU when only `cvvdp-loop-cpu` is compiled; butteraugli fallback if neither. Requires the `butteraugli-loop` feature."
+
+[items."LossyConfig::with_perceptual_metric"]
+code = "pub fn with_perceptual_metric(mut self, metric: PerceptualMetric) -> Self"
+doc = "Multi-metric Phase 0 (RFC #3, 2026-05-25): set which perceptual metric drives the buttloop's iterative quantization loop. See [`PerceptualMetric`]. Default: [`PerceptualMetric::Butteraugli`]. Choosing a non-default metric requires the corresponding cargo feature to be compiled in. Without the feature, the dispatch silently falls back to butteraugli (one-shot `eprintln!` warning the first time the caller picks an unbuilt metric). **Strategy-level override**: [`EncoderStrategy::Libjxl`] FORCES the resolved metric back to [`PerceptualMetric::Butteraugli`] regardless of this field (W44-126 strict cjxl-parity invariant + RFC #1 §7.3). See `Self::resolve_perceptual_metric`. Requires the `butteraugli-loop` feature."
+
+[items."LossyConfig::with_perceptual_optimizations"]
+code = "pub fn with_perceptual_optimizations(mut self, enable: bool) -> Self"
+doc = "Convenience switch that toggles all encoder-side perceptual heuristics on or off in one call. Mirrors libjxl's `cparams.disable_perceptual_optimizations` (`enc_heuristics.cc:215, 1098`, `enc_frame.cc:282`, `enc_patch_dictionary.cc:637`). Calling `with_perceptual_optimizations(false)` is equivalent to chaining the matching individual disables: ```ignore cfg.with_gaborish(false) .with_patches(false) .with_dot_detection(false) .with_noise(false) .with_pixel_domain_loss(false) ``` Calling `with_perceptual_optimizations(true)` resets each of those to the libjxl-faithful defaults (gaborish on, patches on, dot detection on — gated internally to effort>=7 && d>=3.0, matching libjxl `Override::kDefault`; noise off, pixel-domain loss on). Use cases: - **Decoder testing / spec strict mode**: caller wants to exercise the decoder without encoder-side heuristics muddying the waters. - **Reproducibility**: removes content-dependent gating that makes outputs hard to A/B compare across versions. - **Picker training without confounds**: when sweeping AC strategy / quant constants, perceptual heuristics inflate the noise floor. Note: this is a **convenience wrapper** — caller-supplied per-knob settings called *after* this still take precedence (e.g. `cfg.with_perceptual_optimizations(false).with_gaborish(true)` re-enables just gaborish)."
+
+[items."LossyConfig::with_perceptual_target_score"]
+code = "pub fn with_perceptual_target_score(mut self, score: Option<f32>) -> Self"
+doc = "Multi-metric Phase 0 (RFC #3, 2026-05-25) + RFC `docs/RFC_BUTTERAUGLI_TARGET_SYMMETRY.md` Phase 1 (2026-05-26): override the metric's per-distance target table with an explicit per-image score target. When `None` (default), the metric's built-in calibration table drives the buttloop's effective convergence target via the caller-supplied [`Self::distance`]. When `Some(score)`, the per-metric inverse dispatch fires: - **butteraugli**: caller passes a butter-direction score (smaller=better). The buttloop converts via `vardct/butteraugli_targets.rs` (Phase 1 corpus-median table, seeded from `benchmarks/cvvdp_vs_buttloop_tracking_2026-05-24.tsv`, n=162 cells per distance band) to an `effective_distance` value, and the loop's `accept_bound = K_BUTTERAUGLI_ACCEPT_FACTOR × effective_distance` drives convergence to approximately the requested butter score (corpus-median precision; per-image variance ±30-50% per RFC §1.3). - **cvvdp**: caller passes a cvvdp butter-direction score (`10 - JOD`, smaller=better). The buttloop bypasses the forward distance-table and uses the caller's score directly as the metric-native convergence target. - **zensim**: caller passes a zensim butter-direction score (`100 - native`, smaller=better). Same shape as cvvdp — used directly as convergence target. **EncoderStrategy::Libjxl invariant**: [`EncoderStrategy::Libjxl`] FORCES the resolved target_score back to `None` regardless of this field (W44-126 strict cjxl-parity, enforced by `tests/strategy_libjxl_byte_lock.rs`). See [`Self::resolve_perceptual_target_score`]. **Non-finite / non-positive guard**: `Some(f32::NAN)`, `Some(f32::INFINITY)`, `Some(0.0)`, `Some(-1.0)` etc. are silently dropped to `None` in the resolver. The metric-side dispatch lookups also guard, so the value cannot propagate into the loop arithmetic. Use for calibrating against a non-standard quality requirement (e.g. matching a specific reference encoder's output). Default `None` is the right choice for ~all production callers. Requires the `butteraugli-loop` feature."
+
+[items."LossyConfig::with_photon_noise_iso"]
+code = "pub fn with_photon_noise_iso(mut self, iso: Option<f32>) -> Self"
+doc = "Synthesise noise from an ISO value (matches libjxl `--photon_noise=ISO`). Bypasses content estimation — the encoder generates an 8-point noise LUT corresponding to a camera at the given ISO setting (read noise, photon shot noise, photo response non-uniformity), assuming a 35 mm full-frame sensor and daylight spectrum. Useful for re-encoding **denoised** photographs (or CGI / HDR content) where the caller wants controlled grain matching a target camera ISO instead of preserving the source's natural noise. Typical values: `100` for bright outdoors, `800` indoor, `6400+` for low-light grainy. `Some(iso)` with `iso > 0.0` enables; `None` or `Some(0.0)` disables. Takes priority over [`Self::with_noise`] (and implies it from a bitstream perspective — both flag the noise header). Negative or non-finite ISO values are ignored. Closes the libjxl `--photon_noise` feature parity gap. # Gate / silent-drop conditions Always wired through all three encode entry points: one-shot [`EncodeRequest::encode`] (api.rs:4539), streaming [`LossyEncoder::finish`] (api.rs:5422), and animation `AnimationRequest::encode` (api.rs:6900). The bitstream emission gate is in `VarDctEncoder::encode` (vardct/encoder.rs:690) and `bitstream::write_animation_frame` (vardct/bitstream.rs:1265): - If `simulate_photon_noise(w, h, iso).has_any()` is `false` (all-zero LUT — happens at very low ISO on very small images), no noise header is emitted. The caller's intent is honoured only when the LUT carries non-zero energy. - Effort gating: does **not** depend on effort level. Photon noise emits at every effort 1-10. - XYB gating: noise synthesis requires XYB transform (lossy path); the lossless [`LosslessConfig`] has no noise field. - Decoder must support libjxl Level 5 noise headers (every JPEG-XL conformant decoder does)."
+
+[items."LossyConfig::with_pixel_domain_loss"]
+code = "pub fn with_pixel_domain_loss(mut self, enable: bool) -> Self"
+doc = "Enable/disable pixel-domain loss in strategy selection (default: true)."
+
+[items."LossyConfig::with_progressive"]
+code = "pub fn with_progressive(mut self, mode: ProgressiveMode) -> Self"
+doc = "Set progressive encoding mode (default: [`ProgressiveMode::Single`]). Progressive encoding splits AC coefficients across multiple passes, allowing decoders to render coarse previews before the full file is received. Use [`ProgressiveMode::Spectral`] for true 3-pass frequency-band progressive (`2×2 VLF -> 4×4 LF -> full HF`) or [`ProgressiveMode::SalienceSpectral`] for spatially-disjoint salient-first progressive delivery."
+
+[items."LossyConfig::with_progressive_dc"]
+code = "pub fn with_progressive_dc(mut self, level: u8) -> Self"
+doc = "Explicit `progressive_dc` level. Mirrors libjxl `cjxl --progressive_dc 0..2`. - `0`: no progressive DC (default). - `1`: one LfFrame ahead of the main VarDCT frame (same as `Self::with_lf_frame(true)`). - `2`: two nested LfFrames (libjxl path; our encoder currently emits a single LfFrame and warns — the value is stored and surfaced via [`Self::progressive_dc`] for forward compatibility). Values are clamped to `0..=`[`MAX_PROGRESSIVE_DC`]. Setting any non-zero level implies `Self::with_lf_frame(true)`, and like it is ignored when the frame is resampled. Animation encoding rejects an enabled LF frame; explicitly disabling it keeps animation available."
+
+[items."LossyConfig::with_quant_ac_rescale"]
+code = "pub fn with_quant_ac_rescale(mut self, rescale: Option<f32>) -> Self"
+doc = """Set a multiplier applied to the AC quantiser's `global_scale` after the standard distance-driven computation. Mirrors libjxl's `cparams.quant_ac_rescale` (`enc_cache.cc:99` → `Quantizer::ScaleGlobalScale`, `quantizer.h:73`). `r < 1.0` produces a smaller `global_scale` → finer AC quant → larger files but higher quality. `r > 1.0` is the inverse. `r = 1.0` (or `None`) is a no-op. Negative / NaN values are silently ignored. Useful as a fine-grained AC quality nudge on top of a fixed `distance` — e.g. picker output ("encode at d=1.0 but quant AC 5 % finer for this content"). Doesn't change the target butteraugli distance reported in the bitstream metadata — this is an encoder-side tweak only. Reasonable range: `0.5..=2.0`. Aggressive values produce surprising quality / size deltas."""
+
+[items."LossyConfig::with_resampling"]
+code = "pub fn with_resampling(mut self, factor: u32) -> Self"
+doc = "Set the decoder upsampling factor (refs #12). `factor` must be one of `1`, `2`, `4`, or `8` (the JPEG XL spec's permitted values). Any other value is silently clamped to `1` (a future revision may surface a `ValidationError`). Default `1` (no resampling). When `factor > 1`, the encoder box-filters the input down by `factor` along each axis before encoding and signals the decoder to upsample by the same factor on output. The codestream's file header still reports the original (pre-downsample) dimensions, so callers and downstream tooling see the full-size image. The coded grid uses `div_ceil`, so odd / non-multiple sizes round up — the decoder upsamples to `(out_w * factor, out_h * factor)` which may exceed the original by up to `factor - 1` pixels along each axis, and then **crops to the file-header dimensions**. That crop is the whole reason the header must carry the ORIGINAL size and not `out_dims * factor`. libjxl auto-selects `factor = 2` at distance ≥ 10 (`enc_frame.cc:108-114`). We follow that rule only under `EncoderStrategy::Libjxl` or an explicit [`Self::with_auto_resampling`]`(true)`; the zen strategies keep one regime at every distance (issue #101 follow-up, measured 2026-09-05 — the switch raised bytes on photos and collapsed quality on graphics without ever being the cheaper regime at matched butteraugli). See [`Self::effective_resampling`]. The 4× / 8× box filter matches libjxl; the 2× path uses libjxl's sharper 12×12 kernel below e10 and the iterative kernel at e ≥ 10, all applied in the opsin domain. **Dimension contract**: the advertised size is the caller's original size exactly, on every axis, multiple of `factor` or not. Getting this wrong is silent — a 1105-row input at factor 2 used to advertise 1106 and every decoder returned an image one row taller than the input (fixed 2026-08-31, pinned by `tests/it/resampling_odd_dims.rs`)."
+
+[items."LossyConfig::with_salience_focus"]
+code = "pub fn with_salience_focus(mut self, config: SalienceFocusConfig) -> Self"
+doc = "Enable salience-guided bit allocation using [`SalienceFocusConfig`]. When the `saliency` cargo feature is enabled, 8-bit sRGB inputs are automatically analyzed with pure-Rust SIMD `zensally-micro` (`W24` saliency + `SelfieSeg` foreground matte + `YuNet` faces) unless an explicit [`SalienceMap`] is supplied on [`EncodeRequest::with_salience_map`]. Ignored under [`EncoderStrategy::Libjxl`] to preserve strict parity."
+
+[items."LossyConfig::with_salience_progressive"]
+code = "pub fn with_salience_progressive(mut self, config: SalienceProgressiveConfig) -> Self"
+doc = "Enable saliency-prioritized progressive delivery using [`SalienceProgressiveConfig`] (Tier 1 salience-ordered TOC groups and/or Tier 2 spatially-disjoint salient-first HF passes). When `config.split_hf_passes()` is `true` and [`Self::progressive`] is [`ProgressiveMode::Single`], promotes the progressive mode to [`ProgressiveMode::SalienceSpectral`]. A TOC-only config (`SalienceProgressiveConfig::toc_only()`) preserves the configured [`ProgressiveMode`] and orders TOC groups within every pass. When the `saliency` feature is enabled, 8-bit sRGB inputs are analyzed automatically with pure-Rust SIMD `zensally-micro` unless a [`SalienceMap`] is supplied on [`EncodeRequest::with_salience_map`]. Flat/uniform scenes or layouts without a salience map automatically fall back to [`ProgressiveMode::Spectral`] when HF splitting is active. When an active `SalienceProgressiveConfig` (`order_groups() || split_hf_passes()`) is configured without [`Self::with_salience_focus`], a caller-supplied [`SalienceMap`] drives progressive delivery only (preserving bit-exact final pixels vs single-pass); also call [`Self::with_salience_focus`] to combine focal bit-allocation with progressive delivery. A config with both `order_groups` and `split_hf_passes` set to `false` is completely inert."
+
+[items."LossyConfig::with_simplify_invisible"]
+code = "pub fn with_simplify_invisible(mut self, enable: bool) -> Self"
+doc = "Enable/disable invisible-pixel simplification (closes #10). When `true` (default), color values in alpha=0 pixels are replaced with a smooth weighted average of visible neighbors before XYB conversion. Mirrors libjxl's `SimplifyInvisible` pre-pass (`enc_frame.cc:511`). 5-20% file-size reduction on sprites / icons / UI elements with large transparent regions; near-zero cost on photos with mostly-opaque alpha. Decoded visible pixels are unaffected — the simplification only touches data that no decoder will display. Disable only if you need bit-exact preservation of arbitrary garbage in invisible pixels (e.g., for steganography or alpha-channel side data)."
+
+[items."LossyConfig::with_splines"]
+code = "pub fn with_splines(mut self, splines: Vec<crate::vardct::splines::Spline>) -> Self"
+doc = "Set manual splines to overlay on the image. Splines are Gaussian-blurred parametric curves overlaid additively. They encode thin features (power lines, horizons) efficiently. The encoder subtracts splines from XYB before VarDCT; the decoder adds them back after reconstruction. Default: `None`. Each spline needs finite coordinates and coefficients, at least one point, and distinct consecutive points after integer rounding. An empty outer list disables manual and automatic splines. Nonempty manual data is currently unsupported by animation, optional chroma subsampling and prepared coefficient entry points; those paths return an error."
+
+[items."LossyConfig::with_ssim2_iters"]
+code = "pub fn with_ssim2_iters(mut self, n: u32) -> Self"
+doc = "Set SSIM2 quantization loop iterations. Alternative to butteraugli loop: uses per-block linear RGB RMSE + full-image SSIM2. See [`Self::with_butteraugli_iters`] for how out-of-range values are handled. Requires the `ssim2-loop` feature."
+
+[items."LossyConfig::with_strategy"]
+code = "pub fn with_strategy(mut self, strategy: EncoderStrategy) -> Self"
+doc = "W44-128 (Chunk B) — set the encoder compatibility / improvements bundle. Default [`EncoderStrategy::Zenjxl`] reproduces what we ship today (every per-image content gate auto-fires per its documented discriminator). [`EncoderStrategy::Libjxl`] is the strict-parity bundle (disables every Section B content-aware lift, flips Section A effort-gates, re-enables Section D KNOWN-BUG `BlockCtxMap` 15-cluster). [`EncoderStrategy::Custom`] lets the caller pick every dial individually via [`EncoderImprovementsCustom`]. [`Self::with_strategy_overrides`] called AFTER `with_strategy` takes precedence on the matching field (mirrors the [`Self::with_perceptual_optimizations`] precedence pattern): ```ignore use jxl_encoder::api::{EncoderStrategy, LossyConfig, StrategyOverrides}; // Strict libjxl-parity bundle, but force-allow DCT64 evaluation // on screenshots (overrides Libjxl's `ForceAllow` default with // an explicit `ForceAllow` — these agree, so the override is a // no-op). Useful as a documentation pattern; the override would // win field-by-field over the Libjxl preset if they disagreed. let cfg = LossyConfig::new(1.0) .with_strategy(EncoderStrategy::Libjxl) .with_strategy_overrides(StrategyOverrides { dct_suppress_hint: Some(false), ..Default::default() }); ``` **W44-130 Chunk D**: this setter stores the strategy on the `LossyConfig`. At encoder construction time `EncoderStrategy::resolve` is called once with the [`StrategyOverrides`] from [`Self::with_strategy_overrides`], and the resulting `ResolvedImprovements` is stored on the encoder. The 8 call sites in `vardct/encoder.rs` + `vardct/butteraugli_loop.rs` read this directly. The Zenjxl default produces byte-identical output to pre-Chunk-D main on all 36 hash-lock fixtures."
+
+[items."LossyConfig::with_strategy_overrides"]
+code = "pub fn with_strategy_overrides(mut self, overrides: StrategyOverrides) -> Self"
+doc = "W44-130 (Chunk D) — set the per-field override bundle applied AFTER [`Self::with_strategy`] resolves. Replaces the five legacy `with_*_hint(Option<bool>)` setters (`with_screenshot_lift_hint`, `with_high_d_photo_hint`, `with_smooth_photo_dct64_hint`, `with_dct_suppress_hint`, `with_dct32_keep_hint`) deleted in Chunk D. Callers needing fine-grained per-divergence control should prefer [`EncoderStrategy::Custom`] with [`EncoderImprovementsCustom`] for full coverage; this setter is the smaller escape hatch when only a few fields need overriding on top of a named preset. Field-by-field precedence over the preset's resolved value via [`StrategyOverrides::apply_to`] (mirrors the [`Self::with_perceptual_optimizations`] precedence pattern). ```ignore use jxl_encoder::api::{EncoderStrategy, LossyConfig, StrategyOverrides}; // Zenjxl default, but force-skip the W44-65 DCT64 suppression // (pre-W44-65 bitstream behaviour on screenshots). let cfg = LossyConfig::new(1.0) .with_strategy(EncoderStrategy::Zenjxl) .with_strategy_overrides(StrategyOverrides { dct_suppress_hint: Some(false), ..Default::default() }); ```"
+
+[items."LossyConfig::with_target_display"]
+code = "pub fn with_target_display(mut self, display: DisplayConfig) -> Self"
+doc = "Phase 1 display-config backfill (RFC `docs/RFC_DISPLAY_CONFIG_BACKFILL.md`, 2026-05-25): set the target display config for cvvdp scoring. See [`DisplayConfig`] for variants + the Phase 1 geometry caveat. Default [`DisplayConfig::WebSdr80`] keeps every existing hash-lock fixture byte-identical. Has no effect when the resolved [`PerceptualMetric`] is NOT [`PerceptualMetric::Cvvdp`] — display config only routes through the cvvdp scoring path. The field is always present so callers can set it ahead of switching the metric. The setter is unconditional (no feature gate) because [`DisplayConfig`] itself is feature-independent — only the `display_model()` / `display_geometry()` conversion methods are gated on `cvvdp-loop`."
+
+[items."LossyConfig::with_threads"]
+code = "pub fn with_threads(mut self, threads: usize) -> Self"
+doc = "Set thread count for parallel encoding. - `0` (default): use the ambient rayon pool. The caller can control thread count by wrapping the encode call in `pool.install(|| ...)`. - `1`: force sequential encoding (no rayon). - `N >= 2`: create a dedicated N-thread pool for this encode. Requires the `parallel` feature. When `parallel` is not enabled, this value is ignored and encoding is always sequential."
+
+[items."LossyConfig::with_upsampling_mode"]
+code = "pub fn with_upsampling_mode(mut self, mode: Option<i32>) -> Self"
+doc = "Set the decoder upsampling mode (CLI passthrough — mirrors libjxl `cjxl --upsampling_mode`). Values follow libjxl conventions: - `None` or `Some(-1)` = non-separable upsampling (libjxl default). - `Some(0)` = nearest neighbour (pixel-art preservation). - `Some(1)` = reserved. Stored on the config; emitting a custom upsampling LUT in the `FrameHeader` is queued follow-on work — current behaviour uses the spec-default upsampling for the active [`Self::with_resampling`] factor."
+
+[items."LossyConfig::with_zensim_iters"]
+code = "pub fn with_zensim_iters(mut self, n: u32) -> Self"
+doc = "Set zensim quantization loop iterations. Alternative to butteraugli loop: uses zensim's psychovisual metric for both global quality tracking and per-pixel spatial error map (diffmap in XYB space). Also refines AC strategy by splitting large transforms with high perceptual error. Can stack with butteraugli loop (butteraugli runs first, then zensim fine-tunes). Requires the `zensim-loop` feature."
+
+[items."LossyConfig::without_salience_focus"]
+code = "pub fn without_salience_focus(mut self) -> Self"
+doc = "Disable salience-guided bit allocation (the default)."
+
+[items."LossyConfig::without_salience_progressive"]
+code = "pub fn without_salience_progressive(mut self) -> Self"
+doc = "Disable saliency-prioritized progressive delivery (the default)."
+
+[items.LossyTuning]
+code = "pub enum LossyTuning { #[default] Standard, Balanced, Butteraugli, Ssim2, Zensim, Cvvdp, AdaptiveRdo, }"
+doc = "Perceptual rate-distortion tuning target for lossy (VarDCT) encoding. Defaults to [`Self::Standard`], which preserves baseline bitstream output byte-for-byte across every effort level. Non-default variants select encoder-only rate-distortion calibration (quantization-field seeding, DC/chroma balance, coefficient RDOQ, and loop-filter parameters) while emitting standard ISO/IEC 18181-1 compliant codestreams with default quantization matrices and no decode-time regression. The perceptual targets fall back to [`Self::Standard`] on ineligible routes. [`Self::AdaptiveRdo`] reports an error when its input requirements are unmet."
+setting = false
+
+[items.ProgressiveMode]
+code = "pub enum ProgressiveMode { #[default] Single, Spectral, SalienceSpectral, QuantizedAcFullAc, Quantized3Pass, }"
+doc = "Progressive encoding mode for lossy VarDCT frames. All multi-pass modes emit standard ISO/IEC 18181-1 `Passes` frames decodable by any conformant decoder while preserving bit-exact final pixel reconstruction vs [`Self::Single`]."
+setting = false
+
+[cited]
+"jxl-encoder/src/api/strategy.rs" = "cb5e7e1e69d302c1"

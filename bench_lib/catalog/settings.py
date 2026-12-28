@@ -1263,6 +1263,133 @@ class SvtAv1Encode(_Settings):
     )
 
 
+class ZenavifEncode(_Settings):
+    codec: Literal["zenavif-encode"] = "zenavif-encode"
+    quality: float | None = Field(
+        default=None,
+        ge=1,
+        le=100,
+        description="Set encoding quality (1.0 = worst, 100.0 = best/lossless)",
+    )
+    speed: int | None = Field(
+        default=None,
+        ge=1,
+        le=10,
+        description="Set encoding speed (1 = slowest/best, 10 = fastest/worst)",
+    )
+    backend: Literal["svt", "ravif"] | None = Field(
+        default=None,
+        description="Select the AV1 encoder backend explicitly. **Without this call the backend is automatic:** each encode prefers Av1Backend::Zenav1Svt and, before any work starts, falls back to Av1Backend::Zenav1Aom (with zenav1-aom-encode, stills only)",
+    )
+    lossless: bool | None = Field(
+        default=None,
+        description="Enable/disable mathematically lossless encoding. Default: disabled. Honoured exactly or refused, never coded lossy: zenav1-svt and zenav1-aom code lossless from RGB identity planes (.color_model(EncodeColorModel::Rgb), 4:4:4)",
+    )
+    chroma: Literal["420", "444"] | None = Field(
+        default=None,
+        description="Set chroma subsampling for the encoded color image. Default is EncodeChromaSubsampling::Yuv444 (full-resolution chroma). 4:2:0 trades chroma resolution for ~25–35 % smaller files on photographic content.",
+    )
+    color: Literal["ycbcr", "rgb"] | None = Field(
+        default=None,
+        description="Set the internal color model YCbCr (default) produces smaller files. RGB may be better for lossless.",
+    )
+    bit_depth: Literal["8", "10"] | None = Field(
+        default=None, description="Set the output bit depth"
+    )
+    range: Literal["full", "limited"] | None = Field(
+        default=None,
+        description="Set pixel value range for AV1 encoding. Default is full range. Use limited/narrow range for broadcast content that already uses studio levels (16–235 for 8-bit, 64–940 for 10-bit).",
+    )
+    tune: Literal["vq", "psnr", "ssim", "still-image", "ms-ssim"] | None = Field(
+        default=None, description="Select the rate-distortion target."
+    )
+    sharpness: int | None = Field(
+        default=None,
+        ge=-7,
+        le=7,
+        description="Loop-filter sharpness, -7..=7 (clamped), as in SVT-AV1's --sharpness. Behaves as a set of discrete switches rather than a smooth dial; negative values favor smoothing.",
+    )
+    variance_boost: int | None = Field(
+        default=None,
+        ge=0,
+        le=4,
+        description="Variance boost (adaptive quantization): lower the quantizer on low-contrast superblocks. None turns it off; Some(strength) turns it on at strength 1..=4 (clamped). Strengths 3 and 4 code the same.",
+    )
+    variance_octile: int | None = Field(
+        default=None,
+        ge=1,
+        le=8,
+        description="How much of a superblock must be low-contrast before variance boost applies, in eighths, 1..=8 (clamped; upstream recommends 4–7).",
+    )
+    quantization_matrices: bool | None = Field(
+        default=None,
+        description="Quantization matrices. None turns them off; Some((min, max)) turns them on with levels 0..=15 (clamped, 15 = flat), applied to luma and chroma alike. Levels are ordered so that min <= max.",
+    )
+    ac_bias: float | None = Field(
+        default=None,
+        ge=0,
+        le=8,
+        description="Bias rate-distortion decisions toward retaining high-frequency texture and grain, 0.0..=8.0 (clamped; non-finite values select 0.0).",
+    )
+    screen_content: bool | None = Field(
+        default=None,
+        description="Screen-content tools (palette and intra block copy). None lets the speed preset decide; Some(true) forces anti-alias-aware detection on, which is decisive on text and UI; Some(false) turns them off.",
+    )
+    qm: bool | None = Field(
+        default=None,
+        description="Enable/disable AV1 quantization matrices (imazen/rav1e fork). QM applies frequency-dependent quantization weights for ~10% BD-rate improvement. Default: enabled.",
+    )
+    vaq_strength: float | None = Field(
+        default=None,
+        ge=0,
+        le=4,
+        description="Enable/disable variance adaptive quantization (imazen/rav1e fork). Allocates more bits to smooth regions, fewer to textured regions. Default: enabled, strength 0.5.",
+    )
+    still_image_tuning: bool | None = Field(
+        default=None,
+        description="Enable/disable **zenravif's** still-image tuning (imazen/rav1e fork). Uses perceptual distortion metric with reduced CDEF/deblock for detail preservation.",
+    )
+    seg_boost: float | None = Field(
+        default=None,
+        ge=0.5,
+        le=4,
+        description="Set segmentation boost power. 1.0 = off, >1.0 widens per-segment QP deltas. None = leave at zenravif default (1.0).",
+    )
+    cdef: bool | None = Field(
+        default=None,
+        description="Override CDEF on/off (None = use speed preset default).",
+    )
+    rdo_tx_decision: bool | None = Field(
+        default=None,
+        description="Override RDO transform-decision search at speed ≥ 6. None (default) follows the speed preset: speed 6+ disables RDO TX decision entirely (intra blocks use DCT-DCT only). Some(true) forces a full per-block TX-type search; Some(false)",
+    )
+    sgr_full: bool | None = Field(
+        default=None,
+        description="Override SGR self-guided restoration to Full (16 parameter sets) vs Reduced (8 sets at speed ≥5). None = use speed preset.",
+    )
+    lru_on_skip: bool | None = Field(
+        default=None,
+        description="Override searching loop restoration on skip blocks. None = preset.",
+    )
+    segmentation_complex: bool | None = Field(
+        default=None,
+        description="Override segmentation Complex (k-means) vs Simple. None = preset.",
+    )
+    encode_bottomup: bool | None = Field(
+        default=None,
+        description="Override bottom-up partition search (vs top-down at speed ≥4). None = preset.",
+    )
+    trellis: bool | None = Field(
+        default=None,
+        description="Override trellis quantization (Viterbi DP coefficient optimization). None = leave at zenravif default (off).",
+    )
+
+
+class ZenavifDecode(_Settings):
+    codec: Literal["zenavif-decode"] = "zenavif-decode"
+    planes: bool | None = Field(default=None)
+
+
 class GamutJxlEncode(_Settings):
     codec: Literal["gamut-jxl-encode"] = "gamut-jxl-encode"
     distance: float | None = Field(
@@ -1636,6 +1763,157 @@ class LibjxlEncode(_Settings):
     )
 
 
+class ZenjxlEncode(_Settings):
+    codec: Literal["zenjxl-encode"] = "zenjxl-encode"
+    distance: float | None = Field(
+        default=None,
+        ge=0.01,
+        le=25,
+        description="Create with butteraugli distance (1.0 = high quality). Default effort 7.",
+    )
+    effort: int | None = Field(
+        default=None,
+        ge=1,
+        le=13,
+        description="Set effort level (1–12). Higher effort = slower, better compression.",
+    )
+    mode: Literal["reference", "experimental"] | None = Field(
+        default=None,
+        description="Set encoder mode (default: EncoderMode::Reference). Reference matches libjxl's algorithm choices for comparable output. Experimental enables encoder-specific improvements.",
+    )
+    strategy: Literal["libjxl", "lean-faster", "zenjxl", "aggressive"] | None = Field(
+        default=None,
+        description="W44-128 (Chunk B) — set the encoder compatibility / improvements bundle. Default EncoderStrategy::Zenjxl reproduces what we ship today (every per-image content gate auto-fires per its documented discriminator).",
+    )
+    tuning: (
+        Literal["standard", "balanced", "butteraugli", "ssim2", "zensim", "cvvdp"]
+        | None
+    ) = Field(
+        default=None,
+        description="Select a perceptual rate-distortion tuning target for lossy encoding. Defaults to LossyTuning::Standard. Order-independent with Self::with_effort and Self::with_strategy.",
+    )
+    epf_level: int | None = Field(
+        default=None,
+        ge=-1,
+        le=3,
+        description="Override the edge-preserving filter (EPF) iteration count. Mirrors libjxl cjxl --epf -1..3 and the JXL_ENC_FRAME_SETTING_EPF C API knob (enc_frame.cc:284-285).",
+    )
+    noise: bool | None = Field(
+        default=None,
+        description="Enable/disable content-estimated noise synthesis (default: false). When true, the encoder scans flat XYB patches, fits an 8-point noise LUT via SCG optimisation, and emits a noise header.",
+    )
+    photon_noise_iso: float | None = Field(
+        default=None,
+        ge=0,
+        le=100000,
+        description="Synthesise noise from an ISO value (matches libjxl --photon_noise=ISO).",
+    )
+    denoise: bool | None = Field(
+        default=None,
+        description="Enable/disable Wiener denoising pre-filter (default: false). Implies noise.",
+    )
+    dot_detection: bool | None = Field(
+        default=None,
+        description="Enable libjxl-style **dot detection** (refs #19). Default true, mirroring libjxl's Override::kDefault semantics for --dots (tools/cjxl_main.cc:363-367 + enc_patch_dictionary.cc:632-643).",
+    )
+    resampling: Literal["1", "2", "4", "8"] | None = Field(
+        default=None,
+        description="Set the decoder upsampling factor (refs #12). factor must be one of 1, 2, 4, or 8 (the JPEG XL spec's permitted values). Any other value is silently clamped to 1 (a future revision may surface a ValidationError). Default 1 (no resampling).",
+    )
+    auto_resampling: bool | None = Field(
+        default=None,
+        description="Pin libjxl's auto-resample-at-d≥10 rule on or off (refs #12, #101).",
+    )
+    faster_decoding: int | None = Field(
+        default=None,
+        ge=0,
+        le=4,
+        description="Bias the VarDCT encode toward simpler bitstreams that decode faster, at the cost of compression. Mirrors libjxl cjxl --faster_decoding 0..4 (cparams.decoding_speed_tier[libjxl-cparams]). Values are clamped to 0..=MAX_FASTER_DECODING.",
+    )
+    progressive: Literal["single", "spectral", "quantized-ac"] | None = Field(
+        default=None,
+        description="Set progressive encoding mode (default: ProgressiveMode::Single). Progressive encoding splits AC coefficients across multiple passes, allowing decoders to render coarse previews before the full file is received.",
+    )
+    progressive_dc: int | None = Field(
+        default=None,
+        ge=0,
+        le=2,
+        description="Explicit progressive_dc level. Mirrors libjxl cjxl --progressive_dc 0..2. - 0: no progressive DC (default). - 1: one LfFrame ahead of the main VarDCT frame (same as Self::with_lf_frame(true)). - 2: two nested LfFrames (libjxl path",
+    )
+    center_first: bool | None = Field(
+        default=None,
+        description="Reorder AC groups in the multi-group TOC by concentric-square distance from the image center (closes #14).",
+    )
+
+
+class ZenjxlLosslessEncode(_Settings):
+    codec: Literal["zenjxl-lossless-encode"] = "zenjxl-lossless-encode"
+    effort: int | None = Field(
+        default=None,
+        ge=1,
+        le=13,
+        description="Set effort level (1–12). Higher effort = slower, better compression.",
+    )
+    mode: Literal["reference", "experimental"] | None = Field(
+        default=None,
+        description="Set encoder mode (default: EncoderMode::Reference). Reference matches libjxl's algorithm choices for comparable output. Experimental enables encoder-specific improvements.",
+    )
+    strategy: Literal["libjxl", "lean-faster", "zenjxl", "aggressive"] | None = Field(
+        default=None,
+        description="Select the divergence bundle for this lossless encode. Zen strategies retain cost-based tree self-repair and the large-image tree-bucket reduction.",
+    )
+    sectioned_trees: Literal["auto", "off", "on", "hybrid"] | None = Field(
+        default=None,
+        description="Sectioned local-tree mode selection — see SectionedTrees. Additive knob (imazen/jxl-encoder#96); Auto is the default and keeps ordinary encodes byte-identical.",
+    )
+    faster_decoding: int | None = Field(
+        default=None,
+        ge=0,
+        le=4,
+        description="Bias the modular encode toward simpler bitstreams that decode faster, at the cost of compression. Mirrors libjxl cjxl --faster_decoding 0..4 (cparams.decoding_speed_tier[libjxl-cparams]). Values are clamped to 0..=MAX_FASTER_DECODING.",
+    )
+    fast_decode: bool | None = Field(
+        default=None,
+        description="Shape the bitstream for the fastest lossless *decoding*. Every channel is coded with one fixed Gradient predictor and no MA tree, using prefix (Huffman) codes without LZ77, patches or squeeze.",
+    )
+    group_size: int | None = Field(
+        default=None,
+        ge=0,
+        le=3,
+        description="Sets the modular group-size knob (libjxl cjxl -g 0..3, cparams.modular_group_size_shift[libjxl-cparams]).",
+    )
+    squeeze: bool | None = Field(
+        default=None,
+        description="Enable/disable squeeze (Haar wavelet) transform (default: false). Squeeze is disabled by default because tree learning provides better compression on both photos and screenshots. Squeeze can still be enabled via .with_squeeze(true)",
+    )
+    tree_sample_fraction: float | None = Field(
+        default=None,
+        ge=0,
+        le=1,
+        description="Override the tree-learning pixel sampling fraction (refs #23). Tree learning at e7 walks a fraction of the image's pixels to build the per-context histogram used for split selection.",
+    )
+    predictor: int | None = Field(
+        default=None,
+        ge=0,
+        le=15,
+        description="Force a fixed modular predictor (CLI passthrough — mirrors libjxl cjxl -P / --modular_predictor). None (default) lets the MA tree learner pick. Some(n)",
+    )
+    palette_colors: int | None = Field(
+        default=None,
+        ge=0,
+        le=70913,
+        description="Override the palette-transform colour cap (CLI passthrough — mirrors libjxl cjxl --modular_palette_colors). None (default) keeps the built-in crate::modular::palette::MAX_PALETTE_COLORS (1024). Some(0) disables palette detection. Some(n)",
+    )
+    lossy_palette: bool | None = Field(
+        default=None,
+        description="Enable/disable lossy delta palette (default: false). When enabled, uses quantized palette with delta entries and error diffusion for near-lossless encoding.",
+    )
+
+
+class ZenjxlDecode(_Settings):
+    codec: Literal["zenjxl-decode"] = "zenjxl-decode"
+
+
 class ZuneJpegxlEncode(_Settings):
     codec: Literal["zune-jpegxl-encode"] = "zune-jpegxl-encode"
     effort: int | None = Field(default=None, ge=0, le=127)
@@ -1693,6 +1971,8 @@ AnySettings = Annotated[
     | Rav1dDecode
     | Rav1eEncode
     | SvtAv1Encode
+    | ZenavifEncode
+    | ZenavifDecode
     | GamutJxlEncode
     | GamutJxlPureEncode
     | GamutJxlDecode
@@ -1701,6 +1981,9 @@ AnySettings = Annotated[
     | JxlRsDecode
     | LibjxlDecode
     | LibjxlEncode
+    | ZenjxlEncode
+    | ZenjxlLosslessEncode
+    | ZenjxlDecode
     | ZuneJpegxlEncode,
     Field(discriminator="codec"),
 ]

@@ -1,0 +1,30 @@
+[package]
+name = "bench-zenjxl"
+version = "0.1.0"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
+
+[[bin]]
+name = "bench-zenjxl-encode"
+path = "src/encode.rs"
+
+[[bin]]
+name = "bench-zenjxl-lossless-encode"
+path = "src/encode_lossless.rs"
+
+[[bin]]
+name = "bench-zenjxl-decode"
+path = "src/decode.rs"
+
+[dependencies]
+benchmark-harness = { path = "../../../harness/rust" }
+# Without `butteraugli-loop`, efforts of 8 and up would skip part of what they are for.
+zenjxl = { version = "0.3", features = ["butteraugli-loop"] }
+# For settings that zenjxl does not re-export. The version zenjxl uses.
+jxl-encoder = { version = "0.4", default-features = false }
+zenpixels = "0.6"
+zenpixels-convert = "0.6"
+anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

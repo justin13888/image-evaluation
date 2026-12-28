@@ -17,7 +17,6 @@ from bench_lib.analysis import columns, tables
 from bench_lib.catalog.references import USUAL_ENCODERS
 from bench_lib.execution.rundir import RunDir
 from bench_lib.execution.task import Row, typed
-from bench_lib.study.core import core
 from bench_lib.study.model import Study
 
 
@@ -25,6 +24,9 @@ def _run(run: Path, study: Study, rows: list[Row]) -> columns.Run:
     manifest = RunDir(run).manifest()
     dataset = manifest["dataset"]
     names = sorted({Path(r["source_path"]).stem for r in rows})
+    # Here, for the same reason as in cli.py.
+    from bench_lib.study.core import core
+
     usual = core(study.dataset)
     limits = []
     if manifest["git"].get("dirty"):

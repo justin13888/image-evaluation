@@ -1,0 +1,285 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+zenavif = "0.2.0"
+
+[about.zenavif]
+release = "0.2.0"
+license = "AGPL-3.0-only OR LicenseRef-Imazen-Commercial"
+
+[items.Av1Backend]
+code = 'pub enum Av1Backend { #[default] Zenravif, #[deprecated( note = "the encode-svtav1 feature was never shipped and no build can encode with this \ backend; EncoderConfig::validate() rejects it — use Av1Backend::Zenav1Svt" )] #[doc(hidden)] Svtav1, Zenav1Svt, Zenav1Aom, }'
+doc = "Configuration for AVIF encoding Uses a builder pattern matching [`crate::DecoderConfig`]. # Example ``` use zenavif::EncoderConfig; let config = EncoderConfig::new() .quality(80.0) .speed(6); ``` AV1 encoder backend selection. `#[non_exhaustive]`: this enum gains a variant every time a backend is added — `Zenav1Svt` is the most recent — so downstream exhaustive matches need a `_` arm. Marking it now means the NEXT backend is additive instead of another break; the CHANGELOG already queued this break for the `Zenav1Svt` addition, so taking it in the same release costs nothing extra."
+setting = false
+
+[items."DecoderConfig::apply_clean_aperture"]
+code = "pub fn apply_clean_aperture(mut self, apply: bool) -> Self"
+doc = "Enable or disable applying the container's `clap` (clean aperture) crop. Defaults to `true` (per MIAF / ISO 23000-22 §7.3.6.7, `clap` is applied before `irot` and `imir`). Set to `false` to preserve the uncropped coded dimensions and ignore `clap` cropping during still decode and probe."
+
+[items."DecoderConfig::apply_grain"]
+code = "pub fn apply_grain(mut self, apply: bool) -> Self"
+doc = "Enable or disable film grain synthesis When enabled (default), film grain specified in the AV1 stream will be synthesized and applied to the decoded image."
+
+[items."DecoderConfig::cpu_flags_mask"]
+code = "pub fn cpu_flags_mask(mut self, mask: u32) -> Self"
+doc = "Set CPU feature flags mask. **Currently inert** (zenavif#18 docs audit): the value is stored and validated but not yet threaded into SIMD dispatch — the safe decode path selects its SIMD tier through archmage token detection unconditionally. Kept on the builder so wiring it up later is not a breaking change; do not rely on it to force scalar decode today. Intended semantics (once wired): mask detected CPU features. Default is `u32::MAX` (all features enabled). # x86_64 flag bits - `1 << 0` = SSE2 - `1 << 1` = SSSE3 - `1 << 2` = SSE4.1 - `1 << 3` = AVX2 - `1 << 4` = AVX-512 ICL Setting to `0` would force scalar-only decode; `0b0111` (7) would allow up to SSE4.1 but disable AVX2."
+
+[items."DecoderConfig::decode_backend"]
+code = "pub fn decode_backend(mut self, backend: crate::DecodeBackend) -> Self"
+doc = "Select the AV1 decode kernel for the container decode paths (primary + alpha + gain-map items). Default [`crate::DecodeBackend::Rav1dSafe`]. [`crate::DecodeBackend::Zenav1Aom`](crate::DecodeBackend) (feature `zenav1-aom`, EXPERIMENTAL) routes item decodes through the zenav1-aom pure-Rust decoder — byte-identical to rav1d-safe on every still tested (8/10/12-bit, mono, 4:2:0/4:2:2/4:4:4, film grain, all conformance + sweep cells). Scope caveats: still images only (animation decode returns [`Error::Unsupported`](crate::Error::Unsupported) — its inter-frame envelope is in progress), single-threaded, and ~1.4x slower than rav1d-safe at 8-bit. Not yet recommended for untrusted input in production (fuzz hardening in progress upstream). [`crate::DecodeBackend::Rav1dFfi`](crate::DecodeBackend) (feature `unsafe-asm`) is NOT accepted here — it remains a raw-OBU benchmark arm only."
+
+[items."DecoderConfig::default"]
+code = "impl Default for DecoderConfig { fn default() -> Self { Self { threads: 0, apply_grain: true, frame_size_limit: 120_000_000, cpu_flags_mask: u32::MAX, parser_peak_memory_limit: None, parser_total_megapixels_limit: None, parser_max_animation_frames: None, prefer_8bit: false, decode_backend: crate::DecodeBackend::Rav1dSafe, alloc_pref: crate::alloc_util::AllocPref::CodecDefault, apply_clean_aperture: true, max_input_bytes: None, max_memory_bytes: None, } } }"
+setting = false
+
+[items."DecoderConfig::frame_size_limit"]
+code = "pub fn frame_size_limit(mut self, limit: u32) -> Self"
+doc = "Set maximum frame size limit in total pixels If width * height exceeds this limit, decoding fails pre-flight with [`Error::ImageTooLarge`](crate::Error::ImageTooLarge) before any frame is allocated. Defaults to `120_000_000` (120 MP). Pass `0` to opt out (no decode-side pixel limit)."
+
+[items."DecoderConfig::new"]
+code = "pub fn new() -> Self { Self::default() }"
+doc = "Create a new decoder configuration with default settings"
+setting = false
+
+[items."DecoderConfig::prefer_8bit"]
+code = "pub fn prefer_8bit(mut self, prefer: bool) -> Self"
+doc = "Downscale 10/12-bit AV1 output to 8-bit RGB. Default: `false`. Enable when decoding files encoded at 10-bit from 8-bit sources and you want 8-bit output without an external conversion."
+
+[items."DecoderConfig::threads"]
+code = "pub fn threads(mut self, threads: u32) -> Self"
+doc = "Set the number of threads for decoding 0 means automatic (use available cores)"
+
+[items.EncodeChromaSubsampling]
+code = "pub enum EncodeChromaSubsampling { #[default] Yuv444, Yuv420, }"
+doc = 'Chroma subsampling for the encoded color image. The biggest rate knob after quality itself: 4:2:0 stores chroma at quarter resolution, cutting file size ~25–35 % on photographic content. Keep the 4:4:4 default for text, screen content, line art, or anything with sharp chroma edges. 4:2:0 cannot be combined with [`EncodeColorModel::Rgb`] (the identity matrix has no meaningful "chroma" to subsample); [`EncoderConfig::validate`] rejects the pair and the encoder errors at encode time. `#[non_exhaustive]` (0.2.0): AV1 has 4:4:4, 4:2:2, 4:2:0 and 4:0:0 and this enum names two of them, so the set will grow. Downstream exhaustive matches need a `_` arm.'
+setting = false
+
+[items."EncoderConfig::alpha_color_mode"]
+code = "pub fn alpha_color_mode(mut self, mode: EncodeAlphaMode) -> Self"
+doc = "Set the alpha channel handling mode"
+
+[items."EncoderConfig::alpha_quality"]
+code = "pub fn alpha_quality(mut self, quality: f32) -> Self"
+doc = "Set separate quality for the alpha channel If not set, the alpha channel is encoded at the same quality as color. (zenavif forwards this explicitly; zenravif's own default would pin alpha to the quality-80 equivalent instead.)"
+
+[items."EncoderConfig::backend"]
+code = "pub fn backend(mut self, backend: Av1Backend) -> Self"
+doc = "Select the AV1 encoder backend explicitly. **Without this call the backend is automatic:** each encode prefers [`Av1Backend::Zenav1Svt`] and, before any work starts, falls back to [`Av1Backend::Zenav1Aom`] (with `zenav1-aom-encode`, stills only) and then [`Av1Backend::Zenravif`] when the request needs something SVT cannot code yet: 12-bit color, lossless without the RGB identity model at 4:4:4, 10-bit 4:4:4 at speeds above 6, 4:4:4 animation, zenravif-only controls and similar. SVT-only controls ([`Self::with_svt_tuning`], film grain) keep an automatic request on SVT. Target-quality, two-pass and auto-tune encodes, which are calibrated on zenravif, resolve an automatic request to zenravif. **With this call the backend is a contract:** a request it cannot code is an error, never served by another backend. `Av1Backend::Zenav1Aom` needs the `zenav1-aom-encode` cargo feature. The deprecated `Svtav1` variant is rejected by [`validate`](Self::validate)."
+
+[items."EncoderConfig::bit_depth"]
+code = "pub fn bit_depth(mut self, depth: EncodeBitDepth) -> Self"
+doc = "Set the output bit depth"
+
+[items."EncoderConfig::chroma_subsampling"]
+code = "pub fn chroma_subsampling(mut self, subsampling: EncodeChromaSubsampling) -> Self"
+doc = "Set chroma subsampling for the encoded color image. Default is [`EncodeChromaSubsampling::Yuv444`] (full-resolution chroma). 4:2:0 trades chroma resolution for ~25–35 % smaller files on photographic content. Incompatible with [`EncodeColorModel::Rgb`]."
+
+[items."EncoderConfig::color_model"]
+code = "pub fn color_model(mut self, model: EncodeColorModel) -> Self"
+doc = "Set the internal color model YCbCr (default) produces smaller files. RGB may be better for lossless."
+
+[items."EncoderConfig::color_primaries"]
+code = "pub fn color_primaries(mut self, cp: u8) -> Self"
+doc = "Set CICP color primaries code point (ITU-T H.273). Common values: 1 = BT.709/sRGB, 9 = BT.2020, 12 = Display P3."
+
+[items."EncoderConfig::content_light_level"]
+code = "pub fn content_light_level(mut self, max_cll: u16, max_fall: u16) -> Self"
+doc = "Set content light level metadata (HDR) * `max_cll` - Maximum content light level (cd/m²) * `max_fall` - Maximum frame-average light level (cd/m²)"
+
+[items."EncoderConfig::default"]
+code = 'impl Default for EncoderConfig { fn default() -> Self { Self { backend: if cfg!(feature = "zenav1-svt") { Av1Backend::Zenav1Svt } else { Av1Backend::Zenravif }, backend_explicit: false, #[cfg(feature = "zenav1-svt")] svt_route_policy: None, #[cfg(feature = "zenav1-svt")] svt_route_preset: None, #[cfg(feature = "zenav1-svt")] svt_route_enhancements: Default::default(), #[cfg(feature = "zenav1-svt")] svt_film_grain: Default::default(), #[cfg(feature = "zenav1-svt")] svt_fast_decode: svtav1::avif::FastDecode::Normal, quality: 75.0, speed: 4, #[cfg(feature = "zenav1-aom-encode")] aom_disable_restoration: None, alpha_quality: None, bit_depth: EncodeBitDepth::default(), color_model: EncodeColorModel::default(), chroma_subsampling: EncodeChromaSubsampling::default(), alpha_color_mode: EncodeAlphaMode::default(), threads: None, exif: None, xmp: None, icc_profile: None, rotation: None, mirror: None, content_light_level: None, mastering_display: None, color_primaries: None, transfer_characteristics: None, matrix_coefficients: None, pixel_range: None, square_pixels: false, gain_map: None, gain_map_alt_colr: None, gain_map_alt_icc: None, #[cfg(feature = "encode-imazen")] enable_qm: true, #[cfg(feature = "encode-imazen")] enable_vaq: false, #[cfg(feature = "encode-imazen")] vaq_strength: 1.0, #[cfg(feature = "encode-imazen")] tune_still_image: false, lossless: false, #[cfg(feature = "encode-imazen")] seg_boost: None, #[cfg(feature = "encode-imazen")] override_cdef: None, #[cfg(feature = "encode-imazen")] override_rdo_tx_decision: None, #[cfg(feature = "encode-imazen")] override_sgr_full: None, #[cfg(feature = "encode-imazen")] override_lru_on_skip: None, #[cfg(feature = "encode-imazen")] override_segmentation_complex: None, #[cfg(feature = "encode-imazen")] override_encode_bottomup: None, #[cfg(feature = "encode-imazen")] override_partition_range: None, #[cfg(feature = "encode-imazen")] override_complex_prediction_modes: None, #[cfg(feature = "encode-imazen")] override_lrf: None, #[cfg(feature = "encode-imazen")] override_fast_deblock: None, #[cfg(feature = "encode-imazen")] trellis: None, #[cfg(feature = "encode-imazen")] palette_preference: None, #[cfg(feature = "encode-imazen")] fast_tier_budgets: None, #[cfg(any(feature = "two-pass-butteraugli", feature = "two-pass-zensim"))] sb_q_scale: None, #[cfg(any(feature = "zenav1-svt", feature = "__expert"))] svt: crate::svt_params::SvtParams::default(), } } }'
+setting = false
+
+[items."EncoderConfig::exif"]
+code = "pub fn exif(mut self, exif_data: Vec<u8>) -> Self"
+doc = "Embed EXIF metadata in the output"
+
+[items."EncoderConfig::icc_profile"]
+code = "pub fn icc_profile(mut self, profile: Vec<u8>) -> Self"
+doc = "Embed an ICC color profile in the output"
+
+[items."EncoderConfig::mastering_display"]
+code = "pub fn mastering_display(mut self, md: MasteringDisplayConfig) -> Self"
+doc = "Set mastering display metadata (HDR, SMPTE ST 2086)"
+
+[items."EncoderConfig::matrix_coefficients"]
+code = "pub fn matrix_coefficients(mut self, mc: u8) -> Self"
+doc = "Set CICP matrix coefficients code point (ITU-T H.273). Common values: 0 = Identity/RGB, 1 = BT.709, 6 = BT.601, 9 = BT.2020. **Backend note:** no available backend consults this field. The zenravif backend derives the matrix it actually signals from [`color_model`](Self::color_model) (YCbCr → BT.601, RGB → Identity); the experimental `Zenav1Svt` backend pins BT.601 (its only supported model is 4:2:0 YCbCr); the field's only reader was the deprecated svtav1 path. It is retained for config coherence — the zencodec layer mirrors the source CICP triple onto the config — and for future backends. Use [`resolve_plan`](Self::resolve_plan) to see the matrix an encode will really carry ([`EncodePlan::matrix_coefficients_cicp`](crate::EncodePlan::matrix_coefficients_cicp))."
+
+[items."EncoderConfig::mirror"]
+code = "pub fn mirror(mut self, axis: u8) -> Self"
+doc = "Set image mirror axis (0 exchanges top/bottom, 1 exchanges left/right)"
+
+[items."EncoderConfig::new"]
+code = "pub fn new() -> Self { Self::default() }"
+doc = "Create a new encoder configuration with default settings Defaults: quality 75, speed 4, auto bit depth, YCbCr color model"
+setting = false
+
+[items."EncoderConfig::pixel_range"]
+code = "pub fn pixel_range(mut self, range: EncodePixelRange) -> Self"
+doc = "Set pixel value range for AV1 encoding. Default is full range. Use limited/narrow range for broadcast content that already uses studio levels (16–235 for 8-bit, 64–940 for 10-bit)."
+
+[items."EncoderConfig::quality"]
+code = "pub fn quality(mut self, quality: f32) -> Self"
+doc = "Set encoding quality (1.0 = worst, 100.0 = best/lossless)"
+
+[items."EncoderConfig::rotation"]
+code = "pub fn rotation(mut self, angle: u8) -> Self"
+doc = "Set image rotation (counter-clockwise degrees: 0, 90, 180, 270)"
+
+[items."EncoderConfig::speed"]
+code = "pub fn speed(mut self, speed: u8) -> Self"
+doc = "Set encoding speed (1 = slowest/best, 10 = fastest/worst) Lossless encodes currently clamp the running preset into the [6, 8] band: on the zenrav1e release the dep chain resolves today, speeds 1-4 measurably produce *larger* lossless files at 4.6-11x the encode time and speed 10 larger still (imazen/ zenavif#8; the clamp is removed when the fixed zenrav1e — where slower is monotonically smaller — is released and adopted). Lossy encodes always run the configured speed."
+
+[items."EncoderConfig::still_image_preset"]
+code = "pub fn still_image_preset(self) -> Self"
+doc = "Convenience preset: **zenravif's** still-image settings (imazen/rav1e fork). Enables QM, VAQ (strength 0.5), and still-image tuning; an automatic request resolves to [`Av1Backend::Zenravif`]. For SVT use [`Self::with_svt_tuning`]`(`[`crate::SvtTuning::still_image`]`())`."
+
+[items."EncoderConfig::threads"]
+code = "pub fn threads(mut self, threads: Option<usize>) -> Self"
+doc = "Set the number of threads `None` uses the rayon default. `Some(1)` for single-threaded."
+
+[items."EncoderConfig::transfer_characteristics"]
+code = "pub fn transfer_characteristics(mut self, tc: u8) -> Self"
+doc = "Set CICP transfer characteristics code point (ITU-T H.273). Common values: 1 = BT.709, 13 = sRGB, 16 = PQ (HDR10), 18 = HLG."
+
+[items."EncoderConfig::with_cdef"]
+code = "pub fn with_cdef(mut self, enable: Option<bool>) -> Self"
+doc = "Override CDEF on/off (None = use speed preset default)."
+
+[items."EncoderConfig::with_encode_bottomup"]
+code = "pub fn with_encode_bottomup(mut self, enable: Option<bool>) -> Self"
+doc = "Override bottom-up partition search (vs top-down at speed ≥4). None = preset."
+
+[items."EncoderConfig::with_fast_tier_budgets"]
+code = "pub fn with_fast_tier_budgets( mut self, budgets: Option<crate::fast_heads::FastTierBudgets>, ) -> Self"
+doc = "Per-image fast-tier search budgets (tx + partition heads). `None` = keep the speed table's global configuration. Set automatically by [`Self::auto_tune`] via the [`crate::fast_heads`] descriptor rules, or manually. **RELEASE-GATED**: registry `zenrav1e` 0.1.4 has none of the underlying knobs; the stored budgets are not yet forwarded to the encoder (see `src/fast_heads.rs` module docs + the CLAUDE.md dep-bump checklist)."
+
+[items."EncoderConfig::with_gain_map"]
+code = "pub fn with_gain_map( mut self, av1_data: Vec<u8>, width: u32, height: u32, bit_depth: u8, metadata: Vec<u8>, ) -> Self"
+doc = "Embed a pre-encoded gain map for UltraHDR / ISO 21496-1. The gain map enables SDR/HDR tone mapping: the primary image is the SDR base, and the gain map allows reconstruction of the HDR rendition. * `av1_data` - Pre-encoded AV1 bitstream of the gain map image. * `width` - Width of the gain map image in pixels. * `height` - Height of the gain map image in pixels. * `bit_depth` - Bit depth of the gain map AV1 data (typically 8 or 10). * `metadata` - ISO 21496-1 binary metadata blob."
+
+[items."EncoderConfig::with_gain_map_alt_color"]
+code = "pub fn with_gain_map_alt_color( mut self, color_primaries: u8, transfer_characteristics: u8, matrix_coefficients: u8, full_range: bool, ) -> Self"
+doc = "Set the CICP color description of the gain map's **alternate rendition** — written as a `colr` (nclx) property on the `tmap` item, telling readers what color space the fully-boosted rendition targets (e.g. BT.2020 + PQ for an SDR base carrying an HDR map). Code points are raw ITU-T H.273 values. Only meaningful together with [`EncoderConfig::with_gain_map`]. Values outside the muxer's supported set fail at encode time with an honest error rather than being silently dropped."
+
+[items."EncoderConfig::with_gain_map_alt_icc"]
+code = "pub fn with_gain_map_alt_icc(mut self, icc_profile: Vec<u8>) -> Self"
+doc = "Set an ICC profile as the color description of the gain map's **alternate rendition** — written as a `colr` box of type `prof` on the `tmap` item. May be combined with [`EncoderConfig::with_gain_map_alt_color`] (ISOBMFF permits one `colr` of each type per item); libavif interop vectors exist with an ICC-form tmap colr. Only meaningful together with [`EncoderConfig::with_gain_map`]."
+
+[items."EncoderConfig::with_internal_params"]
+code = "pub fn with_internal_params(mut self, params: crate::expert::InternalParams) -> Self"
+
+[items."EncoderConfig::with_lossless"]
+code = "pub fn with_lossless(mut self, lossless: bool) -> Self"
+doc = "Enable/disable mathematically lossless encoding. Default: disabled. Honoured exactly or refused, never coded lossy: zenav1-svt and zenav1-aom code lossless from RGB identity planes (`.color_model(EncodeColorModel::Rgb)`, 4:4:4); zenravif needs the `encode-imazen` feature and refuses lossless without it. Note: the zenrav1e release the dep chain currently resolves does not reach qindex 0 (zenrav1e#9 — output is near-lossless, |delta| ≤ 2 scatter), and its slow lossless speeds produce larger files; lossless encodes therefore clamp their speed preset into the [6, 8] band until the fixed zenrav1e releases (imazen/zenavif#8; see [`EncoderConfig::speed`])."
+
+[items."EncoderConfig::with_lru_on_skip"]
+code = "pub fn with_lru_on_skip(mut self, enable: Option<bool>) -> Self"
+doc = "Override searching loop restoration on skip blocks. None = preset."
+
+[items."EncoderConfig::with_palette_preference"]
+code = "pub fn with_palette_preference( mut self, pref: Option<crate::palette_gate::PalettePreference>, ) -> Self"
+doc = "Palette-mode preference for the AV1 screen-content palette tool. `None` = encoder default. Set automatically by [`Self::auto_tune`] via the deterministic [`crate::palette_gate::palette_gate`] descriptor rule, or manually. **RELEASE-GATED**: registry `zenrav1e` 0.1.4 has no palette tool, so the stored preference is not yet forwarded to the encoder — the forwarding line in `build_ravif_encoder` is commented until the zenravif → zenrav1e dep chain bumps past 0.1.4 (see `src/palette_gate.rs` docs + the CLAUDE.md dep-bump checklist)."
+
+[items."EncoderConfig::with_qm"]
+code = "pub fn with_qm(mut self, enable: bool) -> Self"
+doc = "Enable/disable AV1 quantization matrices (imazen/rav1e fork). QM applies frequency-dependent quantization weights for ~10% BD-rate improvement. Default: enabled."
+
+[items."EncoderConfig::with_rdo_tx_decision"]
+code = "pub fn with_rdo_tx_decision(mut self, enable: Option<bool>) -> Self"
+doc = "Override RDO transform-decision search at speed ≥ 6. `None` (default) follows the speed preset: speed 6+ disables RDO TX decision entirely (intra blocks use DCT-DCT only). `Some(true)` forces a full per-block TX-type search; `Some(false)` keeps it disabled. **When to flip on:** quality-priority still-image encodes where the 2-3× encode time cost is acceptable. Measured trade on a 63-image stills corpus (CID22, speed 6, with QM on): | Config | Mean BD-Rate vs upstream | Encode time vs QM-only | |---|---|---| | `with_qm(true)` (default) | −10.1 % | 1.0× | | `with_qm(true).with_rdo_tx_decision(Some(true))` | −10.3 % | ~3.0× | The marginal BD-rate gain over QM-only is small (~0.2 %), but on individual images it ranges up to −31 %. Recommended only for one-shot archival encodes, not bulk web pipelines."
+
+[items."EncoderConfig::with_sb_q_scale"]
+code = "pub fn with_sb_q_scale(mut self, map: Option<Box<[f32]>>) -> Self"
+doc = "Set the per-64×64-superblock AC quantizer scale map for the color encode (`1.0` = neutral, frame superblock raster order, exactly `ceil(width/64) * ceil(height/64)` entries). Each superblock's quantizer is scaled by its entry and re-quantized to the next AV1 quantizer index at or above the result, so entries below 1.0 spend more bits there and entries above 1.0 spend fewer. The encoder clamps each entry to `[0.25, 4.0]`. Three behaviours worth knowing before relying on this, all of them the encoder's and none of them reported back through this API: * A map whose length does not match the superblock grid is **silently ignored**, not partially applied — so a wrong grid looks exactly like the map having no effect. * An all-`1.0` map is **inert**: it does not switch on delta-q coding, so it is byte-identical to passing no map. * Any non-neutral entry switches delta-q coding on for the whole frame — which also **disables segmentation**. That is not a small perturbation: measured over 54 cells (`benchmarks/zensim_hint_probe_2026-08-06`), merely activating the channel with every superblock's delta quantizing to zero moves the zensim score by a median **+1.10** (p90 |Δ| 4.49) and bytes by +2.9% median / +21% max, at an unchanged quantizer. A very sparse map is not a very small one. * **Per-superblock deltas are coded at a RESOLUTION of 1/2/4/8 quantizer indices**, chosen from the frame's base quantizer (zenrav1e `variance_boost_delta_q_res_log2`: res 1 below 80, 2 to 119, 4 to 159, 8 above). A scale whose implied move is smaller than that resolution **quantizes to zero** — the map still activates delta-q, but nothing moves, so the encode is identical for every such map and reads exactly like the content being ignored. A 1.5% scale is below the resolution at ~76% of quantizer indices. Size the scale against the resolution, and confirm bytes actually changed before believing any null from this channel. [`crate::two_pass_zensim::sb_q_scale_from_diffmap`] builds a correctly shaped map from a zensim diffmap. Animation submits the configured map on each color frame. The backend applies it to non-lossless intra frames; alpha remains independent. A different map per animation frame is not exposed by this builder. **RELEASE-GATED downstream**: forwarded through zenravif's expert `sb_q_scale` passthrough, which is inert while [`crate::FRAME_HINTS_LIVE`]` == false` (registry `zenrav1e` 0.1.4 has no `FrameHints`; the input lands on zenrav1e master past 0.1.4). While the gate is off, supplied maps are accepted but not applied — encodes stay byte-identical — so closed-loop callers MUST check [`crate::FRAME_HINTS_LIVE`] or probe engagement (encode with two different maps, assert the bitstreams differ) and fail honestly instead of silently steering nothing."
+
+[items."EncoderConfig::with_seg_boost"]
+code = "pub fn with_seg_boost(mut self, boost: Option<f64>) -> Self"
+doc = "Set segmentation boost power. `1.0` = off, `>1.0` widens per-segment QP deltas. None = leave at zenravif default (1.0)."
+
+[items."EncoderConfig::with_segmentation_complex"]
+code = "pub fn with_segmentation_complex(mut self, enable: Option<bool>) -> Self"
+doc = "Override segmentation Complex (k-means) vs Simple. None = preset."
+
+[items."EncoderConfig::with_sgr_full"]
+code = "pub fn with_sgr_full(mut self, enable: Option<bool>) -> Self"
+doc = "Override SGR self-guided restoration to Full (16 parameter sets) vs Reduced (8 sets at speed ≥5). None = use speed preset."
+
+[items."EncoderConfig::with_still_image_tuning"]
+code = "pub fn with_still_image_tuning(mut self, enable: bool) -> Self"
+doc = "Enable/disable **zenravif's** still-image tuning (imazen/rav1e fork). Uses perceptual distortion metric with reduced CDEF/deblock for detail preservation. A zenravif control: an automatic request that sets it resolves to [`Av1Backend::Zenravif`]. SVT's still-image recipe is [`crate::SvtTuning::still_image`]."
+
+[items."EncoderConfig::with_svt_film_grain"]
+code = "pub fn with_svt_film_grain(mut self, grain: crate::backend_router::SvtFilmGrainConfig) -> Self"
+doc = "Configure C film-grain modeling or a supplied table on the primary SVT color stream. Auxiliary alpha stays ungrained. Automatic routes require SVT when these controls are set; monochrome refuses enabled grain."
+
+[items."EncoderConfig::with_svt_params"]
+code = "pub fn with_svt_params(mut self, params: crate::expert::SvtParams) -> Self"
+doc = "Apply expert-only [`crate::expert::InternalParams`]. **Unstable surface** — may change in any patch release; see [`crate::expert`] module docs for the contract. Each `Some(_)` field overrides a speed-preset default; each `None` leaves the preset's value untouched. Calling this multiple times overwrites previously-set fields wholesale (the struct is the unit of configuration, not the individual fields). Apply the expert-only `expert::SvtParams` still-image knobs for the [`Av1Backend::Zenav1Svt`] backend. **Unstable surface** — see `crate::expert`. The struct is the unit of configuration: calling this replaces every field wholesale. The [`Default`] value is what the seam configures anyway, so passing it is a no-op. Other backends ignore these knobs entirely; the sweep planner's fingerprint ignores them too on those backends, so an inert spelling cannot mint a duplicate cell."
+
+[items."EncoderConfig::with_svt_tuning"]
+code = "pub fn with_svt_tuning(mut self, tuning: crate::svt_params::SvtTuning) -> Self"
+doc = "Tune the [`Av1Backend::Zenav1Svt`] encoder: rate-distortion target, sharpness, variance boost, quantization matrices, screen content and AC bias. See [`crate::SvtTuning`]. Replaces any earlier tuning. A non-default tuning is SVT-specific: selecting another backend with it set is refused rather than silently dropped."
+
+[items."EncoderConfig::with_trellis"]
+code = "pub fn with_trellis(mut self, enable: Option<bool>) -> Self"
+doc = "Override trellis quantization (Viterbi DP coefficient optimization). None = leave at zenravif default (off)."
+
+[items."EncoderConfig::with_vaq"]
+code = "pub fn with_vaq(mut self, enable: bool, strength: f64) -> Self"
+doc = "Enable/disable variance adaptive quantization (imazen/rav1e fork). Allocates more bits to smooth regions, fewer to textured regions. Default: enabled, strength 0.5."
+
+[items."EncoderConfig::xmp"]
+code = "pub fn xmp(mut self, xmp_data: Vec<u8>) -> Self"
+doc = "Embed XMP metadata in the output"
+
+[items.SvtTune]
+code = "pub enum SvtTune { VisualQuality, #[default] Psnr, Ssim, StillImage, MsSsim, }"
+doc = """The rate-distortion target the SVT encoder optimizes (`--tune`). [`SvtTune::StillImage`] is SVT-AV1's still-image recipe ("tune IQ"): it turns on quantization matrices, variance boost and sharpness 7, picks the largest transform by quantizer, and forces screen-content detection. It overrides those individual [`SvtTuning`] settings while selected."""
+setting = false
+
+[items."SvtTuning::ac_bias"]
+code = "pub fn ac_bias(mut self, bias: f32) -> Self"
+doc = "Bias rate-distortion decisions toward retaining high-frequency texture and grain, 0.0..=8.0 (clamped; non-finite values select 0.0)."
+
+[items."SvtTuning::default"]
+code = "impl Default for SvtTuning { fn default() -> Self { Self::new() } }"
+setting = false
+
+[items."SvtTuning::new"]
+code = "pub fn new() -> Self { Self { params: SvtParams::default(), } }"
+doc = "SVT-AV1's mainline configuration: what an untuned config encodes with."
+setting = false
+
+[items."SvtTuning::quantization_matrices"]
+code = "pub fn quantization_matrices(mut self, levels: Option<(u8, u8)>) -> Self"
+doc = "Quantization matrices. `None` turns them off; `Some((min, max))` turns them on with levels 0..=15 (clamped, 15 = flat), applied to luma and chroma alike. Levels are ordered so that `min <= max`."
+
+[items."SvtTuning::screen_content"]
+code = "pub fn screen_content(mut self, mode: Option<bool>) -> Self"
+doc = "Screen-content tools (palette and intra block copy). `None` lets the speed preset decide; `Some(true)` forces anti-alias-aware detection on, which is decisive on text and UI; `Some(false)` turns them off."
+
+[items."SvtTuning::sharpness"]
+code = "pub fn sharpness(mut self, sharpness: i8) -> Self"
+doc = "Loop-filter sharpness, -7..=7 (clamped), as in SVT-AV1's `--sharpness`. Behaves as a set of discrete switches rather than a smooth dial; negative values favor smoothing."
+
+[items."SvtTuning::still_image"]
+code = "pub fn still_image() -> Self { Self::new().tune(SvtTune::StillImage) }"
+doc = "The upstream still-image recipe: [`SvtTune::StillImage`]. This is the SVT counterpart of zenravif's `EncoderConfig::still_image_preset` (with `encode-imazen`); each applies only to its own backend."
+setting = false
+
+[items."SvtTuning::tune"]
+code = "pub fn tune(mut self, tune: SvtTune) -> Self"
+doc = "Select the rate-distortion target."
+
+[items."SvtTuning::variance_boost"]
+code = "pub fn variance_boost(mut self, strength: Option<u8>) -> Self"
+doc = "Variance boost (adaptive quantization): lower the quantizer on low-contrast superblocks. `None` turns it off; `Some(strength)` turns it on at strength 1..=4 (clamped). Strengths 3 and 4 code the same."
+
+[items."SvtTuning::variance_octile"]
+code = "pub fn variance_octile(mut self, octile: u8) -> Self"
+doc = "How much of a superblock must be low-contrast before variance boost applies, in eighths, 1..=8 (clamped; upstream recommends 4–7)."
+
+[cited]
+"zenavif/README.crates.md" = "24f1e20f3da5df40"

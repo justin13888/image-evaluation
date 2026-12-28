@@ -1,0 +1,28 @@
+[package]
+name = "bench-zenavif"
+version = "0.1.0"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
+
+[[bin]]
+name = "bench-zenavif-encode"
+path = "src/encode.rs"
+
+[[bin]]
+name = "bench-zenavif-decode"
+path = "src/decode.rs"
+
+[dependencies]
+benchmark-harness = { path = "../../../harness/rust" }
+# `encode-imazen` adds the settings of the rav1e fork. The default encoder ignores them.
+zenavif = { version = "0.2", features = ["encode", "encode-imazen"] }
+# Finds the AV1 stream in a file, to check its planes. The version zenavif uses.
+zenavif-parse = "0.7"
+zenpixels = "0.6"
+zenpixels-convert = "0.6"
+imgref = "1.12"
+rgb = "0.8"
+anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

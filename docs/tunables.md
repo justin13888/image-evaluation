@@ -670,6 +670,57 @@ Left out of svt-av1:
 | `EbSvtAv1EncConfiguration::{enable_roi_map,fgs_table}` | Needs a file next to the photo. |
 | `EbSvtAv1EncConfiguration::{use_cpu_flags,stat_report,recon_enabled,fast_decode_user_opts,padding}` | For testing the library, or internal. |
 
+### zenavif-encode
+
+| Setting | Values | What it does |
+| --- | --- | --- |
+| `quality` | 1 to 100 | Set encoding quality (1.0 = worst, 100.0 = best/lossless) |
+| `speed` | 1 to 10 | Set encoding speed (1 = slowest/best, 10 = fastest/worst) |
+| `backend` | svt, ravif | Select the AV1 encoder backend explicitly. **Without this call the backend is automatic:** each encode prefers Av1Backend::Zenav1Svt and, before any work starts, falls back to Av1Backend::Zenav1Aom (with zenav1-aom-encode, stills only) |
+| `lossless` | true, false | Enable/disable mathematically lossless encoding. Default: disabled. Honoured exactly or refused, never coded lossy: zenav1-svt and zenav1-aom code lossless from RGB identity planes (.color_model(EncodeColorModel::Rgb), 4:4:4) |
+| `chroma` | 420, 444 | Set chroma subsampling for the encoded color image. Default is EncodeChromaSubsampling::Yuv444 (full-resolution chroma). 4:2:0 trades chroma resolution for ~25–35 % smaller files on photographic content. |
+| `color` | ycbcr, rgb | Set the internal color model YCbCr (default) produces smaller files. RGB may be better for lossless. |
+| `bit_depth` | 8, 10 | Set the output bit depth |
+| `range` | full, limited | Set pixel value range for AV1 encoding. Default is full range. Use limited/narrow range for broadcast content that already uses studio levels (16–235 for 8-bit, 64–940 for 10-bit). |
+| `tune` | vq, psnr, ssim, still-image, ms-ssim | Select the rate-distortion target. |
+| `sharpness` | -7 to 7 | Loop-filter sharpness, -7..=7 (clamped), as in SVT-AV1's --sharpness. Behaves as a set of discrete switches rather than a smooth dial; negative values favor smoothing. |
+| `variance_boost` | 0 to 4 | Variance boost (adaptive quantization): lower the quantizer on low-contrast superblocks. None turns it off; Some(strength) turns it on at strength 1..=4 (clamped). Strengths 3 and 4 code the same. |
+| `variance_octile` | 1 to 8 | How much of a superblock must be low-contrast before variance boost applies, in eighths, 1..=8 (clamped; upstream recommends 4–7). |
+| `quantization_matrices` | true, false | Quantization matrices. None turns them off; Some((min, max)) turns them on with levels 0..=15 (clamped, 15 = flat), applied to luma and chroma alike. Levels are ordered so that min <= max. |
+| `ac_bias` | 0 to 8 | Bias rate-distortion decisions toward retaining high-frequency texture and grain, 0.0..=8.0 (clamped; non-finite values select 0.0). |
+| `screen_content` | true, false | Screen-content tools (palette and intra block copy). None lets the speed preset decide; Some(true) forces anti-alias-aware detection on, which is decisive on text and UI; Some(false) turns them off. |
+| `qm` | true, false | Enable/disable AV1 quantization matrices (imazen/rav1e fork). QM applies frequency-dependent quantization weights for ~10% BD-rate improvement. Default: enabled. |
+| `vaq_strength` | 0 to 4 | Enable/disable variance adaptive quantization (imazen/rav1e fork). Allocates more bits to smooth regions, fewer to textured regions. Default: enabled, strength 0.5. |
+| `still_image_tuning` | true, false | Enable/disable **zenravif's** still-image tuning (imazen/rav1e fork). Uses perceptual distortion metric with reduced CDEF/deblock for detail preservation. |
+| `seg_boost` | 0.5 to 4 | Set segmentation boost power. 1.0 = off, >1.0 widens per-segment QP deltas. None = leave at zenravif default (1.0). |
+| `cdef` | true, false | Override CDEF on/off (None = use speed preset default). |
+| `rdo_tx_decision` | true, false | Override RDO transform-decision search at speed ≥ 6. None (default) follows the speed preset: speed 6+ disables RDO TX decision entirely (intra blocks use DCT-DCT only). Some(true) forces a full per-block TX-type search; Some(false) |
+| `sgr_full` | true, false | Override SGR self-guided restoration to Full (16 parameter sets) vs Reduced (8 sets at speed ≥5). None = use speed preset. |
+| `lru_on_skip` | true, false | Override searching loop restoration on skip blocks. None = preset. |
+| `segmentation_complex` | true, false | Override segmentation Complex (k-means) vs Simple. None = preset. |
+| `encode_bottomup` | true, false | Override bottom-up partition search (vs top-down at speed ≥4). None = preset. |
+| `trellis` | true, false | Override trellis quantization (Viterbi DP coefficient optimization). None = leave at zenravif default (off). |
+
+### zenavif-decode
+
+| Setting | Values | What it does |
+| --- | --- | --- |
+| `planes` | true, false |  |
+
+Left out of zenavif:
+
+| Upstream | Why |
+| --- | --- |
+| `DecoderConfig::*` | Decoders return the whole picture at its size, without shortcuts that change pixels. |
+| `EncoderConfig::threads` | Set by the benchmark. |
+| `EncoderConfig::alpha_*` | The photos are opaque. |
+| `EncoderConfig::{color_primaries,content_light_level,exif,icc_profile,mastering_display,matrix_coefficients,mirror,rotation,transfer_characteristics,xmp}` | Describes the picture. |
+| `EncoderConfig::with_gain_map*` | For HDR. |
+| `EncoderConfig::still_image_preset` | The same as qm, vaq_strength and still_image_tuning together. |
+| `EncoderConfig::with_{fast_tier_budgets,palette_preference,sb_q_scale}` | Hidden from its documentation, and has no effect yet. |
+| `EncoderConfig::with_{internal_params,svt_params}` | Behind a private Cargo feature. |
+| `EncoderConfig::with_svt_film_grain` | Removes noise and adds an imitation when decoding, which no metric here can judge. |
+
 ## JPEG XL
 
 ### gamut-jxl-encode
@@ -801,6 +852,72 @@ Left out of libjxl:
 | `JxlEncoderSetFrameLossless` | Set by distance 0. |
 | `JxlDecoderSet*` | Decoders return the whole picture at its size, without shortcuts that change pixels. |
 
+### zenjxl-encode
+
+| Setting | Values | What it does |
+| --- | --- | --- |
+| `distance` | 0.01 to 25 | Create with butteraugli distance (1.0 = high quality). Default effort 7. |
+| `effort` | 1 to 13 | Set effort level (1–12). Higher effort = slower, better compression. |
+| `mode` | reference, experimental | Set encoder mode (default: EncoderMode::Reference). Reference matches libjxl's algorithm choices for comparable output. Experimental enables encoder-specific improvements. |
+| `strategy` | libjxl, lean-faster, zenjxl, aggressive | W44-128 (Chunk B) — set the encoder compatibility / improvements bundle. Default EncoderStrategy::Zenjxl reproduces what we ship today (every per-image content gate auto-fires per its documented discriminator). |
+| `tuning` | standard, balanced, butteraugli, ssim2, zensim, cvvdp | Select a perceptual rate-distortion tuning target for lossy encoding. Defaults to LossyTuning::Standard. Order-independent with Self::with_effort and Self::with_strategy. |
+| `epf_level` | -1 to 3 | Override the edge-preserving filter (EPF) iteration count. Mirrors libjxl cjxl --epf -1..3 and the JXL_ENC_FRAME_SETTING_EPF C API knob (enc_frame.cc:284-285). |
+| `noise` | true, false | Enable/disable content-estimated noise synthesis (default: false). When true, the encoder scans flat XYB patches, fits an 8-point noise LUT via SCG optimisation, and emits a noise header. |
+| `photon_noise_iso` | 0 to 100000 | Synthesise noise from an ISO value (matches libjxl --photon_noise=ISO). |
+| `denoise` | true, false | Enable/disable Wiener denoising pre-filter (default: false). Implies noise. |
+| `dot_detection` | true, false | Enable libjxl-style **dot detection** (refs #19). Default true, mirroring libjxl's Override::kDefault semantics for --dots (tools/cjxl_main.cc:363-367 + enc_patch_dictionary.cc:632-643). |
+| `resampling` | 1, 2, 4, 8 | Set the decoder upsampling factor (refs #12). factor must be one of 1, 2, 4, or 8 (the JPEG XL spec's permitted values). Any other value is silently clamped to 1 (a future revision may surface a ValidationError). Default 1 (no resampling). |
+| `auto_resampling` | true, false | Pin libjxl's auto-resample-at-d≥10 rule on or off (refs #12, #101). |
+| `faster_decoding` | 0 to 4 | Bias the VarDCT encode toward simpler bitstreams that decode faster, at the cost of compression. Mirrors libjxl cjxl --faster_decoding 0..4 (cparams.decoding_speed_tier[libjxl-cparams]). Values are clamped to 0..=MAX_FASTER_DECODING. |
+| `progressive` | single, spectral, quantized-ac | Set progressive encoding mode (default: ProgressiveMode::Single). Progressive encoding splits AC coefficients across multiple passes, allowing decoders to render coarse previews before the full file is received. |
+| `progressive_dc` | 0 to 2 | Explicit progressive_dc level. Mirrors libjxl cjxl --progressive_dc 0..2. - 0: no progressive DC (default). - 1: one LfFrame ahead of the main VarDCT frame (same as Self::with_lf_frame(true)). - 2: two nested LfFrames (libjxl path |
+| `center_first` | true, false | Reorder AC groups in the multi-group TOC by concentric-square distance from the image center (closes #14). |
+
+### zenjxl-lossless-encode
+
+| Setting | Values | What it does |
+| --- | --- | --- |
+| `effort` | 1 to 13 | Set effort level (1–12). Higher effort = slower, better compression. |
+| `mode` | reference, experimental | Set encoder mode (default: EncoderMode::Reference). Reference matches libjxl's algorithm choices for comparable output. Experimental enables encoder-specific improvements. |
+| `strategy` | libjxl, lean-faster, zenjxl, aggressive | Select the divergence bundle for this lossless encode. Zen strategies retain cost-based tree self-repair and the large-image tree-bucket reduction. |
+| `sectioned_trees` | auto, off, on, hybrid | Sectioned local-tree mode selection — see SectionedTrees. Additive knob (imazen/jxl-encoder#96); Auto is the default and keeps ordinary encodes byte-identical. |
+| `faster_decoding` | 0 to 4 | Bias the modular encode toward simpler bitstreams that decode faster, at the cost of compression. Mirrors libjxl cjxl --faster_decoding 0..4 (cparams.decoding_speed_tier[libjxl-cparams]). Values are clamped to 0..=MAX_FASTER_DECODING. |
+| `fast_decode` | true, false | Shape the bitstream for the fastest lossless *decoding*. Every channel is coded with one fixed Gradient predictor and no MA tree, using prefix (Huffman) codes without LZ77, patches or squeeze. |
+| `group_size` | 0 to 3 | Sets the modular group-size knob (libjxl cjxl -g 0..3, cparams.modular_group_size_shift[libjxl-cparams]). |
+| `squeeze` | true, false | Enable/disable squeeze (Haar wavelet) transform (default: false). Squeeze is disabled by default because tree learning provides better compression on both photos and screenshots. Squeeze can still be enabled via .with_squeeze(true) |
+| `tree_sample_fraction` | 0 to 1 | Override the tree-learning pixel sampling fraction (refs #23). Tree learning at e7 walks a fraction of the image's pixels to build the per-context histogram used for split selection. |
+| `predictor` | 0 to 15 | Force a fixed modular predictor (CLI passthrough — mirrors libjxl cjxl -P / --modular_predictor). None (default) lets the MA tree learner pick. Some(n) |
+| `palette_colors` | 0 to 70913 | Override the palette-transform colour cap (CLI passthrough — mirrors libjxl cjxl --modular_palette_colors). None (default) keeps the built-in crate::modular::palette::MAX_PALETTE_COLORS (1024). Some(0) disables palette detection. Some(n) |
+| `lossy_palette` | true, false | Enable/disable lossy delta palette (default: false). When enabled, uses quantized palette with delta entries and error diffusion for near-lossless encoding. |
+
+Left out of zenjxl:
+
+| Upstream | Why |
+| --- | --- |
+| `{LosslessConfig,LossyConfig}::with_{ans,internal_params,lz77,lz77_method,patches}` | Hidden from its documentation. |
+| `LosslessConfig::with_{small_image_fallback_override,smart_fanout,tree_learning}` | Hidden from its documentation. |
+| `LossyConfig::with_{adaptive_gaborish,auto_splines,butteraugli_iters,cvvdp_bytes_tighten,error_diffusion,force_strategy,gaborish,max_strategy_size,original_distance}` | Hidden from its documentation. |
+| `LossyConfig::with_{perceptual_optimizations,perceptual_target_score,pixel_domain_loss,quant_ac_rescale,ssim2_iters,strategy_overrides,zensim_iters}` | Hidden from its documentation. |
+| `{LosslessConfig,LossyConfig}::with_threads` | Set by the benchmark. |
+| `LosslessConfig::with_limits` | Limits. |
+| `LosslessConfig::with_modular_{channel_colors_*,nb_prev_channels}` | Stored but not used yet, says jxl-encoder. |
+| `{LosslessConfig,LossyConfig}::with_auto_delta_frames` | For animations. |
+| `{LosslessConfig,LossyConfig}::with_buffering` | Has no effect yet, says jxl-encoder. |
+| `{LosslessConfig,LossyConfig}::with_container_mode` | Only changes the box around the picture. |
+| `{LosslessConfig,LossyConfig}::with_keep_invisible` | The photos are opaque. |
+| `LossyConfig::with_{alpha_*,simplify_invisible}` | The photos are opaque. |
+| `LosslessConfig::with_force_rct` | One of 42 transforms, which the effort setting otherwise searches. |
+| `LossyConfig::with_already_downsampled` | The photos are not. |
+| `LossyConfig::with_{center_x,center_y,group_order,lf_frame}` | Only the order of the data, or the same as center_first and progressive_dc. |
+| `LossyConfig::with_canonicalize_input` | For pictures with a uniform alpha channel or equal colour channels. |
+| `LossyConfig::with_chroma_subsampling` | For recompressing JPEG files. |
+| `LossyConfig::with_{hdr_loss,target_display}` | For HDR, or for a metric that is not in this build. |
+| `LossyConfig::with_{perceptual_device,perceptual_metric}` | Needs metrics that zenjxl does not offer a Cargo feature for. |
+| `LossyConfig::with_{knobs,manual_noise_lut,splines,content_class}` | Has to be computed for each picture. |
+| `LossyConfig::with_non_finite_action` | The photos have none. |
+| `LossyConfig::{with,without}_salience_*` | Needs a Cargo feature that zenjxl does not offer. |
+| `LossyConfig::with_upsampling_mode` | Not written to the file yet, says jxl-encoder. |
+
 ### zune-jpegxl-encode
 
 | Setting | Values | What it does |
@@ -816,4 +933,4 @@ Left out of zune-jpegxl:
 | `EncoderOptions::set_{gif_*,jpeg_*,png_*}` | For the other formats. |
 | `EncoderOptions::set_quality` | Not used, the encoder is lossless. |
 
-Nothing to set: `gamut-jxl-decode`, `jxl-oxide-decode`, `jxl-rs-decode`, `libjxl-decode`.
+Nothing to set: `gamut-jxl-decode`, `jxl-oxide-decode`, `jxl-rs-decode`, `libjxl-decode`, `zenjxl-decode`.

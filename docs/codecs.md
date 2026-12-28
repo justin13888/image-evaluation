@@ -50,6 +50,7 @@ Every codec runs on one thread and is built from source with the same compiler o
 | A Rust port of dav1d, called through libavif. | `rav1d-decode` | libavif 1.4.2 at c5240fc79f (BSD-2-Clause)<br>rav1d 1.1.0 at 782dab2135 (BSD-2-Clause) | rust | Yes, not measured |
 | AV1 encoder in Rust. | `rav1e-encode` | rav1e 0.8.1 (BSD-2-Clause) | rust | Only for images split into tiles, which is off unless asked |
 | Intel and Netflix's AV1 encoder, called through libavif. | `svt-av1-encode` | SVT-AV1 4.3.0 at e3d63405f9 (BSD-3-Clause-Clear)<br>libavif 1.4.2 at c5240fc79f (BSD-2-Clause) | c | Yes, not measured |
+| AVIF in pure Rust. It encodes with a port of SVT-AV1 or a fork of rav1e, and decodes with a fork of rav1d. | `zenavif-encode`<br>`zenavif-decode` | zenavif 0.2.0 (AGPL-3.0-only OR LicenseRef-Imazen-Commercial) | rust | Yes, not measured |
 
 ## JPEG XL
 
@@ -60,6 +61,7 @@ Every codec runs on one thread and is built from source with the same compiler o
 | JPEG XL decoder in pure Rust. | `jxl-oxide-decode` | jxl-oxide 0.12.6 (MIT OR Apache-2.0) | rust | Yes. In a quick test it kept 4 to 12 cores busy. |
 | The libjxl authors' decoder in Rust. | `jxl-rs-decode` | jxl 0.8.0 (BSD-3-Clause) | rust | No |
 | The reference for JPEG XL. | `libjxl-decode` (reference)<br>`libjxl-encode` (reference) | libjxl 0.13.0 at 5a7da83447 (BSD-3-Clause) | c++ | Yes. In a quick test it kept 4 to 12 cores busy. |
+| JPEG XL in pure Rust. The decoder is a fork of jxl-rs. | `zenjxl-encode`<br>`zenjxl-lossless-encode`<br>`zenjxl-decode` | jxl-encoder 0.4.1 (AGPL-3.0-only OR LicenseRef-Imazen-Commercial)<br>zenjxl 0.3.0 (AGPL-3.0-only OR LicenseRef-Imazen-Commercial) | rust | Yes, not measured |
 | A port of libjxl's fast lossless encoder. | `zune-jpegxl-encode` | zune-core 0.5.6 (MIT OR Apache-2.0 OR Zlib)<br>zune-jpegxl 0.5.5 (MIT OR Apache-2.0 OR Zlib) | rust | Yes. In a quick test it kept 4 to 12 cores busy. |
 
 ## What encoders are tuned for
@@ -99,3 +101,4 @@ Each is measured as its own series. Encoders that are not listed recommend nothi
 | zenwebp-encode | preset=photo | “Best for landscapes, nature, and outdoor scenes.” | `zenwebp/src/encoder/api.rs` |
 | rav1e-encode | still_picture=True | Its “still picture mode”. | `rav1e/src/bin/common.rs` |
 | svt-av1-encode | tune=iq | The only tune described as “still image only”. | `SVT-AV1/Docs/Parameters.md` |
+| zenjxl-encode | mode=experimental | “For production encoding where quality per byte is the goal.” | `jxl-encoder/src/api/strategy.rs` |

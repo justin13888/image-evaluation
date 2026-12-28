@@ -3,6 +3,8 @@ language = "rust"
 about = "JPEG decoder in pure Rust, used by the image crate."
 # Whether it can use more than one, at this version and as built here.
 threads = "No"
+# Decoders are also given lossless JPEG files, which few programs can read.
+accepts = ["lossless-jpeg"]
 
 [[upstream]]
 crate = "zune-jpeg"

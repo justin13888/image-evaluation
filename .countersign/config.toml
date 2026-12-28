@@ -54,4 +54,4 @@ ignore = ["implementations/rust/*/Cargo.toml"]
 
 # How results are drawn and explained.
 [scope.site]
-paths = ["site/src/**"]
+paths = ["site/src/**", "notebooks/**"]

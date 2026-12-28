@@ -1,5 +1,6 @@
 """The codec folders, and what is generated from them."""
 
+import sys
 import subprocess
 import tomllib
 from pathlib import Path
@@ -126,3 +127,8 @@ def test_every_excluded_setting_has_a_reason():
     for path in registry.FOLDERS.glob("*/*/codec.toml"):
         for name, why in tomllib.loads(path.read_text()).get("excluded", {}).items():
             assert len(why) > 5, f"{path}: {name}"
+
+
+def test_review_and_docs_work_while_the_core_study_names_a_setting_that_is_gone():
+    code = "import sys, bench_lib.cli; sys.exit('bench_lib.study.core' in sys.modules)"
+    subprocess.run([sys.executable, "-c", code], check=True)

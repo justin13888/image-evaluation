@@ -1,0 +1,46 @@
+format = "jxl"
+language = "rust"
+about = "JPEG XL in pure Rust. The decoder is a fork of jxl-rs."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, not measured"
+
+[[upstream]]
+crate = "zenjxl"
+
+[[upstream]]
+crate = "zenjxl/jxl-encoder"
+types = ["LossyConfig", "LosslessConfig"]
+bodies = ["EncoderStrategy", "LossyTuning", "ProgressiveMode"]
+files = ["src/api.rs", "src/api/strategy.rs"]
+cited = ["src/api/strategy.rs"]
+
+[excluded]
+"{LosslessConfig,LossyConfig}::with_{ans,internal_params,lz77,lz77_method,patches}" = "Hidden from its documentation."
+"LosslessConfig::with_{small_image_fallback_override,smart_fanout,tree_learning}" = "Hidden from its documentation."
+"LossyConfig::with_{adaptive_gaborish,auto_splines,butteraugli_iters,cvvdp_bytes_tighten,error_diffusion,force_strategy,gaborish,max_strategy_size,original_distance}" = "Hidden from its documentation."
+"LossyConfig::with_{perceptual_optimizations,perceptual_target_score,pixel_domain_loss,quant_ac_rescale,ssim2_iters,strategy_overrides,zensim_iters}" = "Hidden from its documentation."
+"{LosslessConfig,LossyConfig}::with_threads" = "Set by the benchmark."
+"LosslessConfig::with_limits" = "Limits."
+"LosslessConfig::with_modular_{channel_colors_*,nb_prev_channels}" = "Stored but not used yet, says jxl-encoder."
+"{LosslessConfig,LossyConfig}::with_auto_delta_frames" = "For animations."
+"{LosslessConfig,LossyConfig}::with_buffering" = "Has no effect yet, says jxl-encoder."
+"{LosslessConfig,LossyConfig}::with_container_mode" = "Only changes the box around the picture."
+"{LosslessConfig,LossyConfig}::with_keep_invisible" = "The photos are opaque."
+"LossyConfig::with_{alpha_*,simplify_invisible}" = "The photos are opaque."
+"LosslessConfig::with_force_rct" = "One of 42 transforms, which the effort setting otherwise searches."
+"LossyConfig::with_already_downsampled" = "The photos are not."
+"LossyConfig::with_{center_x,center_y,group_order,lf_frame}" = "Only the order of the data, or the same as center_first and progressive_dc."
+"LossyConfig::with_canonicalize_input" = "For pictures with a uniform alpha channel or equal colour channels."
+"LossyConfig::with_chroma_subsampling" = "For recompressing JPEG files."
+"LossyConfig::with_{hdr_loss,target_display}" = "For HDR, or for a metric that is not in this build."
+"LossyConfig::with_{perceptual_device,perceptual_metric}" = "Needs metrics that zenjxl does not offer a Cargo feature for."
+"LossyConfig::with_{knobs,manual_noise_lut,splines,content_class}" = "Has to be computed for each picture."
+"LossyConfig::with_non_finite_action" = "The photos have none."
+"LossyConfig::{with,without}_salience_*" = "Needs a Cargo feature that zenjxl does not offer."
+"LossyConfig::with_upsampling_mode" = "Not written to the file yet, says jxl-encoder."
+
+[[recommended]]
+encoder = "zenjxl-encode"
+settings = { mode = "experimental" }
+says = "“For production encoding where quality per byte is the goal.”"
+source = "jxl-encoder/src/api/strategy.rs"

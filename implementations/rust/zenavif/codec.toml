@@ -1,0 +1,23 @@
+format = "avif"
+language = "rust"
+about = "AVIF in pure Rust. It encodes with a port of SVT-AV1 or a fork of rav1e, and decodes with a fork of rav1d."
+# Whether it can use more than one, at this version and as built here.
+threads = "Yes, not measured"
+
+[[upstream]]
+crate = "zenavif"
+types = ["EncoderConfig", "SvtTuning", "DecoderConfig"]
+bodies = ["Av1Backend", "SvtTune", "EncodeChromaSubsampling"]
+files = ["src/encoder.rs", "src/svt_params.rs", "src/config.rs"]
+cited = ["README.crates.md"]
+
+[excluded]
+"DecoderConfig::*" = "Decoders return the whole picture at its size, without shortcuts that change pixels."
+"EncoderConfig::threads" = "Set by the benchmark."
+"EncoderConfig::alpha_*" = "The photos are opaque."
+"EncoderConfig::{color_primaries,content_light_level,exif,icc_profile,mastering_display,matrix_coefficients,mirror,rotation,transfer_characteristics,xmp}" = "Describes the picture."
+"EncoderConfig::with_gain_map*" = "For HDR."
+"EncoderConfig::still_image_preset" = "The same as qm, vaq_strength and still_image_tuning together."
+"EncoderConfig::with_{fast_tier_budgets,palette_preference,sb_q_scale}" = "Hidden from its documentation, and has no effect yet."
+"EncoderConfig::with_{internal_params,svt_params}" = "Behind a private Cargo feature."
+"EncoderConfig::with_svt_film_grain" = "Removes noise and adds an imitation when decoding, which no metric here can judge."

@@ -1,0 +1,296 @@
+{
+ "zenavif-encode": [
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 100.0,
+   "min": 1.0,
+   "name": "quality",
+   "upstream": [
+    "EncoderConfig::quality"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 10.0,
+   "min": 1.0,
+   "name": "speed",
+   "upstream": [
+    "EncoderConfig::speed"
+   ]
+  },
+  {
+   "choices": [
+    "svt",
+    "ravif"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "backend",
+   "upstream": [
+    "EncoderConfig::backend"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "lossless",
+   "upstream": [
+    "EncoderConfig::with_lossless"
+   ]
+  },
+  {
+   "choices": [
+    "420",
+    "444"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "chroma",
+   "upstream": [
+    "EncoderConfig::chroma_subsampling"
+   ]
+  },
+  {
+   "choices": [
+    "ycbcr",
+    "rgb"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "color",
+   "upstream": [
+    "EncoderConfig::color_model"
+   ]
+  },
+  {
+   "choices": [
+    "8",
+    "10"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "bit_depth",
+   "upstream": [
+    "EncoderConfig::bit_depth"
+   ]
+  },
+  {
+   "choices": [
+    "full",
+    "limited"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "range",
+   "upstream": [
+    "EncoderConfig::pixel_range"
+   ]
+  },
+  {
+   "choices": [
+    "vq",
+    "psnr",
+    "ssim",
+    "still-image",
+    "ms-ssim"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "tune",
+   "upstream": [
+    "SvtTuning::tune",
+    "EncoderConfig::with_svt_tuning"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 7.0,
+   "min": -7.0,
+   "name": "sharpness",
+   "upstream": [
+    "SvtTuning::sharpness"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4.0,
+   "min": 0.0,
+   "name": "variance_boost",
+   "upstream": [
+    "SvtTuning::variance_boost"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 8.0,
+   "min": 1.0,
+   "name": "variance_octile",
+   "upstream": [
+    "SvtTuning::variance_octile"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "quantization_matrices",
+   "upstream": [
+    "SvtTuning::quantization_matrices"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 8.0,
+   "min": 0.0,
+   "name": "ac_bias",
+   "upstream": [
+    "SvtTuning::ac_bias"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "screen_content",
+   "upstream": [
+    "SvtTuning::screen_content"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "qm",
+   "upstream": [
+    "EncoderConfig::with_qm"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 4.0,
+   "min": 0.0,
+   "name": "vaq_strength",
+   "upstream": [
+    "EncoderConfig::with_vaq"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "still_image_tuning",
+   "upstream": [
+    "EncoderConfig::with_still_image_tuning"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 4.0,
+   "min": 0.5,
+   "name": "seg_boost",
+   "upstream": [
+    "EncoderConfig::with_seg_boost"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "cdef",
+   "upstream": [
+    "EncoderConfig::with_cdef"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "rdo_tx_decision",
+   "upstream": [
+    "EncoderConfig::with_rdo_tx_decision"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "sgr_full",
+   "upstream": [
+    "EncoderConfig::with_sgr_full"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "lru_on_skip",
+   "upstream": [
+    "EncoderConfig::with_lru_on_skip"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "segmentation_complex",
+   "upstream": [
+    "EncoderConfig::with_segmentation_complex"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "encode_bottomup",
+   "upstream": [
+    "EncoderConfig::with_encode_bottomup"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "trellis",
+   "upstream": [
+    "EncoderConfig::with_trellis"
+   ]
+  }
+ ],
+ "zenavif-decode": [
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "planes",
+   "upstream": []
+  }
+ ]
+}

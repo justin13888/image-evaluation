@@ -219,7 +219,7 @@ pub(crate) fn from_arguments<S: Settings>(arguments: &[String]) -> Result<S> {
     Ok(settings)
 }
 
-/// Part of the contract with bench_lib/catalog/describe.py; keep the version there in step.
+/// Part of the contract with bench_lib/catalog/review.py; keep the version there in step.
 const CONTRACT: u32 = 1;
 
 pub(crate) fn describe<S: Settings>() -> String {

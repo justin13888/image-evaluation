@@ -1,0 +1,324 @@
+{
+ "zenjxl-encode": [
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 25.0,
+   "min": 0.01,
+   "name": "distance",
+   "upstream": [
+    "LossyConfig::new"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 13.0,
+   "min": 1.0,
+   "name": "effort",
+   "upstream": [
+    "LossyConfig::with_effort"
+   ]
+  },
+  {
+   "choices": [
+    "reference",
+    "experimental"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "mode",
+   "upstream": [
+    "LossyConfig::with_mode"
+   ]
+  },
+  {
+   "choices": [
+    "libjxl",
+    "lean-faster",
+    "zenjxl",
+    "aggressive"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "strategy",
+   "upstream": [
+    "LossyConfig::with_strategy"
+   ]
+  },
+  {
+   "choices": [
+    "standard",
+    "balanced",
+    "butteraugli",
+    "ssim2",
+    "zensim",
+    "cvvdp"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "tuning",
+   "upstream": [
+    "LossyConfig::with_lossy_tuning"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3.0,
+   "min": -1.0,
+   "name": "epf_level",
+   "upstream": [
+    "LossyConfig::with_epf_level"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "noise",
+   "upstream": [
+    "LossyConfig::with_noise"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 100000.0,
+   "min": 0.0,
+   "name": "photon_noise_iso",
+   "upstream": [
+    "LossyConfig::with_photon_noise_iso"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "denoise",
+   "upstream": [
+    "LossyConfig::with_denoise"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "dot_detection",
+   "upstream": [
+    "LossyConfig::with_dot_detection"
+   ]
+  },
+  {
+   "choices": [
+    "1",
+    "2",
+    "4",
+    "8"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "resampling",
+   "upstream": [
+    "LossyConfig::with_resampling"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "auto_resampling",
+   "upstream": [
+    "LossyConfig::with_auto_resampling"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4.0,
+   "min": 0.0,
+   "name": "faster_decoding",
+   "upstream": [
+    "LossyConfig::with_faster_decoding"
+   ]
+  },
+  {
+   "choices": [
+    "single",
+    "spectral",
+    "quantized-ac"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "progressive",
+   "upstream": [
+    "LossyConfig::with_progressive"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 2.0,
+   "min": 0.0,
+   "name": "progressive_dc",
+   "upstream": [
+    "LossyConfig::with_progressive_dc"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "center_first",
+   "upstream": [
+    "LossyConfig::with_center_first"
+   ]
+  }
+ ],
+ "zenjxl-lossless-encode": [
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 13.0,
+   "min": 1.0,
+   "name": "effort",
+   "upstream": [
+    "LosslessConfig::with_effort"
+   ]
+  },
+  {
+   "choices": [
+    "reference",
+    "experimental"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "mode",
+   "upstream": [
+    "LosslessConfig::with_mode"
+   ]
+  },
+  {
+   "choices": [
+    "libjxl",
+    "lean-faster",
+    "zenjxl",
+    "aggressive"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "strategy",
+   "upstream": [
+    "LosslessConfig::with_strategy"
+   ]
+  },
+  {
+   "choices": [
+    "auto",
+    "off",
+    "on",
+    "hybrid"
+   ],
+   "kind": "choice",
+   "max": null,
+   "min": null,
+   "name": "sectioned_trees",
+   "upstream": [
+    "LosslessConfig::with_sectioned_trees"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 4.0,
+   "min": 0.0,
+   "name": "faster_decoding",
+   "upstream": [
+    "LosslessConfig::with_faster_decoding"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "fast_decode",
+   "upstream": [
+    "LosslessConfig::with_fast_decode"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 3.0,
+   "min": 0.0,
+   "name": "group_size",
+   "upstream": [
+    "LosslessConfig::with_modular_group_size"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "squeeze",
+   "upstream": [
+    "LosslessConfig::with_squeeze"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 1.0,
+   "min": 0.0,
+   "name": "tree_sample_fraction",
+   "upstream": [
+    "LosslessConfig::with_tree_learning_sample_fraction"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 15.0,
+   "min": 0.0,
+   "name": "predictor",
+   "upstream": [
+    "LosslessConfig::with_modular_predictor"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "int",
+   "max": 70913.0,
+   "min": 0.0,
+   "name": "palette_colors",
+   "upstream": [
+    "LosslessConfig::with_modular_palette_colors"
+   ]
+  },
+  {
+   "choices": [],
+   "kind": "bool",
+   "max": null,
+   "min": null,
+   "name": "lossy_palette",
+   "upstream": [
+    "LosslessConfig::with_lossy_palette"
+   ]
+  }
+ ],
+ "zenjxl-decode": []
+}

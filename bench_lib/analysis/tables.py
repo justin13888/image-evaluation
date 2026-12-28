@@ -516,12 +516,15 @@ Name = Literal["sizes", "lossless", "speed", "decoders", "codecs", "results"]
 
 
 def make(
-    run: str | Path, name: Name, against: str | None = OVERALL_REFERENCE
+    run: str | Path,
+    name: Name,
+    against: str | None = OVERALL_REFERENCE,
+    unfinished: bool = False,
 ) -> Sequence[Mapping[str, Any]]:
     """A table by name."""
     if name == "speed":
         return speed(run)
-    rows = load(run)
+    rows = load(run, unfinished)
     if name == "sizes":
         return sizes(rows, against)
     if name == "codecs":

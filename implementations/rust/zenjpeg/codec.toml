@@ -3,6 +3,8 @@ language = "rust"
 about = "JPEG in pure Rust, with quantization like jpegli's or mozjpeg's."
 # Whether it can use more than one, at this version and as built here.
 threads = "Left out of our build"
+# Decoders are also given lossless JPEG files, which few programs can read.
+accepts = ["lossless-jpeg"]
 
 [[upstream]]
 crate = "zenjpeg"
