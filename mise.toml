@@ -109,7 +109,7 @@ run = [
     "mise run lint",
 ]
 
-# --- Check tasks (read-only, for CI) ---
+# --- Check tasks (read-only) ---
 
 [tasks.check-fmt-cpp]
 description = "Check C++ formatting (clang-format dry run)"
@@ -168,7 +168,7 @@ convco check "$base..HEAD"
 '''
 
 [tasks.check]
-description = "All read-only format and lint checks (used in CI)"
+description = "All read-only format and lint checks"
 depends = ["check-fmt", "check-lint"]
 
 # --- Test tasks ---
