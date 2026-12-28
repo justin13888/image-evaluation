@@ -51,6 +51,8 @@ EFFORT_AXES: Dict[str, Tuple[str, List[str]]] = {
     # libjxl / gamut-jxl effort: 1 = fastest, 9 = slowest/best.
     "libjxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
     "gamut-jxl-encode": ("effort", ["1", "3", "5", "7", "9"]),
+    # jixel effort: 1 = fastest, 7 = slowest/best. Its steps are not libjxl's.
+    "jixel-encode": ("effort", ["1", "2", "3", "4", "5", "6", "7"]),
     # libwebp / gamut-webp / zenwebp method: 0 = fastest, 6 = slowest/best.
     "libwebp-encode": ("method", ["0", "2", "4", "6"]),
     "gamut-webp-encode": ("method", ["0", "2", "4", "6"]),

@@ -53,6 +53,7 @@ BENCHMARKED_CRATES: dict[str, list[str]] = {
     "image-jpeg": ["image", "image/zune-jpeg"],
     "image-png": ["image", "image/png"],
     "image-webp": ["image", "image/image-webp"],
+    "jixel": ["jixel"],
     "jpeg-decoder": ["jpeg-decoder"],
     "jpeg-encoder": ["jpeg-encoder"],
     "jxl-oxide": ["jxl-oxide"],

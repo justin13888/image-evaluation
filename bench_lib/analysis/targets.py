@@ -38,6 +38,10 @@ TARGETS = {
     "mozjpeg-encode": Target("PSNR-HVS (its default)", _MOZJPEG),
     "jpegli-encode": Target("Butteraugli and SSIMULACRA", _JPEGLI),
     "libjxl-encode": Target("Butteraugli", _LIBJXL),
+    "jixel-encode": Target(
+        "SSIMULACRA2 (its default)",
+        "https://docs.rs/jixel/0.6.0/jixel/enum.Arbiter.html",
+    ),
     "zenjpeg-encode": Target(
         "Butteraugli and SSIMULACRA2",
         "https://docs.rs/crate/zenjpeg/0.8.2/source/src/encode/tuning.rs",

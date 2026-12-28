@@ -57,6 +57,8 @@ Every encoder is swept across one **quality/effort axis** (a rate-distortion cur
 |---|---|---|---|---|---|
 | `gamut-jxl-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | `effort-4`, `effort-9` | — | `effort`=7, `modular`=-1† |
 | `gamut-jxl-lossless-encode` | rust | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
+| `jixel-encode` | rust | `distance` — 15.0→0.1 (15 pts, quality) | `effort-2`, `effort-6` | — | `effort`=3 |
+| `jixel-lossless-encode` | rust | `effort` — 1→7 (7 pts, effort, lossless) | — | — | `distance`=0.0 |
 | `zune-jpegxl-encode` | rust | `effort` — 0→127 (5 pts, effort, lossless) | — | — | — |
 | `libjxl-encode` | c++ | `distance` — 15.0→0.1 (15 pts, quality) | `modular-on`, `effort-4`, `effort-9` | `progressive-on`, `progressive-0`, `modular-0` | `effort`=7, `progressive`=-1, `modular`=-1, `responsive`=-1†, `progressive_dc`=-1†, `decoding_speed`=0† |
 | `libjxl-lossless-encode` | c++ | `effort` — 1→9 (9 pts, effort, lossless) | — | — | `distance`=0.0 |
@@ -92,6 +94,12 @@ Knobs the implementation *reads* but is deliberately pinned (`pinned`), plus lib
 | `gamut-avif-encode` | `tiling` | not wired | irrelevant: tiles affect parallelism, not RD; off by default, as in libavif |
 | `gamut-avif-encode` | `lossless` | not wired | deferred: no other AVIF encoder here has a lossless series to compare with |
 | `gamut-jxl-encode` | `modular` | pinned (wired) | same libjxl knob as libjxl-encode, which carries the modular series |
+| `jixel-encode` | `arbiter (cvvdp)` | not wired | deferred: tunes for ColorVideoVDP instead of the default SSIMULACRA2; the default is what most users get |
+| `jixel-encode` | `progressive/progressive_dc/group_order` | not wired | irrelevant: streaming order, which costs some size and is off by default |
+| `jixel-encode` | `patches/splines/dots/ink_layer/vector_layers/crop_frames/lossy_modular` | not wired | irrelevant: content tools, mostly for text and drawings; left as each speed sets them |
+| `jixel-encode` | `grain` | not wired | irrelevant: synthetic noise, off by default |
+| `jixel-lossless-encode` | `decoding_speed` | not wired | irrelevant: trades density for decode speed, scored on the encode side here |
+| `jixel-lossless-encode` | `near_lossless` | not wired | irrelevant: not lossless |
 | `libjxl-encode` | `responsive` | pinned (wired) | irrelevant: modular-mode progressive; not RD-relevant for VarDCT photos |
 | `libjxl-encode` | `progressive_dc` | pinned (wired) | irrelevant: low-res DC passes barely move final size |
 | `libjxl-encode` | `decoding_speed` | pinned (wired) | irrelevant: trades density for decode speed, scored on the encode side here |

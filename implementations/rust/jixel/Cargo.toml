@@ -1,0 +1,15 @@
+[package]
+name = "bench-jixel"
+version = "0.1.0"
+edition = "2021"
+
+[[bin]]
+name = "bench-jixel-encode"
+path = "src/encode.rs"
+
+[dependencies]
+benchmark-harness = { path = "../../../harness/rust" }
+# Pure-Rust JPEG XL encoder (BSD-3-Clause OR Apache-2.0), with its default
+# features. It picks SIMD at run time and has no decoder.
+jixel = "0.6.0"
+anyhow = "1.0"
