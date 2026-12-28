@@ -174,8 +174,10 @@ def render_tunables_markdown() -> str:
     out.append("## Decoders (parameterless)\n")
     out.append(
         "Decoders take no tunables here — they consume the bitstream as-is and are "
-        "scored against the format's golden (reference) decoder, so a bit-exact "
-        "decoder scores ∞ and only an approximate path shows a finite PSNR. Library "
+        "scored against the format's golden (reference) decoder. A decoder whose RGB "
+        "output is identical scores ∞. A finite PSNR means an approximate path, "
+        "except for AVIF: its decoders are judged on their YCbCr planes, and one "
+        "with exact planes can still have a finite RGB PSNR. Library "
         "decode knobs that exist but are intentionally not exercised:\n"
     )
     out.append("| Decoder | Format | Lang | Library knobs not exercised |")

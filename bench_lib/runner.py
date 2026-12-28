@@ -622,7 +622,7 @@ GoldenCache = Dict[str, object]
 
 
 def _new_golden_cache(temp_dir: str) -> GoldenCache:
-    """Create the golden-PPM cache rooted in a subdir of the metric staging dir
+    """Create the golden-decode cache rooted in a subdir of the metric staging dir
     (so it is freed with the staging dir, or kept under --keep-temp)."""
     golden_dir = os.path.join(temp_dir, "golden")
     os.makedirs(golden_dir, exist_ok=True)
@@ -1241,10 +1241,10 @@ def generate_metrics(
     # libavif) whose internal pool keys off the flag rather than these env vars.
     env = _single_thread_env()
 
-    # Shared golden-PPM cache: every decoder of a given input scores against the
-    # same golden decode of it, so memoize that decode across decoders instead of
-    # repeating it per decoder (see _golden_reference_ppm). Lives under temp_dir,
-    # freed with it (or kept under --keep-temp).
+    # Shared golden-decode cache (PPMs and YCbCr planes): every decoder of a given
+    # input scores against the same golden decode of it, so memoize that decode across
+    # decoders instead of repeating it per decoder (see _golden_reference). Lives under
+    # temp_dir, freed with it (or kept under --keep-temp).
     golden_cache = _new_golden_cache(temp_dir)
 
     # Build missing reference decoders up front (serial) to avoid a cargo race

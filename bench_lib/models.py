@@ -835,8 +835,9 @@ def decode_approx_expected(format: str, basis: str) -> bool:
     non-normative (JPEG, JXL; see ``NON_NORMATIVE_LOSSY_DECODE_FORMATS``). A
     ``source``-basis decode (the lossless path: PNG always, the WebP/JXL lossless
     path) must always be bit-exact, as must a ``golden``-basis decode of a
-    normative format (AV1/AVIF, VP8/WebP); for those a finite PSNR is a genuine
-    failure, so this returns ``False``."""
+    normative format (AV1/AVIF, VP8/WebP), so for those this returns ``False``. A
+    finite PSNR is then a genuine failure, except where the YCbCr planes decide
+    instead (see ``decode_judged_on_planes``)."""
     if basis != "golden":
         return False
     try:
@@ -2788,8 +2789,10 @@ class BenchmarkMetrics(TypedDict):
     # What the IQA scores above are measured against: "source" for encoders (vs the
     # original image) or "golden" for decoders (vs the format's reference decoder on
     # the same input, isolating decoder fidelity from the encoder loss both share).
-    # A bit-exact decoder therefore scores ∞/identical; only approximate decode
-    # paths show a finite PSNR. "" for rows with no score.
+    # A decoder with identical RGB therefore scores ∞/identical. A finite PSNR means
+    # an approximate decode path, except in PLANE_JUDGED_DECODE_FORMATS, where a
+    # decoder with exact YCbCr planes can still differ in RGB (see planes_exact).
+    # "" for rows with no score.
     metric_basis: str
     error: Optional[str]
     type: str
