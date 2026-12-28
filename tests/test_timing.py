@@ -10,6 +10,7 @@ from bench_lib import runner
 from bench_lib.models import (
     IMPLEMENTATIONS,
     BenchmarkTask,
+    RunArgs,
 )
 from bench_lib.runner import _run_hyperfine_tasks, measure_memory
 
@@ -101,3 +102,65 @@ def test_memory_is_not_measured_twice_but_failures_are_retried(tmp_path):
     rows = {r["name"]: r for r in csv.DictReader(open(tmp_path / "memory.csv"))}
     assert float(rows["works"]["peak_rss_kb"]) > 0
     assert float(rows["fails"]["peak_rss_kb"]) > 0
+
+
+def _put_hyperfine_on_path(tmp_path, monkeypatch, body):
+    script = tmp_path / "hyperfine"
+    script.write_text(f"#!/bin/sh\n{body}\n")
+    script.chmod(script.stat().st_mode | stat.S_IXUSR)
+    monkeypatch.setenv("PATH", str(tmp_path), prepend=":")
+
+
+@pytest.mark.parametrize(
+    ("body", "message"),
+    [
+        ("echo hyperfine 2.0.0", "hyperfine 1.x is needed, found 'hyperfine 2.0.0'"),
+        ("echo hyperfine 10.0.0", "hyperfine 1.x is needed, found 'hyperfine 10.0.0'"),
+        ("echo no version is set >&2; exit 1", "no version is set"),
+    ],
+)
+def test_unusable_hyperfine_is_refused_before_timing(
+    tmp_path, monkeypatch, capsys, body, message
+):
+    _put_hyperfine_on_path(tmp_path, monkeypatch, body)
+    task = _sleeping_task(tmp_path, iterations=1, warmup=0)
+    for time in (
+        lambda: _run_hyperfine_tasks([task], str(tmp_path), [], False),
+        lambda: runner._time_by_cost([task], {task.name(): 1}, 1, str(tmp_path), False),
+    ):
+        with pytest.raises(SystemExit):
+            time()
+        out = capsys.readouterr().out
+        assert message in out
+        assert "mise install" in out
+
+
+def test_missing_hyperfine_is_refused(tmp_path, monkeypatch, capsys):
+    monkeypatch.setenv("PATH", str(tmp_path))
+    with pytest.raises(SystemExit):
+        runner._require_hyperfine()
+    assert "'hyperfine' not found" in capsys.readouterr().out
+
+
+@pytest.mark.parametrize(
+    ("options", "refused"),
+    [
+        ({"perf": "anchor"}, True),
+        ({"perf": "off", "scaling": True}, True),
+        ({"perf": "off"}, False),
+        ({"perf": "anchor", "shard": "1/2"}, False),
+    ],
+)
+def test_a_run_that_times_checks_hyperfine_before_building(
+    tmp_path, monkeypatch, options, refused
+):
+    class Built(Exception):
+        pass
+
+    def build(_formats):
+        raise Built
+
+    _put_hyperfine_on_path(tmp_path, monkeypatch, "echo hyperfine 2.0.0")
+    monkeypatch.setattr(runner, "build_projects", build)
+    with pytest.raises(SystemExit if refused else Built):
+        runner.run_sweep(RunArgs(output=str(tmp_path / "run"), **options))

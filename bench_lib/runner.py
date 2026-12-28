@@ -1635,6 +1635,27 @@ def _plan(args: RunArgs, indexed: Dict[str, BenchmarkTask]) -> Dict[str, object]
     }
 
 
+def _require_hyperfine() -> None:
+    """Exit with a clear message unless ``hyperfine`` on PATH is a 1.x release.
+
+    2.0 changed the JSON layout, so its timings cannot be read here."""
+    fix = "Run 'mise install' for the version pinned in mise.toml."
+    try:
+        found = subprocess.run(
+            ["hyperfine", "--version"], capture_output=True, text=True
+        )
+    except FileNotFoundError:
+        print(f"\nError: 'hyperfine' not found. {fix}")
+        sys.exit(1)
+    if found.returncode != 0:
+        print(f"\nError: 'hyperfine --version' failed. {fix}\n{found.stderr.strip()}")
+        sys.exit(1)
+    version = found.stdout.strip()
+    if not version.startswith("hyperfine 1."):
+        print(f"\nError: hyperfine 1.x is needed, found '{version}'. {fix}")
+        sys.exit(1)
+
+
 def _run_hyperfine_chunk(
     chunk: list, base_flags: list[str], export_path: str, debug: bool
 ) -> list:
@@ -1655,9 +1676,6 @@ def _run_hyperfine_chunk(
 
     try:
         subprocess.run(hyperfine_cmd, check=True)
-    except FileNotFoundError:
-        print("\nError: 'hyperfine' not found")
-        sys.exit(1)
     except OSError as e:
         if e.errno != errno.E2BIG:
             raise
@@ -1718,6 +1736,7 @@ def _run_hyperfine_tasks(
     the summary recomputes relative speed from the absolute per-benchmark stats,
     so chunking does not affect the results. Shared by the performance overlay and
     the scaling suite."""
+    _require_hyperfine()
     json_output = f"{result_dir}/raw.json"
     ARGV_BUDGET = 128_000  # bytes; conservative vs ARG_MAX (>=256 KiB everywhere)
     chunks: list[list] = []
@@ -1795,6 +1814,7 @@ def _time_by_cost(
     """Time each task, saving it at once so an interrupted run can continue.
 
     Returns the raw.json path, with results in task order."""
+    _require_hyperfine()
     saved_path = os.path.join(result_dir, "times.jsonl")
     done = _saved(saved_path)
     names = [task.name() for task in timing]
@@ -2096,12 +2116,16 @@ def run_sweep(args: RunArgs) -> None:
     # effort, imageprep) before any task runs.
     set_codec_timeout(args.codec_timeout)
 
+    shard = parse_shard(args.shard)
+    # Before the long quality pass, not after it. A shard never times anything.
+    if shard[1] == 1 and (args.perf != "off" or args.scaling):
+        _require_hyperfine()
+
     if not args.skip_build:
         build_projects(args.formats)
     else:
         print("Skipping build step (--skip-build)...")
 
-    shard = parse_shard(args.shard)
     if shard[1] > 1 and not args.output:
         raise ValueError("--shard needs --output, so all parts share a directory")
     bundle = args.output or _new_result_dir()

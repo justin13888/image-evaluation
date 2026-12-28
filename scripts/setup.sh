@@ -6,7 +6,7 @@ cd "$(dirname "$0")/.."
 declare -A packages=(
     [gcc]=gcc [g++]=g++ [cmake]=cmake [make]=make [ninja]=ninja-build
     [ccache]=ccache [autoconf]=autoconf [automake]=automake [pkg-config]=pkg-config
-    [convert]=imagemagick [hyperfine]=hyperfine [cargo]=rust [taskset]=util-linux
+    [convert]=imagemagick [cargo]=rust [taskset]=util-linux
     [/usr/bin/time]=time
 )
 missing=()
@@ -24,6 +24,15 @@ if [ "${#missing[@]}" -gt 0 ]; then
     fi
     echo "Some programs are missing. Install them, then run this again:" >&2
     echo "  $install $(echo "$names" | sort -u | tr '\n' ' ')" >&2
+    exit 1
+fi
+
+# From mise.toml, not the system: a distribution may ship 2.x, whose JSON
+# bench_lib/runner.py cannot read.
+hyperfine_version=$(hyperfine --version 2>/dev/null || true)
+if [[ "$hyperfine_version" != "hyperfine 1."* ]]; then
+    echo "hyperfine 1.x is needed, found: ${hyperfine_version:-none}." >&2
+    echo "Run 'mise install', then run this again with 'mise run setup'." >&2
     exit 1
 fi
 
