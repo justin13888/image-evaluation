@@ -8,6 +8,9 @@ node = "26"
 pnpm = "12"
 "npm:wrangler" = "4.177.0"
 meson = "1.13.1"
+# hyperfine times the codecs. Stay on 1.x: 2.0 changed the JSON that
+# bench_lib/runner.py reads, and runner.py refuses any other major version.
+hyperfine = "1.21.0"
 # clang-format backs the fmt-cpp / check-fmt-cpp tasks. Pinned exactly: the
 # formatter's output drifts between major releases, so an unpinned version would
 # reformat the tree (and fail CI) purely by upgrading. Provisioning it here keeps
