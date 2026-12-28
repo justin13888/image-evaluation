@@ -615,7 +615,8 @@ def _decode_to_ppm(
     )
 
 
-# A per-run cache of golden-reference decodes (PPMs, and YCbCr planes) shared across decoder tasks:
+# A per-run cache of golden-reference decodes (PPMs, and YCbCr planes) shared
+# across decoder tasks:
 # {"dir": staging subdir, "map": {key: published_path}, "lock": Lock}.
 GoldenCache = Dict[str, object]
 
@@ -739,8 +740,9 @@ def _raster_bit_exact(
     Returns ``(bit_exact, first_diff_byte, diff_byte_count, max_diff)``, where
     ``max_diff`` is the largest difference in one sample. ``bit_exact`` is None
     (with None diagnostics) when either raster can't be read; differing
-    dimensions count as not-exact, with no ``max_diff``. The exact-match path is a single C-level
-    ``bytes`` compare (cheap); the per-byte diagnostic only runs on a mismatch."""
+    dimensions count as not-exact, with no ``max_diff``. The exact-match path
+    is a single C-level ``bytes`` compare (cheap); the per-byte diagnostic only
+    runs on a mismatch."""
     ref = _read_ppm_raster(reference_path)
     dist = _read_ppm_raster(distorted_path)
     if ref is None or dist is None:

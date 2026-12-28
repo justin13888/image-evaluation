@@ -803,8 +803,8 @@ REFERENCE_DECODERS: Dict[ImageFormats, str] = {
 # AV1/AVIF and VP8/WebP are deliberately ABSENT: their integer inverse transforms
 # are normative, so every conformant decoder must match the reference bit-for-bit
 # and a mismatch there IS a real defect. For AVIF that is judged on the decoded
-# YCbCr planes, not on RGB (see ``PLANE_JUDGED_DECODE_FORMATS``). PNG is lossless (scored vs the source,
-# not a golden decoder), so it never reaches this gate.
+# YCbCr planes, not on RGB (see ``PLANE_JUDGED_DECODE_FORMATS``). PNG is lossless
+# (scored vs the source, not a golden decoder), so it never reaches this gate.
 NON_NORMATIVE_LOSSY_DECODE_FORMATS: frozenset = frozenset(
     {ImageFormat.JPEG, ImageFormat.JXL}
 )
