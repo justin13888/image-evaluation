@@ -68,24 +68,18 @@ def check(run: str | Path) -> list[str]:
     if failed:
         found.append(f"{len(failed)} of {len(rows)} quality measurements failed")
     inexact = sorted(
-        {r["impl"] for r in rows if r["lossless"] and r["psnr"] is not None}
+        {r["impl"] for r in rows if r["lossless"] and r["bit_exact"] is False}
     )
     if inexact:
         found.append(f"lossless, but pixels changed: {', '.join(inexact)}")
 
     timed = tables.speed(run)
-    if not timed:
-        return [*found, "no speed measurements, so nothing about speed was checked"]
-    one = {(r["codec"], r["setting"]): r for r in timed if r["threads"] == "one"}
-    every = {(r["codec"], r["setting"]): r for r in timed if r["threads"] == "all"}
+    one = {(r["codec"], r["setting"]): r for r in timed}
 
-    unsteady, held_back = [], []
+    unsteady = []
     for (codec, setting), r in one.items():
         if r["spread_percent"] > MAX_SPREAD:
             unsteady.append((r["spread_percent"], f"{codec} ({setting})"))
-        other = every.get((codec, setting))
-        if other and other["megapixels_per_second"] < 0.8 * r["megapixels_per_second"]:
-            held_back.append(f"{codec} ({setting})")
     if unsteady:
         spread, worst = max(unsteady)
         found.append(
@@ -93,8 +87,6 @@ def check(run: str | Path) -> list[str]:
             f"{MAX_SPREAD:.0f}%, the worst being {worst} at {spread:.0f}%. Something "
             "else may have been running, so do not trust small differences in speed"
         )
-    if held_back:
-        found.append(f"slower with all cores than with one: {', '.join(held_back)}")
 
     empty = {
         r["operation"]: r["megapixels_per_second"]

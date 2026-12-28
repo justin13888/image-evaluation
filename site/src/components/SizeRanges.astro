@@ -1,0 +1,36 @@
+---
+import type { SizeAxis } from "../charts/axis.ts";
+import { sizesChart, sizesLegend } from "../charts/sizes.ts";
+import { capital, scores, type SizeRow, WEB_BAND } from "../data.ts";
+import { data } from "../run.ts";
+import Figure from "./Figure.astro";
+
+interface Props {
+  title: string;
+  against: string;
+  rows: SizeRow[];
+  axis: SizeAxis;
+  csv: string;
+  level?: 2 | 3;
+}
+/** The same comparison over every quality range, with the one for web photos open. */
+const { title, against, rows, axis, csv, level = 2 } = Astro.props;
+---
+
+{data.bands.map((band) => {
+  const inBand = rows.filter((r) => r.band === band.name);
+  const name = `${capital(band.name)} quality (${scores(band)})`;
+  return (
+    <details open={band.name === WEB_BAND}>
+      <summary>{title}: {name}</summary>
+      <Figure
+        level={level}
+        title={name}
+        about={`Each encoder against ${against}, at SSIMULACRA2 scores from ${scores(band)}. Lines show the 95% interval over photos.`}
+        csv={csv}
+        legend={sizesLegend(inBand)}
+        draw={(width) => sizesChart(inBand, width, { axis })}
+      />
+    </details>
+  );
+})}

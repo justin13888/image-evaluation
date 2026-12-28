@@ -68,6 +68,7 @@ def _metric(
         "iw_ssim": iw_ssim,
         "butteraugli": butteraugli,
         "error": None,
+        "bit_exact": None,
         "type": "encode",
         "format": fmt,
         "lossless": False,
@@ -458,7 +459,9 @@ def test_report_html(tmp_path):
     assert "Reading this table" in html and "faithful, not broken" in html, (
         "decoder fidelity note must define bit-exact/basis and why lossy isn't exact"
     )
-    assert "pixel-for-pixel" in html, "lossless note must define correctness-at-a-size"
+    assert "decoded to exactly the original pixels" in html, (
+        "lossless note must say what the check found"
+    )
     assert "negative = fewer bits for the same quality" in html, (
         "BD-rate note must define the sign convention"
     )

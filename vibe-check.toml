@@ -55,7 +55,7 @@ deps = "dependable"
 name = "rustfmt"
 command = ["cargo", "fmt", "--check"]
 
-# clang-format over the C++ sources, at the version pinned in mise.toml.
+# clang-format over the C++ sources, at the version pinned in uv.lock.
 [[repo.command]]
 name = "clang-format"
 command = ["mise", "run", "check-fmt-cpp"]

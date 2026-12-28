@@ -3,12 +3,12 @@ import { label, scale, svg, tag } from "./svg.ts";
 
 const ROW = 28;
 
-/** Speed of each codec as bars, fastest first. */
-export function speedBars(rows: SpeedRow[], width: number): string {
+/** Speed of each codec as bars, fastest first. `fastest` is of all formats, so bars compare across charts. */
+export function speedBars(rows: SpeedRow[], fastest: number, width: number): string {
   if (rows.length === 0) return "";
   const shown = [...rows].sort((a, b) => b.megapixels_per_second - a.megapixels_per_second);
   const left = width < 560 ? 104 : 150;
-  const x = scale([0, shown[0]?.megapixels_per_second ?? 1], [left, width - 84]);
+  const x = scale([0, fastest], [left, width - 84]);
   const body = shown.map((row, i) => {
     const y = i * ROW;
     const end = Math.max(left + 4, x(row.megapixels_per_second));

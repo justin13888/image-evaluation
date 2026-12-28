@@ -1,39 +1,79 @@
 ---
-import { encoderName } from "../data.ts";
+import { capital, encoderName, photos, scores } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data, REPO } from "../run.ts";
 
+const { run } = data;
+const METRICS: Record<string, string> = { ssimulacra2: "SSIMULACRA2", iw_ssim: "IW-SSIM", butteraugli: "Butteraugli" };
 const targets = Object.entries(data.targets);
 ---
 
 <Page title="Method · Image Evaluation" description="How the measurements are made, what they can and cannot show, and how to challenge them.">
   <h1>How we measure, and what it can’t tell you</h1>
 
-  <h2>Photos</h2>
+  <h2 id="photos">Photos</h2>
   <p>
-    RAW files from many camera makers, all public domain, developed with one fixed set of settings. RAW means
-    no earlier JPEG compression to skew the results. The set has few portraits and no night scenes, and results may not
-    carry over to screenshots or drawings.
+    This run used {photos(run.images)} from <a href={run.dataset_homepage}>{run.dataset}</a>: {run.dataset_description}.
+    License: {run.dataset_license}.
   </p>
+  {run.processing.length > 0 && (
+    <>
+      <p>What happened to them before any encoder saw them:</p>
+      <ol>{run.processing.map((step) => <li>{step}</li>)}</ol>
+    </>
+  )}
+  {run.photos.length > 0 && (
+    <>
+      <p>This can affect the numbers:</p>
+      <ul>
+        <li>The pictures are our rendering, not any camera’s. Cameras usually remove noise and sharpen, which changes how well a picture compresses, so expect other sizes from camera JPEGs.</li>
+        <li>Most cameras cover more colours than sRGB. Clipping to 8-bit sRGB leaves out what AVIF and JPEG XL can do with wide colour, HDR and 10 bits.</li>
+        <li>Resizing removes fine detail and noise. Full-size photos are a separate dataset, and results are never mixed.</li>
+        <li>Some cameras compress their RAW files with small losses. Where the archive says only “compressed”, we do not know if it was lossless.</li>
+        <li>The full set has few portraits and no night scenes, and results may not carry over to screenshots or drawings.</li>
+      </ul>
+      <div class="scroll">
+        <table>
+          <thead><tr><th>Camera</th><th>Sensor</th><th>File</th><th>Recorded as</th><th>ISO</th><th>Scene</th></tr></thead>
+          <tbody>
+            {run.photos.map((p) => (
+              <tr><td>{p.camera}</td><td>{[p.sensor === "mft" ? "Micro Four Thirds" : p.sensor, p.cfa].filter(Boolean).join(", ")}</td><td>{p.file}</td><td>{p.recording ?? "not stated"}</td><td>{p.iso}</td><td>{p.scene}</td></tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+    </>
+  )}
 
   <h2>Quality</h2>
   <p>
     Every file is decoded and compared with the pixels the encoder was given, using SSIMULACRA2 and IW-SSIM.
     IW-SSIM looks at brightness only, so it neither punishes lost colour detail nor rewards keeping it. SSIMULACRA2
-    covers colour. Butteraugli and PSNR are in the downloads but support no claim here.
+    covers colour. PSNR is in the downloads but supports no claim here.
+  </p>
+  <p>Not every metric suits every quality, so the range decides which ones must agree:</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Range</th><th>SSIMULACRA2</th><th>Must agree</th></tr></thead>
+      <tbody>{data.bands.map((b) => <tr><td>{capital(b.name)}</td><td>{scores(b)}</td><td>{b.metrics.map((m) => METRICS[m]).join(", ")}</td></tr>)}</tbody>
+    </table>
+  </div>
+  <p>
+    Butteraugli joins from 80 up, where IW-SSIM scores bunch together. Its authors call it reliable for <a href="https://github.com/google/butteraugli">barely
+    noticeable differences</a>, so we do not use it below. The three were made for ordinary sRGB pictures like these. Wide colour and HDR would need others.
   </p>
 
   <h2>Comparing sizes</h2>
   <ul>
-    <li>For each photo we draw size against quality, and compare the two curves over a range chosen beforehand: 50 to 70, and 70 to 80. The SSIMULACRA2 authors call these scores medium, high and very high.</li>
-    <li>IW-SSIM has no such scale, so its range is whatever the reference encoder scores at the same points.</li>
+    <li>For each photo we draw size against quality, and compare the two curves over ranges chosen beforehand. Their names come from the SSIMULACRA2 authors: 30 is low, 50 medium, 70 high, 80 very high and 85 excellent.</li>
+    <li>IW-SSIM and Butteraugli have no such scale, so their range is whatever the reference encoder scores at the same points.</li>
     <li>Nothing is extrapolated. A photo counts only if both encoders cover the whole range, and the downloads say how many did.</li>
     <li>The interval comes from resampling the photos 10,000 times. It shows how far a result may carry to other photos like these.</li>
   </ul>
 
   <h2>Speed and memory</h2>
   <ul>
-    <li>Codecs run one at a time, on one fixed core or on all of them, and are compiled for that exact processor. Speeds from another machine cannot be compared with these.</li>
+    <li>Codecs run one at a time, on one fixed core, and are compiled for that exact processor. Speeds from another machine cannot be compared with these.</li>
     <li>Encoders with a speed setting are measured at three of them. The same number means different things in different encoders, so compare them by file size at equal quality.</li>
     <li>Peak memory includes the program itself and the input photo.</li>
   </ul>

@@ -170,8 +170,7 @@ def generate_summary(
             buffer.write("## Summary\n\n")
             buffer.write(
                 "Each row is one implementation aggregated over the dataset, for a "
-                "given operating point and threading mode (single = `--threads 1`, "
-                "all = `--threads 0`).\n\n"
+                "given operating point.\n\n"
             )
             buffer.write(
                 "| Implementation | Op | Threads | Lang | Mean (ms) | Std Dev (ms) | 95% CI (ms) | Min (ms) | Max (ms) |\n"
@@ -211,7 +210,7 @@ def generate_summary(
             buffer.write("\n## Detailed Results\n")
             buffer.write(
                 "\nOne chart per (format, operation, operating point); bars are "
-                "grouped per implementation showing single-threaded vs all-cores.\n"
+                "grouped per implementation.\n"
             )
 
             if plot_files:
@@ -293,8 +292,8 @@ def generate_summary(
             if lossless:
                 buffer.write("\n### Lossless compression efficiency\n\n")
                 buffer.write(
-                    "Lossless encoders produce a pixel-identical image, so they "
-                    "differ only in size. Best (smallest) bits-per-pixel across the "
+                    "Files that did not decode to the original pixels are left "
+                    "out. Best (smallest) bits-per-pixel across the "
                     "effort sweep, averaged over the dataset; ratio vs the 24 bpp "
                     "RGB8 source (higher is better).\n\n"
                 )

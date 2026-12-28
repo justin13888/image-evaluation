@@ -42,6 +42,20 @@ _LUMA_2020 = np.array([0.2627, 0.6780, 0.0593], dtype=np.float32)
 _BAND = 256
 
 
+def srgb_steps(resize: str | None = None) -> list[str]:
+    """The ``srgb`` track in plain words, for readers of the results."""
+    import rawpy
+
+    libraw = ".".join(map(str, rawpy.libraw_version))
+    steps = [
+        f"Demosaiced by LibRaw {libraw} (AHD for Bayer sensors, its own method for X-Trans) with the camera's white balance, into linear 16-bit Rec. 2020. No sharpening or noise reduction.",
+        "Brightened by one factor per photo, between 1x and 4x, so that its average reaches middle grey.",
+        resize,
+        "Highlights rolled off, then converted and clipped to sRGB, 8 bits per channel, without dithering.",
+    ]
+    return [step for step in steps if step]
+
+
 def exposure_gain(linear: np.ndarray) -> float:
     luma = linear[::4, ::4] @ _LUMA_2020
     average = float(np.exp(np.mean(np.log(np.maximum(luma, 1e-4)))))

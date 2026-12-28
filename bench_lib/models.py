@@ -63,12 +63,6 @@ FORMAT_EXT_MAP: Dict[ImageFormats, str] = {
 }
 
 
-def is_format_lossless(format: ImageFormats) -> bool:
-    """Determine if a given image format is lossless."""
-    # Note: JXL can be lossless but all implementations in this repo assume it can very well be lossy
-    return format in {ImageFormat.PNG, PPMImageFormat.PPM}
-
-
 class BenchmarkMode(str, Enum):
     ENCODE = "encode"
     DECODE = "decode"
@@ -846,12 +840,6 @@ def decode_approx_expected(format: str, basis: str) -> bool:
         return False
 
 
-# Threading configurations: single-threaded (per-core efficiency) then all-cores
-# (real-world throughput). Output bytes are identical across these, so metrics
-# are collected for only one of them; only timing/memory vary by thread count.
-THREAD_MODES: list[int] = [1, 0]
-
-
 # ---------------------------------------------------------------------------
 # Per-implementation tunable schemas.
 #
@@ -865,20 +853,23 @@ THREAD_MODES: list[int] = [1, 0]
 # empty schema via `schema_for`.
 # ---------------------------------------------------------------------------
 
-# Shared quality-axis sweeps (ordered low-quality -> high-quality).
-_JPEG_QUALITY_SWEEP = ["10", "20", "30", "40", "50", "60", "70", "80", "85", "90", "95"]
-_WEBP_QUALITY_SWEEP = ["10", "20", "30", "40", "50", "60", "70", "80", "90", "95"]
+# Shared quality-axis sweeps (ordered low-quality -> high-quality). The ends reach
+# past every range in analysis/tables.py on ordinary photos: a photo that a curve
+# does not cover is left out of the comparison.
+_JPEG_QUALITY_SWEEP = "5 10 20 30 40 50 60 70 80 85 90 95 98".split()
+_WEBP_QUALITY_SWEEP = "5 10 20 30 40 50 60 70 80 90 95 98".split()
 # WebP encoder effort/speed method (0=fast/larger .. 6=slow/smaller). Used as the
 # effort axis for lossless VP8L.
 _WEBP_METHOD_SWEEP = ["0", "1", "2", "3", "4", "5", "6"]
-_AVIF_QUALITY_SWEEP = ["20", "30", "40", "50", "60", "70", "80", "90"]
+_AVIF_QUALITY_SWEEP = "10 20 30 40 50 60 70 80 90 95".split()
 # JXL distance: higher distance = lower quality. Full *lossy* range from very low
-# quality (15.0) down to near-lossless (0.1). Dense near the high-quality end
+# quality (20.0) down to near-lossless (0.1). Dense near the high-quality end
 # (small distances), which is where the rate-distortion curve is most sensitive.
 # distance 0 (true lossless) is a different encode mode (original profile, not
 # XYB) and is exposed as the separate `libjxl-lossless-encode` variant instead of
 # the tail of this lossy curve.
 _JXL_DISTANCE_SWEEP = [
+    "20.0",
     "15.0",
     "12.0",
     "10.0",
@@ -1089,7 +1080,7 @@ def _zenjpeg_schema() -> "TunableSchema":
       - XYB: zenjpeg 0.8.4's XYB output does not round-trip to correct sRGB through
         any decoder wired here (jpegli's decoder rejects it; zenjpeg's own decoder
         does not invert XYB->sRGB), so it cannot be scored fairly. See
-        docs/zen-integration.md."""
+        docs/codecs.md."""
     schema = _jpeg_full_schema(
         variants=[_JPEG_444_VARIANT, _JPEG_422_VARIANT, _JPEG_440_VARIANT]
     )
@@ -1105,7 +1096,7 @@ def _zenjpeg_schema() -> "TunableSchema":
         (
             "color (xyb)",
             "zenjpeg 0.8.4 XYB output does not round-trip to sRGB through any "
-            "harness decoder; cannot be scored fairly (see docs/zen-integration.md)",
+            "harness decoder; cannot be scored fairly (see docs/codecs.md)",
         ),
     ]
     return schema
@@ -2186,7 +2177,9 @@ class BaseArgs(BaseModel):
         bool,
         tyro.conf.FlagCreatePairsOff,
         Field(
-            description="Quick mode (2 quality points per impl; all-cores-only anchor timing)"
+            description="Fewer points: 5 or 6 quality settings per lossy encoder, one "
+            "effort per lossless one, one input per decoder, and no faster or "
+            "slower variants of an encoder"
         ),
     ] = False
     skip_build: Annotated[
@@ -2384,9 +2377,8 @@ class RunArgs(BaseArgs):
         "give me everything" is unambiguous.
 
         Demo is a fast, complete-coverage sweep (see the field help): the quick
-        metric pass (2 quality points, 1 decode point, all-cores-only timing,
-        single-run hyperfine) *plus* both opt-in suites so the scaling and effort
-        report sections have data, a small default sample, and all logical cores
+        metric pass (few points) *plus* both opt-in suites so the scaling and
+        effort report sections have data, a small default sample, and all logical cores
         for the always-parallel metric pass. ``--perf`` stays at its default
         ``anchor`` so the performance section is populated cheaply. Explicit
         ``--sample`` / ``--jobs`` still win; ``--scaling`` / ``--effort`` /
@@ -2599,9 +2591,7 @@ class BenchmarkTask(BaseModel):
     measure_memory: bool
     pin_cores: bool
     # CPU affinity for this task's harness, as a taskset cpu-list (e.g. "7" or
-    # "1-7"). Set by the runner when pin_cores is on: the rigorous single-threaded
-    # timing clone gets one dedicated core; the all-cores (fastest) timing clone
-    # gets None (every logical core). None → no taskset wrapper. The quality pass
+    # "1-7"). Set by the runner when pin_cores is on. None → no taskset wrapper. The quality pass
     # passes its per-worker core to cmd() directly rather than via this field.
     pin_cpu: Optional[str] = None
     # Decode-only: True when the encoded input was produced by the format's
@@ -2725,7 +2715,7 @@ class BenchmarkTask(BaseModel):
         # reproducible timing (issue: rigorous-timing affinity). The effective
         # affinity is the explicit `pin_cpu` override (quality pass: the worker's
         # core) else the task's stored `pin_cpu` (timing overlay: the fixed
-        # dedicated core; None for the all-cores fastest mode). The runner only
+        # dedicated core). The runner only
         # sets these when pin_cores is on and taskset is available.
         affinity = pin_cpu if pin_cpu is not None else self.pin_cpu
         if affinity is not None:

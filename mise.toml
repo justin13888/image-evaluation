@@ -1,38 +1,26 @@
 [tools]
 # hk powers the git hooks (see hk.pkl); the postinstall hook wires them up.
-hk = "2.18.0"
-# uv manages the Python toolchain/venv used by ./bench and the lint/format tasks.
+hk = "2.19.0"
+# Provides Python, ruff and clang-format, at the versions in uv.lock.
 uv = "0.14.0"
-# node + wrangler provide the Cloudflare Pages deploy (see tasks.deploy-report).
+# Build and deploy the site.
 node = "26"
 pnpm = "12"
 "npm:wrangler" = "4.177.0"
+# Builds dav1d.
 meson = "1.13.1"
-# hyperfine times the codecs. Stay on 1.x: 2.0 changed the JSON that
-# bench_lib/runner.py reads, and runner.py refuses any other major version.
-hyperfine = "1.21.0"
-# clang-format backs the fmt-cpp / check-fmt-cpp tasks. Pinned exactly: the
-# formatter's output drifts between major releases, so an unpinned version would
-# reformat the tree (and fail CI) purely by upgrading. Provisioning it here keeps
-# local and CI formatting on the same version, the way nasm is vendored rather
-# than assumed present.
-"clang-format" = "23.1.7"
-
-# convco enforces Conventional Commits (policy in .convco). Built from source:
-# its release assets are named in a way the prebuilt backends cannot match.
-"cargo:convco" = "0.7.2"
+# Measures time and peak memory. bench_lib/runner.py reads the JSON of 2.x only.
+hyperfine = "2.0.0"
+# Enforces Conventional Commits (policy in .convco).
+"github:convco/convco" = "0.7.2"
 
 [hooks]
 # Wire the git hooks (hk.pkl) automatically after `mise install`.
 postinstall = "hk install"
 
 [env]
-# The Rust crates pull in rav1e, whose x86-64 SIMD is assembled by `nasm` (via
-# the nasm-rs build dependency). Rather than make every dev machine / CI runner
-# `apt|brew install nasm`, the assembler is vendored and built from source (see
-# the `build-nasm` task and vendor/build_vendor.py). Putting its install dir on
-# PATH lets `cargo` (clippy/test) resolve the vendored nasm — the same binary
-# the ./bench C/C++ build uses — so no system-wide nasm is required.
+# nasm assembles rav1e's SIMD and the C codecs. The `build-nasm` task builds a
+# pinned version here, so no system-wide one is needed.
 _.path = ["{{config_root}}/vendor/install/common/bin"]
 
 # --- Clean tasks ---
@@ -49,8 +37,6 @@ description = "Remove vendored library build and install trees (slow to rebuild 
 run = [
     "rm -rf vendor/build",
     "rm -rf vendor/install",
-    # nasm is built in-tree (no out-of-tree support); wipe its build artifacts too.
-    "git -C vendor/nasm clean -fdx 2>/dev/null || true",
 ]
 
 [tasks.clean-all]
@@ -61,9 +47,6 @@ depends = ["clean", "clean-vendor"]
 
 [tasks.build-nasm]
 description = "Build the vendored NASM assembler (needed to compile rav1e in clippy/tests)"
-# Idempotent: build_vendor.py skips the build when nothing it depends on changed.
-# The Rust lint/test tasks depend on this so a fresh checkout (or
-# CI runner) needs no system-wide nasm — the binary lands on PATH via [env].
 run = "python3 vendor/build_vendor.py nasm"
 
 # --- Fix tasks (modify files in place) ---
@@ -75,7 +58,7 @@ run = '''
 set -euo pipefail
 files=$(git ls-files -- '*.cpp' '*.cc' '*.cxx' '*.h' '*.hpp' '*.hxx')
 if [ -n "$files" ]; then
-    echo "$files" | xargs -n 10 -P "$(nproc)" clang-format -i -style=file
+    echo "$files" | xargs -n 10 -P "$(nproc)" uv run clang-format -i -style=file
 fi
 '''
 
@@ -121,7 +104,7 @@ run = '''
 set -euo pipefail
 files=$(git ls-files -- '*.cpp' '*.cc' '*.cxx' '*.h' '*.hpp' '*.hxx')
 if [ -n "$files" ]; then
-    echo "$files" | xargs -n 10 -P "$(nproc)" clang-format --dry-run -Werror -style=file
+    echo "$files" | xargs -n 10 -P "$(nproc)" uv run clang-format --dry-run -Werror -style=file
 fi
 '''
 
@@ -222,13 +205,24 @@ description = "Get a fresh checkout ready: tools, vendored codecs, everything co
 run = "scripts/setup.sh"
 
 [tasks.preview]
-description = "Small run that checks this machine and our harness, before a canonical run"
+description = "A quick look at quality and size: few photos, few settings, no timing"
 depends = ["setup"]
 run = """
 #!/usr/bin/env bash
 set -euo pipefail
 out="results/preview-$(uname -n)-$(git rev-parse --short=8 HEAD)"
-./bench run --skip-build --dataset mirrorless-raw-2048 --sample 3 --quality-steps 4 --perf-images 1 --no-report-images --output "$out"
+./bench run --skip-build --quick --params axis --perf off --dataset mirrorless-raw-2048 --sample 2 --no-report-images --output "$out"
+./bench check "$out"
+"""
+
+[tasks.preflight]
+description = "Time every codec once to check this machine, before a canonical run"
+depends = ["setup"]
+run = """
+#!/usr/bin/env bash
+set -euo pipefail
+out="results/preflight-$(uname -n)-$(git rev-parse --short=8 HEAD)"
+./bench run --skip-build --quick --dataset mirrorless-raw-2048 --sample 1 --no-report-images --output "$out"
 ./bench check "$out"
 """
 

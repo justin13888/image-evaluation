@@ -16,6 +16,8 @@ import json
 import os
 from typing import Any, Optional
 
+from bench_lib.analysis import tables
+from bench_lib.models import BenchmarkMetrics
 from bench_lib.plotting import (
     compute_bd_rate_table,
     decoder_fidelity,
@@ -242,7 +244,7 @@ def _config_section(bundle_dir: str) -> list[str]:
         "every declared point" if qsteps in (None, 0) else html.escape(str(qsteps)),
     )
     if cfg.get("quick"):
-        row("Quick mode", "yes (2 quality points/impl)")
+        row("Quick mode", "yes (few settings per encoder)")
 
     git = _git_info(bundle_dir)
     if git and git.get("commit"):
@@ -285,6 +287,17 @@ def _manifest_summary(bundle_dir: str) -> str:
             )
         return "<table>" + "".join(rows) + "</table>" if rows else ""
     return ""
+
+
+def _lossless_check(metrics: list[BenchmarkMetrics]) -> str:
+    """How many lossless files decoded to exactly the original pixels."""
+    checks = tables.lossless_checks(metrics)
+    files = sum(c["files"] for c in checks)
+    identical = sum(c["identical"] for c in checks)
+    failed = [c["encoder"] for c in checks if c["identical"] < c["files"]]
+    return f"{identical} of {files} files decoded to exactly the original pixels." + (
+        f" <b>Not all did for {', '.join(failed)}.</b>" if failed else ""
+    )
 
 
 def _quality_section(qual_dir: str) -> Optional[dict]:
@@ -356,8 +369,8 @@ def _quality_section(qual_dir: str) -> Optional[dict]:
         "<div id='q-aggregation' class='q-agg'></div>"
         "<div id='q-rd'></div></div>",
         "<div class='q-panel' data-graph-group='lossless' hidden>"
-        "<p class='q-note'>Lossless encoders produce a pixel-identical image, so "
-        "they differ only in file size — lower bits-per-pixel (bpp) is better. The "
+        f"<p class='q-note'>{_lossless_check(metrics)} Files that did not "
+        "are left out here. Lower bits-per-pixel (bpp) is better. The "
         "leaderboard ranks each encoder by its smallest achievable bpp; the "
         "size-vs-effort chart plots bpp against the <em>encode time</em> each effort "
         "setting costs, so more effort moves right (slower) and usually down "
@@ -365,9 +378,7 @@ def _quality_section(qual_dir: str) -> Optional[dict]:
         "(repeated, isolated runs, shown with &plusmn;&sigma; whiskers) so the "
         "curve's extremes are trustworthy; interior points are single-pass and "
         "joined by a spline. Single-knob encoders appear as one labelled diamond.</p>"
-        "<div class='q-fidelity-note'><b>What these mean.</b> Lossless encoders "
-        "all reproduce the source <b>pixel-for-pixel</b>, so correctness is a "
-        "given and they compete only on size: <b>bpp</b> is the encoded bits per "
+        "<div class='q-fidelity-note'><b>What these mean.</b> <b>bpp</b> is the encoded bits per "
         "pixel and the <b>ratio</b> is against the 24&nbsp;bpp RGB source &mdash; "
         "lower bpp / higher ratio is better.</div>"
         "<div id='q-lossless'></div></div>",
@@ -461,10 +472,8 @@ def generate_report_html(bundle_dir: str, generated_at: Optional[str] = None) ->
             "<h2>Performance &mdash; rigorous timing overlay</h2>"
             "<p class='muted'>Optional, secondary view. Isolated hyperfine timing "
             "(warmup + repeats, compute-only) at the selected operating points. The "
-            "single-threaded mode is the most accurate number &mdash; pinned to one "
-            "dedicated CPU core (core 0 reserved for the OS) for reproducibility &mdash; "
-            "and is what anchors the whiskered points on the charts above; the all-cores "
-            "mode uses every logical core for peak throughput. Quality is primary: raw "
+            "codec runs on one thread, pinned to one dedicated CPU core (core 0 reserved "
+            "for the OS), and anchors the whiskered points on the charts above. Quality is primary: raw "
             "speed is only meaningful alongside the quality it trades for.</p>"
             + _embed_charts(perf_dir, "perf")
             + "</section>"

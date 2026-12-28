@@ -10,7 +10,6 @@ import math
 import os
 import platform
 import queue
-import random
 import re
 import shlex
 import shutil
@@ -45,37 +44,37 @@ from bench_lib.rundir import RunDir, in_shard, index_tasks, parse_shard
 from bench_lib.models import (
     FORMAT_EXT_MAP,
     IMPLEMENTATIONS,
+    LOSSLESS_LABEL,
+    LOSSLESS_REFERENCE_ENCODERS,
     NULL_IMPLEMENTATIONS,
     REFERENCE_DECODERS,
     REFERENCE_ENCODERS,
-    THREAD_MODES,
     BenchList,
     BenchmarkMetrics,
     BenchmarkMode,
     BenchmarkTask,
     BenchmarkType,
+    CheckArgs,
     CleanArgs,
     CompileArgs,
-    DocsArgs,
-    ImageFormat,
-    ImageFormats,
-    Implementation,
-    LOSSLESS_LABEL,
-    LOSSLESS_REFERENCE_ENCODERS,
-    PerfMode,
-    PPMImageFormat,
-    ReportArgs,
-    RunArgs,
     DatasetAddArgs,
     DatasetListArgs,
     DatasetSetupArgs,
-    CheckArgs,
+    DocsArgs,
     ExportArgs,
+    ImageFormat,
+    ImageFormats,
+    Implementation,
+    PPMImageFormat,
+    PerfMode,
     ReadyArgs,
+    ReportArgs,
+    RunArgs,
     TableArgs,
     TunableSchema,
     decode_judged_on_planes,
     find_implementation_by_name,
+    is_effort_series,
     quality_label,
     schema_for,
     select_sweep,
@@ -172,16 +171,7 @@ def get_input_files(
     if (dataset_name, format, limit) in INPUT_FILES_CACHE:
         return INPUT_FILES_CACHE[(dataset_name, format, limit)]
 
-    # Get all files for the dataset
-    dataset_files = registry.files(dataset_name)
-
-    # Sample files if limit is requested
-    if limit is not None and limit < len(dataset_files):
-        # We use a fixed seed based on the dataset name to ensure that
-        # the same subset is selected for both encode/decode passes within runs
-        # if the file list is stable.
-        rnd = random.Random(f"{dataset_name}_{limit}")
-        dataset_files = rnd.sample(dataset_files, limit)
+    dataset_files = registry.files(dataset_name, sample=limit)
 
     target_ext = FORMAT_EXT_MAP[format]
 
@@ -231,9 +221,7 @@ def _source_to_ppm(f: str) -> str:
     """The canonical full-resolution PPM for source `f`."""
     if f.lower().endswith(".ppm"):
         return f
-    ppm = cached_ppm(f)
-    assert ppm is not None  # only a downscale can fail this way
-    return ppm
+    return cached_ppm(f)
 
 
 # Decode inputs are reference-encoded once per (dataset, format, reference encoder,
@@ -270,11 +258,7 @@ def get_decode_inputs(
     if key in DECODE_INPUTS_CACHE:
         return DECODE_INPUTS_CACHE[key]
 
-    dataset_files = registry.files(dataset_name)
-    if limit is not None and limit < len(dataset_files):
-        # Same seed as get_input_files so decode sources track encode sources.
-        rnd = random.Random(f"{dataset_name}_{limit}")
-        dataset_files = rnd.sample(dataset_files, limit)
+    dataset_files = registry.files(dataset_name, sample=limit)
 
     ref_impl = find_implementation_by_name(ref_name)
     if not ref_impl:
@@ -324,14 +308,17 @@ def _usual_label(schema: TunableSchema) -> str:
 
 
 def _encoder_points(
-    schema: TunableSchema, steps: Optional[int]
+    schema: TunableSchema, steps: Optional[int], quick: bool = False
 ) -> list[tuple[Dict[str, str], str]]:
     """Settings ``(params, label)`` to measure for one encoder: ``steps`` values of
     its quality or effort knob, plus its usual setting, which is the one timed.
 
-    A lossless encoder without a knob has one setting. A lossy one without a knob
-    has no curve to draw and is skipped."""
+    A lossless encoder without a knob has one setting, and ``quick`` keeps only the
+    usual one of the others. A lossy one without a knob has no curve to draw and is
+    skipped."""
     axis = schema.quality_axis
+    if quick and schema.lossless and axis is not None:
+        return [(schema.perf_params(), _usual_label(schema))]
     if axis is None:
         return [(schema.perf_params(), LOSSLESS_LABEL)] if schema.lossless else []
     values = select_sweep(schema.quality_sweep, steps)
@@ -346,26 +333,39 @@ def _encoder_points(
     return [(schema.quality_params(v), quality_label(axis, v)) for v in values]
 
 
-def _encoders_for(format: ImageFormat, params_mode: str) -> list[Implementation]:
+# Minutes per photo at the usual setting; a quick run takes a faster one instead.
+QUICK_SERIES = {"gamut-avif-encode": "gamut-avif-encode@effort-0"}
+
+
+def _encoders_for(format: ImageFormat, args: RunArgs) -> list[Implementation]:
     """Encoders to sweep for `format`, filtered by the ``--params`` coverage mode.
 
     Secondary-knob variants are pre-expanded into ``IMPLEMENTATIONS`` by
     ``models._expand_variants`` and tagged via ``variant_kind`` (None = base,
     "curated", "oat"); here we just pick which kinds to include:
     ``axis`` → base only (legacy single-axis sweep); ``variants`` → base + curated
-    (default); ``all`` → base + curated + the one-at-a-time expansion."""
+    (default); ``all`` → base + curated + the one-at-a-time expansion.
+    ``--quick`` leaves out the series that differ only in speed."""
     allowed: set = {None}
-    if params_mode in ("variants", "all"):
+    if args.params in ("variants", "all"):
         allowed.add("curated")
-    if params_mode == "all":
+    if args.params == "all":
         allowed.add("oat")
-    return [
+    encoders = [
         impl
         for impl in IMPLEMENTATIONS
         if impl.format == format
         and impl.type == BenchmarkType.ENCODE
         and impl.variant_kind in allowed
     ]
+    if not args.quick:
+        return encoders
+    names = [
+        QUICK_SERIES.get(impl.name, impl.name)
+        for impl in encoders
+        if not is_effort_series(impl.name)
+    ]
+    return [impl for impl in IMPLEMENTATIONS if impl.name in names]
 
 
 def build_sweep(format: ImageFormat, dataset: str, args: RunArgs) -> BenchList:
@@ -374,8 +374,7 @@ def build_sweep(format: ImageFormat, dataset: str, args: RunArgs) -> BenchList:
     Every task is built once with ``threads=1`` and ``discard_output=False`` so the
     metric pass can run it a single time and score the written output; its
     wall-clock is recorded as a relative time (issue #29). The optional
-    rigorous-timing overlay re-runs a selected subset under hyperfine across thread
-    modes (see ``_run_timing_overlay``). Per implementation:
+    rigorous-timing overlay re-runs a selected subset under hyperfine (see ``_run_timing_overlay``). Per implementation:
 
     - *lossy encoder* (a quality axis): one task per swept quality value — a
       rate-distortion curve (issue #8);
@@ -391,7 +390,7 @@ def build_sweep(format: ImageFormat, dataset: str, args: RunArgs) -> BenchList:
     are emitted for whichever direction(s) are selected.
     """
     types = _types_for_mode(args.mode)
-    steps = 2 if args.quick else args.quality_steps
+    steps = args.quality_steps or (5 if args.quick else None)
     benches: BenchList = []
 
     def emit(
@@ -431,12 +430,14 @@ def build_sweep(format: ImageFormat, dataset: str, args: RunArgs) -> BenchList:
     # deliberately left encoder-agnostic (reference-encoded at the preset point),
     # since a decoder cannot see which encoder knob produced its input.
     if BenchmarkType.ENCODE in types:
-        encoders = _encoders_for(format, args.params)
+        encoders = _encoders_for(format, args)
         if encoders:
             enc_inputs = get_input_files(dataset, PPMImageFormat.PPM, args.sample)
             for impl in encoders:
                 _require_bin(impl)
-                for params, label in _encoder_points(schema_for(impl.name), steps):
+                for params, label in _encoder_points(
+                    schema_for(impl.name), steps, args.quick
+                ):
                     for input_file, source_file in enc_inputs:
                         emit(impl, params, label, input_file, source_file)
 
@@ -674,6 +675,20 @@ def _golden_reference(
 IQA_METRICS = ("ssimulacra2", "iw-ssim", "butteraugli", "psnr")
 
 
+# What iqa-cli gives an image compared with itself. PSNR is infinite.
+IDENTICAL_SCORES: Dict[str, Optional[float]] = {
+    "ssimulacra2": 100.0,
+    "psnr": None,
+    "iw_ssim": 1.0,
+    "butteraugli": 0.0,
+}
+
+
+# iqa-cli frees and claims the same large buffers over and over. Keeping them saves
+# a fifth of its time. Scores do not change.
+_IQA_MEMORY = {"MALLOC_MMAP_MAX_": "0", "MALLOC_TRIM_THRESHOLD_": str(1 << 40)}
+
+
 def _run_iqa(
     reference_path: str, distorted_path: str, env: Optional[Dict[str, str]] = None
 ) -> Dict[str, Optional[float]]:
@@ -687,7 +702,7 @@ def _run_iqa(
         capture_output=True,
         text=True,
         check=True,
-        env=env,
+        env={**(env or os.environ), **_IQA_MEMORY},
         timeout=_codec_timeout(),
     )
     data = json.loads(res.stdout)
@@ -950,7 +965,6 @@ def _measure_one(
                 # cache dir, not this task — do NOT add it to temp_files.
                 reference_ppm = _golden_reference(task, golden_cache, env, identifier)
                 metric_basis = "golden"
-        scores = _run_iqa(reference_ppm, distorted_ppm, env=env)
 
         # Definitive bit-exactness (independent of PSNR): a byte compare of the
         # produced raster against the reference it was scored against. Meaningful
@@ -965,6 +979,13 @@ def _measure_one(
             bit_exact, bit_exact_first_diff, bit_exact_diff_count, rgb_max_diff = (
                 _raster_bit_exact(reference_ppm, distorted_ppm)
             )
+        # Scoring takes far longer than any codec. Identical pixels have a perfect
+        # score by definition.
+        scores = (
+            dict(IDENTICAL_SCORES)
+            if bit_exact
+            else _run_iqa(reference_ppm, distorted_ppm, env=env)
+        )
 
         # 3. Compare the YCbCr planes where those, not RGB, must be exact. Both
         # sides are separate decodes, so time_s above is unaffected.
@@ -1043,9 +1064,10 @@ def _measure_one(
                         task.input_path, os.path.join(bundle_dir, asset_rel)
                     )
                 asset_path_out = asset_rel
-                if source_rel and to_viewable_png(
-                    task.source_path, os.path.join(bundle_dir, source_rel)
-                ):
+                if source_rel:
+                    to_viewable_png(
+                        task.source_path, os.path.join(bundle_dir, source_rel)
+                    )
                     source_asset_out = source_rel
             except Exception:
                 pass  # leave the row without gallery links rather than failing it
@@ -1291,121 +1313,47 @@ def generate_metrics(
     return metrics
 
 
-def measure_memory(result_dir: str, commands: list[str], command_names: list[str]):
-    """Measure peak memory usage using /usr/bin/time."""
+def measure_memory(result_dir: str, tasks: BenchList) -> None:
+    """Peak memory of each task's process, running the codec once.
 
-    print("\n" + "=" * 70)
-    print("MEASURING MEMORY USAGE")
-    print("=" * 70)
-    print()
-
+    The timed runs cannot supply it: they repeat the codec in one process, which
+    can raise the peak by a third."""
+    print("\nMeasuring peak memory")
     saved_path = f"{result_dir}/memory.jsonl"
     # Failed ones are tried again.
     done = {k: r for k, r in _saved(saved_path).items() if r["peak_rss_kb"]}
-    memory_data = []
-
-    def record(row: dict) -> None:
-        memory_data.append(row)
-        with open(saved_path, "a") as f:
-            f.write("\n" + json.dumps({"command": row["name"], **row}))
-
-    for cmd, name in zip(commands, command_names):
+    part = f"{result_dir}/memory.part.json"
+    for task in tasks:
+        name = task.name()
         if name in done:
-            row = done[name]
-            memory_data.append({k: v for k, v in row.items() if k != "command"})
             continue
-        print(f"Measuring: {name}")
-        # A failed measurement is left blank, so it can never read as 0 MB.
-        missing = {"name": name, "peak_rss_mb": None, "peak_rss_kb": None}
-
-        # Remove any core pinning wrapper for clean memory measurement
-        cmd_parts = cmd.split()
-        system = platform.system()
-
-        # Remove Linux 'taskset' wrapper
-        if system == "Linux" and "taskset" in cmd_parts:
-            try:
-                idx = cmd_parts.index("taskset")
-                # Find the next argument after core list (e.g., 'taskset -c 0-3 ...')
-                # Accept both '-c 0-3' and '-c', '0-3'
-                if cmd_parts[idx + 1] == "-c":
-                    # taskset -c 0-3 ...
-                    cmd_parts = cmd_parts[idx + 3 :]
-                else:
-                    # taskset 0-3 ...
-                    cmd_parts = cmd_parts[idx + 2 :]
-
-                cmd = " ".join(cmd_parts)
-            except Exception:
-                pass
-
-        # Remove macOS 'cpuset' wrapper (if ever used)
-        elif system == "Darwin" and "cpuset" in cmd_parts:
-            try:
-                idx = cmd_parts.index("cpuset")
-                # cpuset -l 0-3 -- ...
-                if cmd_parts[idx + 1] == "-l":
-                    # Find '--' separator
-                    if "--" in cmd_parts:
-                        sep = cmd_parts.index("--", idx)
-                        cmd_parts = cmd_parts[sep + 1 :]
-                    else:
-                        cmd_parts = cmd_parts[idx + 3 :]
-                else:
-                    cmd_parts = cmd_parts[idx + 1 :]
-                cmd = " ".join(cmd_parts)
-            except Exception:
-                pass
-
-        # On Windows, skip pinning (no-op)
-        # (No wrapper expected)
-
-        # Run with /usr/bin/time -v (Linux), /usr/bin/time -l (macOS), warn on Windows
-        if system == "Linux":
-            time_cmd = ["/usr/bin/time", "-v"] + cmd.split()
-        elif system == "Darwin":
-            time_cmd = ["/usr/bin/time", "-l"] + cmd.split()
-        else:
-            print("  Warning: Memory measurement not supported on this platform.")
-            record(missing)
-            continue
-
-        try:
-            result = subprocess.run(
-                time_cmd, capture_output=True, text=True, timeout=_codec_timeout()
-            )
-        except (subprocess.TimeoutExpired, OSError) as e:
-            print(f"  Warning: Could not measure {name}: {e}")
-            record(missing)
-            continue
-
-        # GNU time reports kilobytes; macOS reports bytes.
-        if system == "Linux":
-            pattern, per_kb = r"Maximum resident set size \(kbytes\): (\d+)", 1
-        else:
-            pattern, per_kb = r"(\d+)\s+maximum resident set size", 1024
-        rss_match = re.search(pattern, result.stderr)
-        if result.returncode != 0 or rss_match is None:
-            print(f"  Warning: Could not measure {name}: exit {result.returncode}")
-            record(missing)
-            continue
-        peak_rss_kb = int(rss_match.group(1)) / per_kb
-        record(
-            {
-                "name": name,
-                "peak_rss_mb": peak_rss_kb / 1024.0,
-                "peak_rss_kb": peak_rss_kb,
-            }
+        once = task.model_copy(
+            update={"iterations": 1, "warmup": 0, "pin_cpu": None, "pin_cores": False}
         )
-
-    # Write CSV
-    csv_path = f"{result_dir}/memory.csv"
-    with open(csv_path, "w", newline="") as f:
-        writer = csv.DictWriter(f, fieldnames=["name", "peak_rss_mb", "peak_rss_kb"])
-        writer.writeheader()
-        writer.writerows(memory_data)
-
-    print(f"\n✓ Memory data written to {csv_path}")
+        # A failed measurement is left blank, so it can never read as 0 KB.
+        peak = None
+        try:
+            subprocess.run(
+                ["hyperfine", "-N", "--runs", "1", "--export-json", part]
+                + [once.cmd("/dev/null")],
+                check=True,
+                capture_output=True,
+                timeout=_codec_timeout(),
+            )
+            with open(part) as f:
+                (result,) = json.load(f)["results"]
+            peak = result["summary"]["memory_peak_resident"]["max"] / 1024
+        except (subprocess.SubprocessError, OSError) as e:
+            print(f"  Warning: no memory figure for {name}: {e}")
+        done[name] = {"command": name, "peak_rss_kb": peak}
+        with open(saved_path, "a") as f:
+            f.write("\n" + json.dumps(done[name]))
+    if os.path.exists(part):
+        os.remove(part)
+    with open(f"{result_dir}/memory.csv", "w", newline="") as f:
+        writer = csv.writer(f)
+        writer.writerow(["name", "peak_rss_kb"])
+        writer.writerows([t.name(), done[t.name()]["peak_rss_kb"]] for t in tasks)
 
 
 def _new_result_dir() -> str:
@@ -1443,6 +1391,7 @@ def _dataset_manifest(args: RunArgs) -> dict:
         "dataset_content": dataset.manifest.content,
         "publish_images": dataset.manifest.publish_images,
         "image_facets": dataset.facets(),
+        "processing": dataset.processing,
         "sample": args.sample,
     }
 
@@ -1740,9 +1689,9 @@ def _plan(args: RunArgs, indexed: Dict[str, BenchmarkTask]) -> Dict[str, object]
 
 
 def _require_hyperfine() -> None:
-    """Exit with a clear message unless ``hyperfine`` on PATH is a 1.x release.
+    """Exit with a clear message unless ``hyperfine`` on PATH is a 2.x release.
 
-    2.0 changed the JSON layout, so its timings cannot be read here."""
+    Every major version so far changed the JSON layout."""
     fix = "Run 'mise install' for the version pinned in mise.toml."
     try:
         found = subprocess.run(
@@ -1755,8 +1704,8 @@ def _require_hyperfine() -> None:
         print(f"\nError: 'hyperfine --version' failed. {fix}\n{found.stderr.strip()}")
         sys.exit(1)
     version = found.stdout.strip()
-    if not version.startswith("hyperfine 1."):
-        print(f"\nError: hyperfine 1.x is needed, found '{version}'. {fix}")
+    if not version.startswith("hyperfine 2."):
+        print(f"\nError: hyperfine 2.x is needed, found '{version}'. {fix}")
         sys.exit(1)
 
 
@@ -1805,7 +1754,19 @@ def _run_hyperfine_chunk(
         sys.exit(1)
 
     with open(export_path) as f:
-        return json.load(f).get("results", [])
+        return [_flat_result(r) for r in json.load(f)["results"]]
+
+
+def _flat_result(result: dict) -> dict:
+    """The parts of a hyperfine result that are used here, in seconds."""
+    wall = result["summary"]["time_wall_clock"]
+    return {
+        "command": result["name"],
+        **{key: wall.get(key) for key in ("mean", "stddev", "median", "min", "max")},
+        "user": result["summary"]["time_user"]["mean"],
+        "system": result["summary"]["time_system"]["mean"],
+        "times": [m["time_wall_clock"]["value"] for m in result["measurements"]],
+    }
 
 
 def _per_operation(result: dict, passes: int) -> dict:
@@ -1922,10 +1883,8 @@ def _time_by_cost(
     saved_path = os.path.join(result_dir, "times.jsonl")
     done = _saved(saved_path)
     names = [task.name() for task in timing]
-    # The quality pass ran every task once, on one thread.
-    known = {
-        t.name(): seconds[t.model_copy(update={"threads": 1}).name()] for t in timing
-    }
+    # The quality pass ran every task once.
+    known = {name: seconds[name] for name in names}
     # Slowest last, so that stopping early loses the least.
     left = sorted(
         (task for task in timing if task.name() not in done),
@@ -1960,10 +1919,9 @@ def _run_timing_overlay(
     Always compute-only (``--discard``): discarding output removes filesystem-write
     variance as a confound (issue #9). ``--perf anchor`` times each impl's preset
     point plus each lossless encoder's min/max effort endpoints (issue #26);
-    ``--perf all`` times every operating point. Each selected task runs at both
-    threading modes (--quick collapses to all-cores). Writes raw.json, a manifest,
-    and the per-pass timing summary into `result_dir`."""
-    thread_modes = [0] if args.quick else list(THREAD_MODES)
+    ``--perf all`` times every operating point. Everything runs on one thread:
+    docs/codecs.md lists the codecs that could use more. Writes raw.json, a
+    manifest, and the timing summary into `result_dir`."""
     selected = _select_timing_tasks(tasks, args.perf)
 
     # Bound the overlay to a representative image subset (keeps a full clic2025 run
@@ -1977,34 +1935,21 @@ def _run_timing_overlay(
             selected = [t for t in selected if t.source_path in keep]
     perf_image_count = len({t.source_path for t in selected})
 
-    # Affinity: the single-threaded (t1) clone is the *most accurate* number — pin
-    # it to one dedicated core so the merged rigorous timing is reproducible. The
-    # all-cores (t0) clone is the *fastest* number — leave it unpinned so it uses
-    # every logical core (true peak throughput). Hyperfine runs serially, so no two
-    # timed commands ever share the dedicated core.
+    # hyperfine runs one command at a time, so nothing else uses the pinned core.
     plan = _affinity_plan(args.pin_cores)
-    timing_core = plan["timing_core"] if plan else None
-
-    # Clone each selected task per thread mode, baking in the real iteration/warmup
-    # counts and the discard policy so name() and cmd() reflect the timed run.
-    timing: BenchList = []
-    for task in selected:
-        for threads in thread_modes:
-            pin = (
-                str(timing_core) if (threads == 1 and timing_core is not None) else None
-            )
-            timing.append(
-                task.model_copy(
-                    update={
-                        "threads": threads,
-                        "iterations": args.iterations,
-                        "discard_output": True,
-                        "measure_memory": args.measure_memory,
-                        "pin_cores": args.pin_cores,
-                        "pin_cpu": pin,
-                    }
-                )
-            )
+    pin = str(plan["timing_core"]) if plan else None
+    timing: BenchList = [
+        task.model_copy(
+            update={
+                "iterations": args.iterations,
+                "discard_output": True,
+                "measure_memory": args.measure_memory,
+                "pin_cores": args.pin_cores,
+                "pin_cpu": pin,
+            }
+        )
+        for task in selected
+    ]
 
     print("=" * 70)
     print("PERFORMANCE OVERLAY (rigorous timing)")
@@ -2020,7 +1965,6 @@ def _run_timing_overlay(
             "perf": args.perf,
             "perf_images": args.perf_images,
             "perf_image_count": perf_image_count,
-            "thread_modes": thread_modes,
             "discard_output": True,
             "iterations": args.iterations,
             "quick": args.quick,
@@ -2037,24 +1981,14 @@ def _run_timing_overlay(
 
     print(f"\n✓ {len(timing)} timing benchmark(s) ready to run\n")
 
-    if args.quick:
-        once = ["--warmup", "0", "--runs", "1"]
-        json_output = _run_hyperfine_tasks(timing, result_dir, once, args.debug)
-    else:
-        json_output = _time_by_cost(
-            timing, seconds, args.iterations, result_dir, args.debug
-        )
+    json_output = _time_by_cost(
+        timing, seconds, args.iterations, result_dir, args.debug
+    )
 
     generate_summary(result_dir, json_output, None)
 
     if args.measure_memory:
-        mem_commands = [
-            task.cmd("/dev/null", iterations=1, warmup=0)
-            for task in timing
-            if task.threads == 1
-        ]
-        mem_names = [task.name() for task in timing if task.threads == 1]
-        measure_memory(result_dir, mem_commands, mem_names)
+        measure_memory(result_dir, timing)
 
 
 def _merge_rigorous_timing(perf_dir: str, qual_dir: str) -> None:
@@ -2062,8 +1996,8 @@ def _merge_rigorous_timing(perf_dir: str, qual_dir: str) -> None:
     metrics (issue #26 anchoring).
 
     The overlay re-times a selected subset under hyperfine; each timed task's
-    threads=1 command name equals the metric pass's row ``name`` (both are
-    ``task.name()`` at t1 — the all-cores clone carries a different thread tag), so
+    command name equals the metric pass's row ``name`` (both are
+    ``task.name()``), so
     we join on ``name``. Matched rows gain ``time_rigorous_s`` /
     ``time_rigorous_stddev_s`` / ``time_runs`` (isolated, repeated-trial); the rest
     keep only single-pass ``time_s``. No-op when either file is missing."""
@@ -2478,13 +2412,17 @@ def run_table(args: TableArgs) -> None:
 
 def run_check(args: CheckArgs) -> None:
     findings = sanity.check(args.run)
+    timed = bool(tables.speed(args.run))
     if findings:
         print(f"{len(findings)} thing(s) to look at in {args.run}:")
         for finding in findings:
             print(f"  - {finding}")
         sys.exit(1)
-    host.record_pass(args.run)
     print(f"✓ Nothing in {args.run} looks wrong")
+    if timed:
+        host.record_pass(args.run)
+    else:
+        print("  Speed was not measured, so this does not clear a canonical run")
 
 
 def run_ready(args: ReadyArgs) -> None:

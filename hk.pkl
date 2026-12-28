@@ -1,4 +1,4 @@
-amends "package://github.com/jdx/hk/releases/download/v2.18.0/hk@2.18.0#/Config.pkl"
+amends "package://github.com/jdx/hk/releases/download/v2.19.0/hk@2.19.0#/Config.pkl"
 
 // Git hooks for this repo. Equivalent to the previous lefthook.yaml: the actual
 // format/lint/test logic lives in mise tasks (see mise.toml) so there is a single

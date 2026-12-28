@@ -53,11 +53,31 @@ def test_hyperfine_time_is_per_operation(tmp_path):
         assert SLEEP_S <= seconds < 3 * SLEEP_S
 
 
-def test_failed_memory_measurement_is_missing_not_zero(tmp_path):
-    measure_memory(str(tmp_path), ["false", "true"], ["fails", "works"])
-    rows = {r["name"]: r for r in csv.DictReader(open(tmp_path / "memory.csv"))}
-    assert rows["fails"]["peak_rss_kb"] == ""
-    assert float(rows["works"]["peak_rss_kb"]) > 0
+def _codec(tmp_path, name, body):
+    task = _sleeping_task(tmp_path, iterations=4, warmup=2)
+    script = tmp_path / name
+    script.write_text(f"#!/bin/sh\n{body}\n")
+    script.chmod(0o755)
+    impl = task.impl.model_copy(update={"bin": str(script)})
+    return task.model_copy(update={"impl": impl, "label": name})
+
+
+def _peaks(tmp_path):
+    with open(tmp_path / "memory.csv") as f:
+        return [r["peak_rss_kb"] for r in csv.DictReader(f)]
+
+
+def test_memory_is_of_one_pass_and_a_failure_is_missing_not_zero(tmp_path):
+    seen = tmp_path / "seen"
+    tasks = [
+        _codec(tmp_path, "works", f'echo "$@" > {seen}'),
+        _codec(tmp_path, "fails", "exit 1"),
+    ]
+    measure_memory(str(tmp_path), tasks)
+    works, fails = _peaks(tmp_path)
+    assert float(works) > 0
+    assert fails == ""
+    assert "--iterations 1 --warmup 0" in seen.read_text()
 
 
 def test_interrupted_timings_continue_where_they_stopped(tmp_path, monkeypatch):
@@ -95,13 +115,12 @@ def test_interrupted_timings_continue_where_they_stopped(tmp_path, monkeypatch):
 
 def test_memory_is_not_measured_twice_but_failures_are_retried(tmp_path):
     ran = tmp_path / "ran"
-    measure_memory(str(tmp_path), [f"touch {ran}", "false"], ["works", "fails"])
+    works = _codec(tmp_path, "works", f"touch {ran}")
+    measure_memory(str(tmp_path), [works, _codec(tmp_path, "other", "exit 1")])
     ran.unlink()
-    measure_memory(str(tmp_path), [f"touch {ran}", "true"], ["works", "fails"])
+    measure_memory(str(tmp_path), [works, _codec(tmp_path, "other", "exit 0")])
     assert not ran.exists()
-    rows = {r["name"]: r for r in csv.DictReader(open(tmp_path / "memory.csv"))}
-    assert float(rows["works"]["peak_rss_kb"]) > 0
-    assert float(rows["fails"]["peak_rss_kb"]) > 0
+    assert all(float(peak) > 0 for peak in _peaks(tmp_path))
 
 
 def _put_hyperfine_on_path(tmp_path, monkeypatch, body):
@@ -114,8 +133,8 @@ def _put_hyperfine_on_path(tmp_path, monkeypatch, body):
 @pytest.mark.parametrize(
     ("body", "message"),
     [
-        ("echo hyperfine 2.0.0", "hyperfine 1.x is needed, found 'hyperfine 2.0.0'"),
-        ("echo hyperfine 10.0.0", "hyperfine 1.x is needed, found 'hyperfine 10.0.0'"),
+        ("echo hyperfine 1.20.0", "hyperfine 2.x is needed, found 'hyperfine 1.20.0'"),
+        ("echo hyperfine 20.0.0", "hyperfine 2.x is needed, found 'hyperfine 20.0.0'"),
         ("echo no version is set >&2; exit 1", "no version is set"),
     ],
 )
@@ -160,7 +179,7 @@ def test_a_run_that_times_checks_hyperfine_before_building(
     def build(_formats):
         raise Built
 
-    _put_hyperfine_on_path(tmp_path, monkeypatch, "echo hyperfine 2.0.0")
+    _put_hyperfine_on_path(tmp_path, monkeypatch, "echo hyperfine 1.20.0")
     monkeypatch.setattr(runner, "build_projects", build)
     with pytest.raises(SystemExit if refused else Built):
         runner.run_sweep(RunArgs(output=str(tmp_path / "run"), **options))

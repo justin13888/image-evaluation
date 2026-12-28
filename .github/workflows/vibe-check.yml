@@ -14,8 +14,8 @@ jobs:
   vibe-check:
     runs-on: ubuntu-latest
     env:
-      # `mise run check-fmt-cpp` needs only clang-format, installed below. Without
-      # this it would first install every tool in mise.toml.
+      # `mise run check-fmt-cpp` needs only uv. Without this it would first install
+      # every tool in mise.toml.
       MISE_TASK_RUN_AUTO_INSTALL: "false"
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -23,19 +23,12 @@ jobs:
           fetch-depth: 0
           persist-credentials: false
 
-      # Only the submodules the Rust workspace needs: jxl-rs is a path
-      # dependency, and nasm assembles rav1e's SIMD.
-      - name: Check out Rust build submodules
-        run: git submodule update --init --depth 1 vendor/jxl-rs vendor/nasm
+      # A path dependency of the Rust workspace.
+      - name: Check out jxl-rs
+        run: git submodule update --init --depth 1 vendor/jxl-rs
 
-      # autoconf and automake build nasm; the Python tests call ImageMagick's
-      # `convert` and hyperfine.
-      - name: Install system packages
-        run: |
-          sudo apt-get update
-          sudo apt-get install -y autoconf automake imagemagick hyperfine
-
-      - name: Build vendored nasm
+      # It assembles rav1e's SIMD.
+      - name: Build nasm
         run: |
           python3 vendor/build_vendor.py nasm
           echo "$GITHUB_WORKSPACE/vendor/install/common/bin" >> "$GITHUB_PATH"
@@ -47,12 +40,12 @@ jobs:
           rustup component add rustfmt clippy
           cargo --version
 
-      # At the version mise.toml pins. Same mise version as the vibe-check action.
-      - name: Install clang-format
+      # The Python tests call it. Same mise version as the vibe-check action.
+      - name: Install hyperfine
         uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
         with:
           version: 2026.11.14
-          install_args: "clang-format"
+          install_args: "hyperfine"
         env:
           # hk is not installed here, so skip the postinstall hook.
           MISE_NO_HOOKS: "1"

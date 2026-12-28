@@ -19,6 +19,7 @@ dependencies = [
 
 [dependency-groups]
 dev = [
+    "clang-format==23.1.8",
     "pytest>=9.0",
     "ruff>=0.14.6",
     "ty>=0.0.6",

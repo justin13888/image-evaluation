@@ -27,6 +27,12 @@ def _provenance(run: Path, rows: list[tables.Row]) -> dict:
         "dataset_description": config["dataset_description"],
         "dataset_homepage": config["dataset_homepage"],
         "dataset_license": config["dataset_license"],
+        "processing": config.get("processing", []),
+        "photos": [
+            facets
+            for image, facets in config.get("image_facets", {}).items()
+            if image in {Path(path).stem for path in images} and facets.get("camera")
+        ],
         "images": len(images),
         "measurements": len(rows),
         "date": manifest["timestamp"][:10],
@@ -47,11 +53,16 @@ def write(run: str | Path, site: str | Path) -> None:
         "sizes-in-format": tables.sizes(encodes, reference=None),
         "by-quality": tables.by_quality(encodes),
         "lossless": tables.lossless(encodes),
+        "lossless-checks": tables.lossless_checks(encodes),
         "speed": tables.speed(run),
         "results": tables.results(encodes),
     }
     data = {
         "run": _provenance(run, encodes),
+        "bands": [
+            {"name": name, "low": low, "high": high, "metrics": tables.judges(name)}
+            for name, (low, high) in tables.BANDS.items()
+        ],
         "targets": {
             name: {"tuned_on": t.tuned_on, "evidence": t.evidence}
             for name, t in TARGETS.items()

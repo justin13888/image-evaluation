@@ -33,7 +33,7 @@ TARGETS = {
     ),
     "gamut-avif-encode": Target(
         "SSIMULACRA2",
-        "https://github.com/visualcommons/gamut/blob/97234fcf75ba8c576b47c45cd9e2b883866cd9a3/crates/gamut-avif/STATUS.md",
+        "https://github.com/visualcommons/gamut/blob/82bdcb05e91a94037e98172b48a2ae9f2e1b22eb/crates/gamut-avif/STATUS.md",
     ),
     "mozjpeg-encode": Target("PSNR-HVS (its default)", _MOZJPEG),
     "jpegli-encode": Target("Butteraugli and SSIMULACRA", _JPEGLI),

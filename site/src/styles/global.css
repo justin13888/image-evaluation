@@ -8,6 +8,8 @@
   --accent: light-dark(#0b5f73, #6fc7da);
   --series-1: light-dark(#257de0, #338ced);
   --series-2: light-dark(#f47230, #e76624);
+  --series-3: light-dark(#1a9a6c, #22a878);
+  --bad: light-dark(#b3261e, #ff8a80);
   --sans: "Geist Sans", ui-sans-serif, system-ui, sans-serif;
   --mono: "Geist Mono", ui-monospace, Menlo, Consolas, monospace;
 }
@@ -49,6 +51,10 @@ figcaption { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(-
 .chart { display: block; width: 100%; height: auto; font: 13px var(--sans); overflow: visible; }
 .chart text { fill: var(--fg); }
 .chart .tick { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
+.chart .bad { fill: var(--bad); font-weight: 600; }
+.bad { color: var(--bad); font-weight: 600; }
+details { margin-block: 1rem; }
+summary { cursor: pointer; padding-block: 0.35rem; }
 .chart .group { font-weight: 600; }
 .chart .mark { outline: none; }
 .chart .mark:hover .hit, .chart .mark:focus-visible .hit { fill: color-mix(in srgb, var(--fg) 6%, transparent); }

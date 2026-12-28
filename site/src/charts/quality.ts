@@ -1,23 +1,23 @@
 import { encoderName, type QualityPoint, signed } from "../data.ts";
-import { label, scale, svg, tag, ticks } from "./svg.ts";
+import { clamp, IN_FORMAT, sizeScale, sizeTicks } from "./axis.ts";
+import { label, scale, svg, tag } from "./svg.ts";
 
 const TOP = 14;
 const BOTTOM = 40;
 const LEFT = 46;
+/** Names on the SSIMULACRA2 scale. The axis is the same for every format. */
+const SCORES = [30, 50, 70, 80, 90];
+const [WORST, BEST] = [20, 92];
 
 /** One format: how each encoder's file size compares with the usual one as quality rises. */
 export function qualityChart(points: QualityPoint[], width: number, height = 300): string {
   const encoders = [...new Set(points.map((p) => p.encoder))];
   if (encoders.length === 0) return "";
   const right = width - Math.min(150, width * 0.32);
-  const values = points.map((p) => p.percent);
-  const low = Math.min(-5, ...values);
-  const high = Math.max(5, ...values);
-  const scores = points.map((p) => p.ssimulacra2);
-  const x = scale([Math.min(...scores), Math.max(...scores)], [LEFT, right]);
-  const y = scale([low, high], [height - BOTTOM, TOP]);
+  const x = scale([WORST, BEST], [LEFT, right]);
+  const y = sizeScale(IN_FORMAT, [height - BOTTOM, TOP]);
   const body: string[] = [];
-  for (const tick of ticks(low, high, 5)) {
+  for (const tick of sizeTicks(IN_FORMAT, 20)) {
     const zero = tick === 0;
     body.push(
       tag("line", {
@@ -29,7 +29,7 @@ export function qualityChart(points: QualityPoint[], width: number, height = 300
       label(LEFT - 8, y(tick), signed(tick), { "text-anchor": "end", class: "tick" }),
     );
   }
-  for (const score of [50, 60, 70, 80]) {
+  for (const score of SCORES) {
     body.push(label(x(score), height - BOTTOM + 16, String(score), { "text-anchor": "middle", class: "tick" }));
   }
   body.push(
@@ -71,7 +71,9 @@ export function qualityChart(points: QualityPoint[], width: number, height = 300
       continue;
     }
     const path = line.own.map((p, i) => `${i ? "L" : "M"}${x(p.ssimulacra2).toFixed(1)} ${y(p.percent).toFixed(1)}`).join("");
-    const picks = [50, 60, 70, 80].map((q) => line.own.find((p) => p.ssimulacra2 === q)).filter((p) => p !== undefined);
+    const picks = SCORES.map((q) => line.own.find((p) => p.ssimulacra2 === q)).filter((p) => p !== undefined);
+    const extreme = Math.max(...line.own.map((p) => p.percent));
+    const beyond = clamp(IN_FORMAT, extreme) === extreme ? "" : ` (up to ${signed(extreme)})`;
     const tip = [
       encoderName(line.encoder),
       ...picks.map((p) => `At ${p.ssimulacra2}: ${signed(p.percent)}`),
@@ -87,7 +89,7 @@ export function qualityChart(points: QualityPoint[], width: number, height = 300
           "stroke-linejoin": "round", "stroke-linecap": "round",
         }),
         leader,
-        label(right + 18, at, encoderName(line.encoder)),
+        label(right + 18, at, encoderName(line.encoder) + beyond),
       ),
     );
   }

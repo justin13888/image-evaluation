@@ -110,8 +110,6 @@ def generate_ladder(sources: List[str], ladder_mp: List[float]) -> List[Rung]:
             if target_px >= src_px:
                 continue  # downscale-only
             out_ppm = cached_ppm(src, target_px, f".{scaling_label(mp)}")
-            if out_ppm is None:
-                continue
             rungs.append(
                 {"ppm": out_ppm, "pixels": image_pixels(out_ppm), "target_mp": mp}
             )

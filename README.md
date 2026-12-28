@@ -13,20 +13,21 @@ You need Linux, [mise](https://mise.jdx.dev/), [Rust](https://rustup.rs/), and a
 ```bash
 git clone https://github.com/justin13888/image-evaluation && cd image-evaluation
 mise trust && mise install
-mise run preview      # build everything, do a small run, and check it
+mise run preview      # build everything, then compare quality and size on 2 photos
+mise run preflight    # time every codec on 1 photo, and check the timings
 mise run canonical    # the full run, for publishing
 ```
 
-`preview` checks that your machine and our harness give believable results, for example that a codec known to be fast is not suddenly slow. `canonical` refuses to start until a preview has passed on the same machine and commit. It also refuses on a virtual machine, a busy one, or one that is saving power.
+`preview` is for a quick look: few photos, few settings per encoder, and no timing. `preflight` checks that your machine and our harness give believable speeds, for example that a codec known to be fast is not suddenly slow. `canonical` refuses to start until a preflight has passed on the same machine and commit. It also refuses on a virtual machine, a busy one, or one that is saving power.
 
-Both can be interrupted. Run the same command again to continue.
+All can be interrupted. Run the same command again to continue.
 
 ## Use the results
 
 ```bash
 ./bench table results/<run>             # file size at equal quality
 ./bench table results/<run> speed       # speed and memory
-./bench table results/<run> lossless    # lossless file sizes
+./bench table results/<run> lossless    # lossless file sizes, and whether every pixel survived
 ./bench table results/<run> results --style csv    # every encode
 
 mise run site-dev results/<run>         # the site, live
@@ -39,7 +40,7 @@ Tables come as Markdown, CSV or JSON.
 ## Use your own photos
 
 ```bash
-./bench dataset add ~/Pictures/raws --name mine    # RAW, PNG, TIFF or JPEG
+./bench dataset add ~/Pictures/raws --name mine    # RAW, or 8-bit PNG, TIFF or JPEG
 ./bench run --dataset mine
 ```
 

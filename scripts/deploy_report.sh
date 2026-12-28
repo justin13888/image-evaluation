@@ -5,9 +5,8 @@
 # Usage:
 #   scripts/deploy_report.sh [REPORT_DIR]
 #
-# With no argument it deploys the newest bundle under results/. See the
-# "Publishing the report" section of the README for the full one-time
-# Cloudflare setup (account, Pages project, authentication).
+# With no argument it deploys the newest bundle under results/. It needs a
+# Cloudflare Pages project and `wrangler login`, or the tokens below.
 #
 # Configuration (env vars, all optional):
 #   CF_PAGES_PROJECT   Cloudflare Pages project name   (default: image-evaluation)

@@ -3,13 +3,12 @@
 Turning a source image into the 8-bit P6 PPM the codecs consume is the one
 pre-processing step every sweep (quality, scaling, effort) must agree on — if
 they diverged, a "lossless" round-trip could differ purely because the input was
-prepared differently. This module is that single code path: one ImageMagick
-conversion, one optional downscale, one atomic publish. Keep it dependency-light (PIL + ImageMagick) so it has no import cycle
-with ``runner``/``scaling``/``effort``, which all call it.
+prepared differently. This module is that single code path.
 """
 
 import functools
 import hashlib
+import io
 import json
 import math
 import os
@@ -18,6 +17,7 @@ import tempfile
 from typing import Dict, Optional
 
 from PIL import Image as PILImage
+from PIL import ImageCms, ImageOps
 
 from bench_lib.colour import SRGB_ICC, is_srgb
 
@@ -27,7 +27,7 @@ from bench_lib.colour import SRGB_ICC, is_srgb
 CACHE_ROOT = os.path.join("data", ".cache")
 
 # Part of every PPM's key. Raise it when the conversion below changes.
-CONVERSION_VERSION = 1
+CONVERSION_VERSION = 2
 
 
 # Wall-clock ceiling for a single codec / conversion subprocess, in seconds.
@@ -73,68 +73,46 @@ def image_pixels(path: str) -> int:
         return 0
 
 
-def to_canonical_ppm(src: str, out_ppm: str, target_px: Optional[int] = None) -> bool:
-    """Canonicalize ``src`` into an 8-bit P6 PPM at ``out_ppm`` (forced 8-bit,
-    since not every implementation handles 16-bit PPM), optionally downscaling to
-    ~``target_px`` pixels (aspect-preserving) when ``target_px`` is given.
-
-    The conversion goes to a unique temp file that is atomically ``os.replace``d
-    onto ``out_ppm``, so a concurrent reader (the parallel pre-generation pool)
-    never observes a half-written PPM. The temp name carries no ``.ppm``
-    extension, so the output format is forced with ImageMagick's ``ppm:`` prefix
-    rather than inferred from the suffix.
-
-    Returns True on success (including when ``out_ppm`` already exists); False
-    only when a requested downscale cannot measure the source's pixel count.
-    """
-    if os.path.exists(out_ppm):
-        return True
-    with PILImage.open(src) as image:
-        icc = image.info.get("icc_profile")
-    # PPM carries no profile, so pixels must already be sRGB when written.
-    colour: list[str] = []
-    profile: Optional[str] = None
-    if icc and not is_srgb(icc):
-        profile_fd, profile = tempfile.mkstemp(suffix=".icc")
-        with os.fdopen(profile_fd, "wb") as f:
-            f.write(SRGB_ICC)
-        colour = ["-intent", "Relative", "-black-point-compensation"]
-        colour += ["-profile", profile]
-    resize: list[str] = []
-    if target_px is not None:
-        src_px = image_pixels(src)
-        if src_px <= 0:
-            return False
-        # Percentage resize keeps the aspect ratio; the *actual* pixel count is
-        # read back from the result by callers, not assumed from target_px.
-        pct = 100.0 * math.sqrt(target_px / src_px)
-        resize = ["-resize", f"{pct}%"]
-    os.makedirs(os.path.dirname(out_ppm) or ".", exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out_ppm) or ".", suffix=".tmp")
-    os.close(fd)
+def _save_atomically(image: PILImage.Image, path: str, format: str) -> None:
+    """Write through a temporary file, so no reader ever sees half an image."""
+    folder = os.path.dirname(path) or "."
+    os.makedirs(folder, exist_ok=True)
+    fd, tmp = tempfile.mkstemp(dir=folder, suffix=".tmp")
     try:
-        subprocess.run(
-            [
-                "convert",
-                src,
-                "-auto-orient",
-                *colour,
-                *resize,
-                "-depth",
-                "8",
-                f"ppm:{tmp}",
-            ],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=codec_timeout(),
-        )
-        os.replace(tmp, out_ppm)
+        with os.fdopen(fd, "wb") as f:
+            image.save(f, format)
+        os.replace(tmp, path)
     finally:
-        for path in (tmp, profile):
-            if path and os.path.exists(path):
-                os.remove(path)
-    return True
+        if os.path.exists(tmp):
+            os.remove(tmp)
+
+
+def to_canonical_ppm(src: str, out_ppm: str, target_px: Optional[int] = None) -> None:
+    """Write ``src`` as the upright 8-bit sRGB PPM every codec is given, optionally
+    scaled to about ``target_px`` pixels. Does nothing if ``out_ppm`` exists."""
+    if os.path.exists(out_ppm):
+        return
+    with PILImage.open(src) as opened:
+        icc = opened.info.get("icc_profile")
+        image = ImageOps.exif_transpose(opened)
+    if image.mode.startswith(("I", "F")):
+        raise ValueError(f"{src}: only 8-bit images are supported")
+    # PPM carries no profile, so pixels must already be sRGB when written.
+    if icc and not is_srgb(icc):
+        image = ImageCms.profileToProfile(
+            image,
+            ImageCms.ImageCmsProfile(io.BytesIO(icc)),
+            ImageCms.ImageCmsProfile(io.BytesIO(SRGB_ICC)),
+            renderingIntent=ImageCms.Intent.RELATIVE_COLORIMETRIC,
+            outputMode="RGB",
+            flags=ImageCms.Flags.BLACKPOINTCOMPENSATION,
+        )
+    image = image.convert("RGB")
+    if target_px is not None:
+        scale = math.sqrt(target_px / (image.width * image.height))
+        size = (round(image.width * scale), round(image.height * scale))
+        image = image.resize(size, PILImage.Resampling.LANCZOS)
+    _save_atomically(image, out_ppm, "PPM")
 
 
 @functools.lru_cache(maxsize=None)
@@ -154,11 +132,9 @@ def _cache_dir(kind: str, key: Dict[str, object]) -> str:
     return os.path.join(CACHE_ROOT, kind, digest[:16])
 
 
-def cached_ppm(
-    src: str, target_px: Optional[int] = None, suffix: str = ""
-) -> Optional[str]:
+def cached_ppm(src: str, target_px: Optional[int] = None, suffix: str = "") -> str:
     """Canonical PPM for ``src``, generated on first use. ``suffix`` is added to
-    the file name so reports can tell sizes apart. None if it cannot be made."""
+    the file name so reports can tell sizes apart."""
     key = {
         "source": file_digest(src),
         "target_px": target_px,
@@ -166,7 +142,8 @@ def cached_ppm(
     }
     stem = os.path.splitext(os.path.basename(src))[0]
     out = os.path.join(_cache_dir("ppm", key), f"{stem}{suffix}.ppm")
-    return out if to_canonical_ppm(src, out, target_px) else None
+    to_canonical_ppm(src, out, target_px)
+    return out
 
 
 def cached_encode(binary: str, ppm: str, params: Dict[str, str], name: str) -> str:
@@ -207,32 +184,8 @@ def cached_encode(binary: str, ppm: str, params: Dict[str, str], name: str) -> s
     return target
 
 
-def to_viewable_png(src: str, out_png: str) -> bool:
-    """Publish ``src`` (typically the canonical PPM the codecs consumed) as a
-    lossless PNG at ``out_png`` for browser display — once, atomically.
-
-    The report gallery needs a browser-renderable original to toggle against
-    each reconstruction; the PPM is not one. Many scoring tasks share the same
-    source, so this is a no-op when ``out_png`` already exists and writes via a
-    temp file + ``os.replace`` (forcing the format with ImageMagick's ``png:``
-    prefix), so a concurrent reader never sees a half-written file. The pixels
-    are unchanged (PPM->PNG is lossless). Returns True on success (including
-    already-present)."""
-    if os.path.exists(out_png):
-        return True
-    os.makedirs(os.path.dirname(out_png) or ".", exist_ok=True)
-    fd, tmp = tempfile.mkstemp(dir=os.path.dirname(out_png) or ".", suffix=".tmp")
-    os.close(fd)
-    try:
-        subprocess.run(
-            ["convert", src, f"png:{tmp}"],
-            check=True,
-            stdout=subprocess.DEVNULL,
-            stderr=subprocess.DEVNULL,
-            timeout=codec_timeout(),
-        )
-        os.replace(tmp, out_png)
-    finally:
-        if os.path.exists(tmp):
-            os.remove(tmp)
-    return True
+def to_viewable_png(src: str, out_png: str) -> None:
+    """Copy ``src`` to a PNG with the same pixels, for the report's gallery."""
+    if not os.path.exists(out_png):
+        with PILImage.open(src) as image:
+            _save_atomically(image, out_png, "PNG")

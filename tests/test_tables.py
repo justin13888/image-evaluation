@@ -25,8 +25,9 @@ def _row(impl, image, step, scale=1.0, **changes):
         "bpp": scale * 2**step,
         "ssimulacra2": 30.0 + 10 * step,
         "iw_ssim": 0.93 + 0.01 * step,
-        "butteraugli": 1.0,
+        "butteraugli": 5.0 - 0.5 * step,
         "psnr": 40.0,
+        "bit_exact": None,
         **changes,
     }
 
@@ -40,8 +41,13 @@ def _run(scale, **changes):
     ]
 
 
+def _web(rows):
+    (row,) = [r for r in tables.sizes(rows) if r["band"] == "high to very high"]
+    return row
+
+
 def test_a_known_saving_is_recovered():
-    row, _ = tables.sizes(_run(0.8))
+    row = _web(_run(0.8))
     assert row["ssimulacra2_percent"] == pytest.approx(-20)
     assert row["iw_ssim_percent"] == pytest.approx(-20)
     assert row["ssimulacra2_images"] == "10/10"
@@ -52,8 +58,8 @@ def test_metrics_that_disagree_make_no_claim():
     rows = _run(0.8)
     for r in rows:
         if r["impl"] == "mozjpeg-encode":
-            r["iw_ssim"] -= 0.01  # needs twice the bits by this metric
-    row, _ = tables.sizes(rows)
+            r["iw_ssim"] -= 0.005  # needs 1.4 times the bits by this metric
+    row = _web(rows)
     assert row["ssimulacra2_percent"] < 0 < row["iw_ssim_percent"]
     assert row["verdict"] == "no clear difference"
 
@@ -79,14 +85,57 @@ def test_lossless_totals_use_only_images_everyone_finished():
 def test_every_style_carries_the_same_values():
     table = tables.sizes(_run(0.8))
     assert json.loads(tables.render(table, "json")) == table
-    read, _ = csv.DictReader(io.StringIO(tables.render(table, "csv")))
+    read, *_ = csv.DictReader(io.StringIO(tables.render(table, "csv")))
     assert float(read["ssimulacra2_percent"]) == table[0]["ssimulacra2_percent"]
-    assert tables.render(table, "md").count("\n") == 3
+    assert tables.render(table, "md").count("\n") == 1 + len(tables.BANDS)
+
+
+def test_butteraugli_must_agree_near_the_top_and_is_silent_below():
+    rows = _run(0.8)
+    for r in rows:
+        if r["impl"] == "mozjpeg-encode":
+            r["butteraugli"] += 0.2  # needs 1.3 times the bits by this metric
+    verdicts = {r["band"]: r["verdict"] for r in tables.sizes(rows)}
+    assert verdicts.pop("very high to excellent") == "no clear difference"
+    assert set(verdicts.values()) == {"smaller"}
+    assert _web(rows)["butteraugli_images"] is None
+
+
+def test_a_speed_setting_stands_in_for_an_encoder_that_was_not_run():
+    rows = _run(0.8)
+    for r in rows:
+        if r["impl"] == "mozjpeg-encode":
+            r["impl"] = "libavif-encode@speed-8"
+    assert _web(rows)["series"] == "main"
+
+
+def test_the_quality_ranges_leave_no_gap():
+    limits = list(tables.BANDS.values())
+    assert all(low[1] == high[0] for low, high in zip(limits, limits[1:]))
+
+
+def _lossless(impl, image, exact=True, **changes):
+    return _row(impl, image, 3, lossless=True, bit_exact=exact, **changes)
+
+
+def test_lossless_files_that_changed_or_failed_are_called_out():
+    rows = [_lossless(e, i) for e in ("good", "bad", "dead") for i in ("i0", "i1")]
+    rows[2] |= {"bit_exact": False}
+    for r in rows[4:]:
+        r |= {"bit_exact": None, "error": "crashed"}
+    verdicts = {r["encoder"]: r["verdict"] for r in tables.lossless(rows)}
+    assert verdicts == {"good": "identical", "bad": "pixels changed", "dead": "failed"}
+    good = next(r for r in tables.lossless(rows) if r["encoder"] == "good")
+    assert good["images"] == "2/2"  # one that never works does not shrink the rest
+    checks = {r["encoder"]: r for r in tables.lossless_checks(rows)}
+    assert checks["bad"]["identical"] == checks["bad"]["pixels_changed"] == 1
+    assert checks["dead"]["failed"] == checks["dead"]["files"] == 2
 
 
 def test_size_by_quality_is_flat_for_a_constant_saving():
     points = tables.by_quality(_run(0.8))
-    assert [p["ssimulacra2"] for p in points] == list(tables.QUALITY_GRID)
+    # The made-up encodes score from 30 to 90.
+    assert [p["ssimulacra2"] for p in points] == list(range(30, 91, 2))
     assert all(p["percent"] == pytest.approx(-20) for p in points)
     assert {p["images"] for p in points} == {"10/10"}
 

@@ -26,6 +26,8 @@ class Image(BaseModel):
     cfa: Optional[Literal["bayer", "x-trans"]] = None
     raw_bits: Optional[int] = None
     iso: Optional[int] = None
+    # How the camera stored the file, in the words of its source.
+    recording: Optional[str] = None
     scene: Optional[str] = None
 
     @model_validator(mode="after")

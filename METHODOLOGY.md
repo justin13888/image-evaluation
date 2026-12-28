@@ -2,7 +2,9 @@
 
 ## Photos
 
-The default dataset, `mirrorless-raw`, is 24 public domain RAW files from 24 mirrorless cameras, 20 to 61 megapixels: full frame, APS-C and Micro Four Thirds. RAW files have never been through JPEG, so no codec gets an advantage from earlier compression. They are developed by a pinned version of LibRaw with one fixed set of settings, at full size and at 2048 pixels.
+The default dataset, `mirrorless-raw`, is 24 public domain RAW files from 24 mirrorless cameras, 20 to 61 megapixels: full frame, APS-C and Micro Four Thirds. RAW files have never been through JPEG, so no codec gets an advantage from earlier compression. Some cameras do compress RAW files with small losses; [the manifest](datasets/mirrorless-raw.toml) records what the archive says about each.
+
+No codec sees the RAW file itself. We develop every photo with one fixed set of settings: demosaiced by a pinned LibRaw with the camera's white balance, brightened by one factor per photo, resized to 2048 pixels in linear light (or kept at full size), and clipped to 8-bit sRGB. There is no sharpening or noise reduction, unlike in most camera JPEGs, so sizes will differ from those. The site lists every camera and step under [Photos](https://imageeval.justinchung.net/method/#photos).
 
 The set has few portraits and no night scenes. It says nothing about screenshots, drawings or text; the `screen` dataset is there for those. Results from different datasets are never averaged together.
 
@@ -12,11 +14,15 @@ Today every codec gets 8-bit sRGB pixels. Display P3 and HDR are planned.
 
 - **Encoders** are scored against the exact pixels they were given.
 - **Decoders** are scored against the reference decoder of the same file, so the encoder's loss does not count against them.
-- **Lossless** files must decode to identical bytes.
+- **Lossless** files must decode to identical pixels. Each is checked. Settings that fail are shown as failed and get no size ranking.
 
-Claims rest on two metrics, **SSIMULACRA2** and **IW-SSIM**. Butteraugli and PSNR are recorded but support no claim.
+Claims rest on **SSIMULACRA2** and **IW-SSIM**, joined by **Butteraugli** at very high quality. PSNR is recorded but supports no claim.
 
-Two are needed because an encoder can be tuned to score well on a metric. Several here are tuned on SSIMULACRA2 or Butteraugli. We searched the source of the main encoders and found none tuned on IW-SSIM. The [Method page](https://imageeval.justinchung.net/method/) lists what each one is tuned on, with sources. IW-SSIM has a blind spot of its own: it looks at brightness only and ignores colour.
+More than one is needed because an encoder can be tuned to score well on a metric. Several here are tuned on SSIMULACRA2 or Butteraugli. We searched the source of the main encoders and found none tuned on IW-SSIM. The [Method page](https://imageeval.justinchung.net/method/) lists what each one is tuned on, with sources. IW-SSIM has a blind spot of its own: it looks at brightness only and ignores colour.
+
+Butteraugli counts only from very high quality up. Its authors call it [reliable for barely noticeable differences](https://github.com/google/butteraugli) and not beyond, and that is where IW-SSIM scores bunch together and tell encoders apart least.
+
+All three are used on ordinary sRGB pictures here, which is what they were made for. Display P3 and HDR tracks will need metrics that understand those.
 
 Metrics are not people. A few percent either way may not be visible, and only a study with human viewers can settle which file looks best.
 
@@ -24,22 +30,24 @@ Metrics are not people. A few percent either way may not be visible, and only a 
 
 Each encoder is run over its whole quality range, because the same quality *number* means different things in different encoders. For each photo we compare two size-versus-quality curves over a range fixed beforehand:
 
-| Range | SSIMULACRA2 |
-|---|---|
-| medium to high | 50 to 70 |
-| high to very high | 70 to 80 |
+| Range | SSIMULACRA2 | Must agree |
+|---|---|---|
+| low to medium | 30 to 50 | SSIMULACRA2, IW-SSIM |
+| medium to high | 50 to 70 | SSIMULACRA2, IW-SSIM |
+| high to very high | 70 to 80 | SSIMULACRA2, IW-SSIM |
+| very high to excellent | 80 to 85 | SSIMULACRA2, IW-SSIM, Butteraugli |
 
-The names are from the authors of SSIMULACRA2. IW-SSIM has no such scale, and its values depend heavily on the photo. Its range is therefore what the reference encoder scores at the same two points.
+The names are from the authors of SSIMULACRA2. The other metrics have no such scale, and their values depend heavily on the photo. Their range is therefore what the reference encoder scores at the same two points. Above 85, several encoders have no higher setting left on some photos, so the charts go on but we make no claim.
 
 - Curves are interpolated without overshoot (PCHIP) and never extrapolated.
 - A photo counts only if both encoders cover the whole range. The tables show how many did.
 - The 95% interval comes from resampling the photos 10,000 times.
 
-We call an encoder **smaller** or **larger** only when both metrics agree, both intervals exclude zero, and at least 8 photos count. Otherwise the result is "no clear difference" or "too few images".
+We call an encoder **smaller** or **larger** only when all metrics for that range agree, their intervals all exclude zero, and at least 8 photos count. Otherwise the result is "no clear difference" or "too few images".
 
 ## Speed and memory
 
-- Codecs run one at a time. One-thread runs are pinned to a single fast core; all-core runs may use everything.
+- Codecs run one at a time, on one thread, pinned to a single fast core. Some could use more: [which ones](docs/codecs.md#threads).
 - Output is discarded, so disks do not matter. Starting the process and reading the input are included, spread over many passes. A codec that does nothing is timed as well, to show how small that part is.
 - Fast codecs are repeated more than slow ones, because start-up noise only matters for the fast ones.
 - Every lossy encoder with a speed setting is measured at three of them. Compare those at equal quality, not by name: "speed 6" means something different in each encoder.

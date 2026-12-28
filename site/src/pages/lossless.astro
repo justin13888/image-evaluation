@@ -1,17 +1,43 @@
 ---
 import { losslessChart } from "../charts/lossless.ts";
 import Figure from "../components/Figure.astro";
+import { encoderName, formatName } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
+
+const checks = data.lossless_checks;
+const files = checks.reduce((sum, c) => sum + c.files, 0);
+const broken = checks.filter((c) => c.identical < c.files);
 ---
 
-<Page title="Lossless · Image Evaluation" description="Which lossless image encoder makes the smallest files for photos?">
+<Page title="Lossless · Image Evaluation" description="Which lossless image encoder makes the smallest files for photos, and does each one keep every pixel?">
   <h1>Which lossless encoder makes the smallest photos?</h1>
-  <p class="lead">Every file here decodes to exactly the original pixels.</p>
+  <p class="lead">
+    {broken.length === 0
+      ? `All ${checks.length} encoders passed: each of ${files.toLocaleString("en")} files decoded to exactly the original pixels.`
+      : <span class="bad">{broken.length} of {checks.length} encoders did not pass: {broken.map((c) => encoderName(c.encoder)).join(", ")}.</span>}
+  </p>
   <Figure
     title="Smallest size each encoder reached"
-    about="The best of the settings we tried, however long it took."
+    about="The best of the settings we tried, however long it took. Settings that failed the check below are left out."
     csv="lossless"
-    draw={(width) => losslessChart(data.lossless, width)}
+    draw={(width) => losslessChart(data.lossless, checks, width)}
   />
+
+  <h2>Is it really lossless?</h2>
+  <p>We decode every file with the reference decoder of its format and compare all samples with the original photo.</p>
+  <div class="scroll">
+    <table>
+      <thead><tr><th>Encoder</th><th>Format</th><th class="n">Files</th><th class="n">Identical</th><th class="n">Pixels changed</th><th class="n">Failed to encode or decode</th><th>Result</th></tr></thead>
+      <tbody>
+        {checks.map((c) => (
+          <tr>
+            <td>{encoderName(c.encoder)}</td><td>{formatName(c.format)}</td>
+            <td class="n">{c.files}</td><td class="n">{c.identical}</td><td class="n">{c.pixels_changed}</td><td class="n">{c.failed}</td>
+            <td>{c.identical === c.files ? "✓ passed" : <span class="bad">✗ not passed</span>}</td>
+          </tr>
+        ))}
+      </tbody>
+    </table>
+  </div>
 </Page>

@@ -144,7 +144,8 @@ def lossless_efficiency(
     Returns ``{impl: {format, axis, best_bpp, best_label, ratio, points}}`` where
     each point is ``{label, value, bpp, time_s, time_rigorous_s, time_stddev_s,
     runs}`` — the rigorous fields set only on the endpoints the timing overlay
-    re-measured. Encoders with no valid lossless row are omitted."""
+    re-measured. Files that did not decode to the original pixels are left out, as are
+    encoders with no valid row; ``tables.lossless`` names both."""
     rows = [
         m
         for m in metrics
@@ -152,6 +153,7 @@ def lossless_efficiency(
         and m["type"] == "encode"
         and not m.get("error")
         and m["bpp"] > 0
+        and m.get("bit_exact") is not False
     ]
     result: Dict[str, Dict[str, Any]] = {}
     for impl, impl_rows in _group_by(rows, lambda m: m["impl"]).items():
