@@ -32,3 +32,13 @@ When you report a result:
 - After changing settings in `bench_lib/models.py`, run `./bench docs`.
 - A failed measurement is recorded as failed. Never replace it with a placeholder number.
 - `mise run bump-gamut [commit]` moves gamut. `mise run check-updates` lists what is out of date.
+
+## Audited code
+
+`.countersign/config.toml` lists code that a person reads and signs. Changing it is allowed and never
+blocks a merge, but every change costs a person another review before results are published. After a commit
+that does so, the `post-commit` hook names the files. If you did not mean to change them, undo that
+part: identical content needs no new review. If you did, carry on, and explain nothing.
+
+Only a person audits. Agents never run `countersign init`, sign or waive, and never edit
+`.countersign/signers` or `.countersign/records/`.

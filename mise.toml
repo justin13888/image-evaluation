@@ -22,6 +22,10 @@ hyperfine = "1.21.0"
 # its release assets are named in a way the prebuilt backends cannot match.
 "cargo:convco" = "0.7.2"
 
+# Signed human audits of settled code (see tasks.check-audits); config in
+# .countersign/. It has no macOS binaries yet.
+"github:getkono/countersign" = { version = "0.1.0-rc.3", os = ["linux"] }
+
 [hooks]
 # Wire the git hooks (hk.pkl) automatically after `mise install`.
 postinstall = "hk install"
@@ -173,6 +177,12 @@ convco check "$base..HEAD"
 [tasks.check]
 description = "All read-only format and lint checks"
 depends = ["check-fmt", "check-lint"]
+
+# Which audited files changed since a person last signed them. The scopes are in
+# `.countersign/config.toml`; `countersign` with no arguments opens the review itself.
+[tasks.check-audits]
+description = "List audited code that changed since a person signed it (exit 1 when any did; `--report` always exits 0)"
+run = "countersign check"
 
 # --- Test tasks ---
 
