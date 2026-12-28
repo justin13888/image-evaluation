@@ -690,6 +690,24 @@ IMPLEMENTATIONS: list[Implementation] = [
         type=BenchmarkType.ENCODE,
         format=ImageFormat.JXL,
     ),
+    # jixel: a pure-Rust encoder that began as a port of libjxl-tiny. Lossy and
+    # lossless share a binary. It has no decoder.
+    Implementation(
+        name="jixel-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-jixel-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.JXL,
+    ),
+    Implementation(
+        name="jixel-lossless-encode",
+        build="rust",
+        lang="rust",
+        bin="target/release/bench-jixel-encode",
+        type=BenchmarkType.ENCODE,
+        format=ImageFormat.JXL,
+    ),
     Implementation(
         name="zune-jpegxl-encode",
         build="rust",
@@ -864,6 +882,7 @@ _JXL_DISTANCE_SWEEP = [
 _PNG_ZLIB_SWEEP = [str(i) for i in range(10)]  # zlib level / effort 0-9
 _IMAGE_PNG_COMPRESSION_SWEEP = ["fast", "default", "best"]  # image crate preset
 _JXL_EFFORT_SWEEP = [str(i) for i in range(1, 10)]  # libjxl effort 1-9
+_JIXEL_EFFORT_SWEEP = [str(i) for i in range(1, 8)]  # jixel UltraFast-ExtraSlow
 # zenpng effort 0-200; sweep the named-preset points of the standard pipeline
 # (None..Intense). 31+ needs the zopfli feature / runs minutes per MP, so it is
 # left out of the swept range (still reachable via --param effort=N).
@@ -1630,6 +1649,81 @@ TUNABLE_SCHEMAS: Dict[str, "TunableSchema"] = {
         perf_preset={"distance": "0.0", "effort": "7"},
         lossless=True,
     ),
+    # jixel names its speeds; `effort` numbers them 1 (UltraFast) to 7 (ExtraSlow).
+    # Its default is Fast, so 3. The steps do not match libjxl's 1-9.
+    "jixel-encode": TunableSchema(
+        params=[
+            Tunable(
+                name="distance",
+                kind="float",
+                default="1.0",
+                min=0.0,
+                max=25.0,
+                description="Butteraugli distance; 0 = lossless",
+            ),
+            Tunable(
+                name="effort",
+                kind="int",
+                default="3",
+                min=1,
+                max=7,
+                description="jixel speed (1 UltraFast .. 3 Fast .. 7 ExtraSlow)",
+            ),
+        ],
+        quality_axis="distance",
+        quality_sweep=_JXL_DISTANCE_SWEEP,
+        perf_preset={"distance": "1.0", "effort": "3"},
+        skipped=[
+            (
+                "arbiter (cvvdp)",
+                "deferred: tunes for ColorVideoVDP instead of the default "
+                "SSIMULACRA2; the default is what most users get",
+            ),
+            (
+                "progressive/progressive_dc/group_order",
+                "irrelevant: streaming order, which costs some size and is off by "
+                "default",
+            ),
+            (
+                "patches/splines/dots/ink_layer/vector_layers/crop_frames/lossy_modular",
+                "irrelevant: content tools, mostly for text and drawings; left as "
+                "each speed sets them",
+            ),
+            ("grain", "irrelevant: synthetic noise, off by default"),
+        ],
+    ),
+    "jixel-lossless-encode": TunableSchema(
+        params=[
+            Tunable(
+                name="distance",
+                kind="float",
+                default="0.0",
+                min=0.0,
+                max=0.0,
+                description="Pinned to 0 (lossless)",
+            ),
+            Tunable(
+                name="effort",
+                kind="int",
+                default="3",
+                min=1,
+                max=7,
+                description="jixel speed (1 UltraFast .. 3 Fast .. 7 ExtraSlow)",
+            ),
+        ],
+        quality_axis="effort",
+        quality_sweep=_JIXEL_EFFORT_SWEEP,
+        perf_preset={"distance": "0.0", "effort": "3"},
+        lossless=True,
+        skipped=[
+            (
+                "decoding_speed",
+                "irrelevant: trades density for decode speed, scored on the "
+                "encode side here",
+            ),
+            ("near_lossless", "irrelevant: not lossless"),
+        ],
+    ),
     "zune-jpegxl-encode": TunableSchema(
         # Lossless only: the crate ignores EncoderOptions' quality. Its effort runs
         # 0-127, unlike libjxl's 1-9.
@@ -1870,6 +1964,7 @@ EFFORT_LEVELS: Dict[str, Tuple[str, Tuple[str, str]]] = {
     "gamut-avif-encode": ("effort", ("0", "3")),
     "libjxl-encode": ("effort", ("4", "9")),
     "gamut-jxl-encode": ("effort", ("4", "9")),
+    "jixel-encode": ("effort", ("2", "6")),
     "libwebp-encode": ("method", ("1", "6")),
     "gamut-webp-encode": ("method", ("1", "6")),
     "zenwebp-encode": ("method", ("1", "6")),

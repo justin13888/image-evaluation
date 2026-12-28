@@ -59,6 +59,7 @@ We include modern formats and their most competitive implementations.
 | **jxl-oxide**   | Rust     | Pure Rust decoder        |
 | **jxl-rs**      | Rust     | libjxl's official Rust decoder (vendored submodule) |
 | **gamut-jxl**   | Rust     | Encoder from [visualcommons/gamut](https://github.com/visualcommons/gamut) (see [disclosure](../METHODOLOGY.md#disclosure)). It wraps libjxl, built from its own bundled source, so the two should tie while both use the same release. Its decoder wraps jxl-rs and is not benchmarked separately. |
+| **jixel**       | Rust     | Pure-Rust encoder from [awxkee/jixel](https://github.com/awxkee/jixel) (**BSD-3-Clause OR Apache-2.0**), which began as a port of libjxl-tiny. Lossy and lossless (separate `jixel-lossless` series), with its own defaults. `effort` numbers its named speeds from 1 (`UltraFast`) to 7 (`ExtraSlow`); the default is 3 (`Fast`). These are not libjxl's effort levels. No decoder. |
 | **zune-jpegxl** | Rust     | Lossless only: it ignores the quality setting. A port of libjxl's fast lossless mode |
 
 ## Notes on the "zen" codecs

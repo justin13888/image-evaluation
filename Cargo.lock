@@ -300,6 +300,15 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench-jixel"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "benchmark-harness",
+ "jixel",
+]
+
+[[package]]
 name = "bench-jpeg-decoder"
 version = "0.1.0"
 dependencies = [
@@ -690,6 +699,12 @@ name = "crunchy"
 version = "0.2.4"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "460fbee9c2c2f33933d720630a6a0bac33ba7053db5344fac858d4b8952d77d5"
+
+[[package]]
+name = "cvvdp-lite"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "aaeb961ccb8f98e81997f0460b1b00bff87c6a031c37dfd50243b3cb42b53a47"
 
 [[package]]
 name = "either"
@@ -1142,6 +1157,17 @@ source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "49eedcbbb31f4e9f46566c543c0fb00b8f87ff9d88ba1a011aa262a5a1a2a505"
 dependencies = [
  "bitstream-io",
+]
+
+[[package]]
+name = "jixel"
+version = "0.6.0"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "f30d8fe123851c4db008f3d33858babb37a672f2de57796cfc1136df351906a4"
+dependencies = [
+ "cvvdp-lite",
+ "msssim-lite",
+ "ssimu2-lite",
 ]
 
 [[package]]
@@ -1604,6 +1630,12 @@ dependencies = [
  "num-traits",
  "pxfm",
 ]
+
+[[package]]
+name = "msssim-lite"
+version = "0.1.1"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "8d263eaaf8ffe950431edabf34ca3fdf9739f72c026b7fe5f6fb16ba75329d25"
 
 [[package]]
 name = "multiversion"
@@ -2081,6 +2113,12 @@ name = "spin"
 version = "0.12.3"
 source = "registry+https://github.com/rust-lang/crates.io-index"
 checksum = "0134f9043ed38b087ac4f7d4af44c79e2c9e5094421fe3164f435ce585953b10"
+
+[[package]]
+name = "ssimu2-lite"
+version = "0.1.4"
+source = "registry+https://github.com/rust-lang/crates.io-index"
+checksum = "7395c9864b69d51d56fb925b15cd20e86b8cf317e361ea9917a1db2cbf8e477c"
 
 [[package]]
 name = "stable_deref_trait"
