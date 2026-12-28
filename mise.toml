@@ -159,9 +159,17 @@ convco check "$base..HEAD"
 description = "List audited files that changed since a person signed them (never fails)"
 run = "countersign check --report"
 
+[tasks.check-types]
+description = "Check Python types (ty)"
+run = "uv run ty check"
+
+[tasks.check-generated]
+description = "Check that generated files are current"
+run = "uv run ./bench docs --check"
+
 [tasks.check]
-description = "All read-only format and lint checks"
-depends = ["check-fmt", "check-lint"]
+description = "All read-only checks: format, lint, types, generated files"
+depends = ["check-fmt", "check-lint", "check-types", "check-generated"]
 
 # --- Test tasks ---
 

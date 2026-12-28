@@ -56,6 +56,58 @@ jobs:
           # before the push. Otherwise repo.commits would have nothing to check.
           args: ${{ github.event_name == 'push' && format('--base {0}', github.event.before) || '' }}
 
+  # Builds the site from invented numbers, so a page that no longer fits the data
+  # is found before a real run is published.
+  site:
+    name: Site
+    runs-on: ubuntu-latest
+    env:
+      MISE_TASK_RUN_AUTO_INSTALL: "false"
+      MISE_NO_HOOKS: "1"
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.11.14
+          install_args: "uv node pnpm"
+      - run: uv run --frozen python tests/sample_run.py results/invented
+      - run: mise run site-build results/invented
+
+  # Compiles every C and C++ codec against the vendored libraries.
+  cpp:
+    name: C and C++ codecs
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      MISE_NO_HOOKS: "1"
+      # Runners differ in CPU. A fixed one makes the cached libraries reusable.
+      BENCH_CPU: x86-64-v3
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - name: Check out the libraries
+        run: >-
+          git -c submodule.vendor/codec-corpus.update=none
+          submodule update --init --recursive --depth 1 --jobs 4
+      - uses: jdx/mise-action@138657d3802327733c2c415677eb495ff96a46ca # v5.6.0
+        with:
+          version: 2026.11.14
+          install_args: "uv meson aqua:mozilla/sccache@0.23.0"
+      - name: Key for the built libraries
+        id: libraries
+        run: echo "commits=$(git submodule status | sha256sum | cut -c1-16)" >> "$GITHUB_OUTPUT"
+      # Each library also records what it was built from, so a stale one is
+      # rebuilt whatever the key says.
+      - uses: actions/cache@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: vendor/install
+          key: vendor-${{ runner.os }}-${{ steps.libraries.outputs.commits }}-${{ hashFiles('vendor/build_vendor.py') }}
+          restore-keys: vendor-${{ runner.os }}-
+      - run: uv run --frozen ./bench compile --only cpp
+
   # Lists code in the scopes of .countersign/config.toml that changed since a
   # person signed it. It only reports, so it never holds a merge.
   audits:

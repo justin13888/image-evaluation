@@ -37,3 +37,9 @@ select = ["E4", "E7", "E9", "F"]
 [tool.pytest.ini_options]
 testpaths = ["tests"]
 pythonpath = [".", "scripts"]
+
+[tool.ty.environment]
+extra-paths = ["scripts"]
+
+[tool.ty.src]
+include = ["bench", "bench_lib", "scripts", "tests", "vendor/build_vendor.py"]

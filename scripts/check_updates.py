@@ -31,6 +31,7 @@ import urllib.request
 from collections.abc import Callable
 from concurrent.futures import ThreadPoolExecutor
 from dataclasses import dataclass, field
+from functools import partial
 
 REPO_ROOT = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 
@@ -202,7 +203,10 @@ def check_submodule(path: str, url: str) -> Row:
     pinned = pinned_release_tag(sha, tags)
     if pinned is None:
         raise LookupError(f"pinned commit {sha[:12]} is not a release tag")
-    prefix, _ = parse_release_tag(pinned)  # type: ignore[misc]
+    parsed = parse_release_tag(pinned)
+    if parsed is None:
+        raise LookupError(f"{pinned} is not a release tag")
+    prefix, _ = parsed
     is_beta = BETA_TAG_RULES.get(path, lambda _: False)
     return Row("submodule", path, pinned, latest_release_tag(prefix, tags, is_beta))
 
@@ -372,27 +376,27 @@ def render_report(rows: list[Row], errors: list[str]) -> str:
 
 
 def run_checks() -> tuple[list[Row], list[str]]:
-    jobs = [
-        (check_submodule, (path, url))
+    jobs: list[tuple[str, Callable[[], Row]]] = [
+        (path, partial(check_submodule, path, url))
         for path, url in list_submodules()
         if path not in SKIPPED_SUBMODULES
     ]
-    jobs.append((check_nasm, (NASM_REPOSITORY,)))
+    jobs.append((NASM_REPOSITORY, partial(check_nasm, NASM_REPOSITORY)))
     jobs += [
-        (check_crate, (name, version, used_by))
+        (name, partial(check_crate, name, version, used_by))
         for (name, version), used_by in sorted(collect_crate_pins().items())
     ]
     with open(os.path.join(REPO_ROOT, "Cargo.toml"), "rb") as f:
         pins = git_dependencies(tomllib.load(f))
     jobs += [
-        (check_git_dependency, (url, rev, crates))
+        (url, partial(check_git_dependency, url, rev, crates))
         for url, (rev, crates) in sorted(pins.items())
     ]
 
     rows: list[Row] = []
     errors: list[str] = []
     with ThreadPoolExecutor(max_workers=8) as pool:
-        futures = [(pool.submit(fn, *a), a[0]) for fn, a in jobs]
+        futures = [(pool.submit(check), name) for name, check in jobs]
         for future, name in futures:
             try:
                 rows.append(future.result())

@@ -14,6 +14,7 @@ import math
 import os
 import subprocess
 import tempfile
+from collections.abc import Mapping
 from typing import Dict, Optional
 
 from PIL import Image as PILImage
@@ -99,7 +100,7 @@ def to_canonical_ppm(src: str, out_ppm: str, target_px: Optional[int] = None) ->
         raise ValueError(f"{src}: only 8-bit images are supported")
     # PPM carries no profile, so pixels must already be sRGB when written.
     if icc and not is_srgb(icc):
-        image = ImageCms.profileToProfile(
+        converted = ImageCms.profileToProfile(
             image,
             ImageCms.ImageCmsProfile(io.BytesIO(icc)),
             ImageCms.ImageCmsProfile(io.BytesIO(SRGB_ICC)),
@@ -107,6 +108,9 @@ def to_canonical_ppm(src: str, out_ppm: str, target_px: Optional[int] = None) ->
             outputMode="RGB",
             flags=ImageCms.Flags.BLACKPOINTCOMPENSATION,
         )
+        if converted is None:
+            raise RuntimeError(f"{src}: colour conversion gave no image")
+        image = converted
     image = image.convert("RGB")
     if target_px is not None:
         scale = math.sqrt(target_px / (image.width * image.height))
@@ -127,7 +131,7 @@ def file_digest(path: str) -> str:
     return _file_digest(os.path.abspath(path), stat.st_size, stat.st_mtime_ns)
 
 
-def _cache_dir(kind: str, key: Dict[str, object]) -> str:
+def _cache_dir(kind: str, key: Mapping[str, object]) -> str:
     digest = hashlib.sha256(json.dumps(key, sort_keys=True).encode()).hexdigest()
     return os.path.join(CACHE_ROOT, kind, digest[:16])
 

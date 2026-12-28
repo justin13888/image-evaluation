@@ -7,6 +7,7 @@ import sys
 import tarfile
 import urllib.request
 import zipfile
+from collections.abc import Callable
 from pathlib import Path
 
 import numpy as np
@@ -329,7 +330,7 @@ def _setup_pathological(force: bool = False) -> dict[str, str]:
     print("Setting up pathological dataset...")
     Path("data/pathological").mkdir(parents=True, exist_ok=True)
 
-    generators: dict[str, object] = {
+    generators: dict[str, Callable[[Path], None]] = {
         "data/pathological/solid_4k.png": _generate_solid,
         "data/pathological/noise_4k.png": _generate_noise,
         "data/pathological/screenshot_4k.png": _generate_screenshot,
@@ -343,7 +344,7 @@ def _setup_pathological(force: bool = False) -> dict[str, str]:
             print(f"  ✓ {p.name} (cached)")
         else:
             print(f"  Generating {p.name}...")
-            generator(p)  # type: ignore[call-arg]
+            generator(p)
             print(f"  ✓ {p.name}")
         file_checksums[path_str] = _compute_sha256(p)
 

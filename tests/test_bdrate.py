@@ -32,7 +32,9 @@ def test_an_encoder_against_itself_is_no_difference():
 
 def test_swapping_sides_inverts_the_ratio():
     a, b = _curve(0.7, 3.0), _curve(1.0)
-    assert image_log_ratio(a, b, BAND) == pytest.approx(-image_log_ratio(b, a, BAND))
+    ratio, inverse = image_log_ratio(a, b, BAND), image_log_ratio(b, a, BAND)
+    assert ratio is not None and inverse is not None
+    assert ratio == pytest.approx(-inverse)
 
 
 def test_uncovered_images_are_left_out_and_counted():
@@ -61,6 +63,7 @@ def test_wasteful_settings_do_not_distort_the_curve():
 
 def test_a_mixed_result_is_unclear():
     result = compare(_images(1.0, spread=0.3), _images(1.0), BANDS)
+    assert result.low is not None and result.high is not None
     assert result.low < 0 < result.high
     assert result.direction == "unclear"
 

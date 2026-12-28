@@ -19,7 +19,7 @@ converter would: real demosaicing detail, real sensor noise, no JPEG history.
 
 import os
 import tempfile
-from collections.abc import Iterator
+from collections.abc import Generator
 from contextlib import contextmanager
 from typing import Literal
 
@@ -144,7 +144,8 @@ def load_raw(path: str) -> np.ndarray:
         check_levels(list(raw.black_level_per_channel), int(raw.white_level))
         # LibRaw's threads race on X-Trans sensors (6x6 filters), so the pixels would
         # change from one run to the next.
-        threads = 1 if raw.raw_pattern.shape == (6, 6) else None
+        pattern = raw.raw_pattern
+        threads = 1 if pattern is not None and pattern.shape == (6, 6) else None
         with threadpool_limits(threads):
             pixels = raw.postprocess(
                 output_color=rawpy.ColorSpace.Rec2020,
@@ -161,7 +162,7 @@ def load_raw(path: str) -> np.ndarray:
 
 
 @contextmanager
-def _atomic(path: str) -> Iterator[int]:
+def _atomic(path: str) -> Generator[int]:
     os.makedirs(os.path.dirname(path), exist_ok=True)
     fd, tmp = tempfile.mkstemp(dir=os.path.dirname(path), suffix=".tmp")
     try:

@@ -20,7 +20,8 @@ import threading
 import time
 from collections.abc import Sequence
 from concurrent.futures import ThreadPoolExecutor, as_completed
-from typing import Callable, Dict, Optional, Set
+from dataclasses import dataclass, field
+from typing import Callable, Dict, Optional, Set, TypedDict
 
 import humanize
 from colorama import Fore, Style
@@ -39,6 +40,7 @@ from bench_lib.imageprep import (
     file_digest,
     image_pixels,
 )
+from bench_lib.toolchain import cpu_target
 from bench_lib.rundir import RunDir, in_shard, index_tasks, parse_shard
 from bench_lib.models import (
     FORMAT_EXT_MAP,
@@ -544,7 +546,14 @@ def _build_decoder_sweep(
                     )
 
 
-def _task_metric_fields(task: BenchmarkTask) -> Dict[str, str]:
+class _PointFields(TypedDict):
+    label: str
+    params: str
+    quality_axis: str
+    quality_value: str
+
+
+def _task_metric_fields(task: BenchmarkTask) -> _PointFields:
     """Derive the operating-point metadata stored on a metric row: the label,
     the serialized params, and the swept quality knob name + value (empty for
     lossless/decode points)."""
@@ -612,10 +621,14 @@ def _decode_to_ppm(
     )
 
 
-# A per-run cache of golden-reference decodes (PPMs, and YCbCr planes) shared
-# across decoder tasks:
-# {"dir": staging subdir, "map": {key: published_path}, "lock": Lock}.
-GoldenCache = Dict[str, object]
+@dataclass
+class GoldenCache:
+    """Golden-reference decodes (PPMs, and YCbCr planes) shared across decoder tasks."""
+
+    dir: str
+    # What was decoded -> the published file.
+    paths: Dict[str, str] = field(default_factory=dict)
+    lock: threading.Lock = field(default_factory=threading.Lock)
 
 
 def _new_golden_cache(temp_dir: str) -> GoldenCache:
@@ -623,7 +636,7 @@ def _new_golden_cache(temp_dir: str) -> GoldenCache:
     (so it is freed with the staging dir, or kept under --keep-temp)."""
     golden_dir = os.path.join(temp_dir, "golden")
     os.makedirs(golden_dir, exist_ok=True)
-    return {"dir": golden_dir, "map": {}, "lock": threading.Lock()}
+    return GoldenCache(golden_dir)
 
 
 def _golden_reference(
@@ -648,18 +661,16 @@ def _golden_reference(
     path is owned by the cache dir and freed with the staging dir, so it is
     NEVER added to a task's ``temp_files`` (that would let one decoder delete the
     file another still needs)."""
-    lock = golden_cache["lock"]
-    cache_map = golden_cache["map"]
     ref_name = REFERENCE_DECODERS.get(task.impl.format)
     ext = "ycbcr" if planes else "ppm"
     key = f"{ref_name}\0{os.path.abspath(task.input_path)}\0{ext}"
-    with lock:  # type: ignore[union-attr]
-        canonical = cache_map.get(key)  # type: ignore[union-attr]
+    with golden_cache.lock:
+        canonical = golden_cache.paths.get(key)
         published = canonical is not None and os.path.exists(canonical)
         if canonical is None:
             digest = hashlib.sha1(key.encode()).hexdigest()[:16]
-            canonical = os.path.join(str(golden_cache["dir"]), f"{digest}.{ext}")
-            cache_map[key] = canonical  # type: ignore[index]
+            canonical = os.path.join(golden_cache.dir, f"{digest}.{ext}")
+            golden_cache.paths[key] = canonical
     if published:
         return canonical
     part = f"{canonical}.{identifier}.part"
@@ -834,7 +845,8 @@ def _measure_one(
     are deleted as soon as it's scored — they're dead once the size + IQA numbers
     are recorded, and freeing them per task (rather than at end of sweep) bounds
     peak disk use to ~`max_workers` tasks' worth instead of the whole sweep's."""
-    if task.impl.format is None or task.output_ext() is None:
+    output_ext = task.output_ext()
+    if task.impl.format is None or output_ext is None:
         return (
             None,
             f"{Fore.BLUE}Skipped {task.name()} (null format){Style.RESET_ALL}",
@@ -853,7 +865,7 @@ def _measure_one(
     temp_files: list[str] = []
     try:
         identifier = task.identifier()
-        format_ext_str = FORMAT_EXT_MAP[task.output_ext()]
+        format_ext_str = FORMAT_EXT_MAP[output_ext]
         output_path = os.path.join(temp_dir, f"{identifier}.{format_ext_str}")
         temp_files.append(output_path)
 
@@ -949,6 +961,10 @@ def _measure_one(
             else _run_iqa(reference_ppm, distorted_ppm, env=env)
         )
 
+        ssimulacra2 = scores["ssimulacra2"]
+        if ssimulacra2 is None:
+            raise RuntimeError("iqa-cli gave no SSIMULACRA2 score")
+
         # 3. Compare the YCbCr planes where those, not RGB, must be exact. Both
         # sides are separate decodes, so time_s above is unaffected.
         planes_exact: Optional[bool] = None
@@ -1008,7 +1024,7 @@ def _measure_one(
         status = (
             f"{Fore.GREEN}✓{Style.RESET_ALL} {task.name()} — "
             f"Size: {humanize.naturalsize(filesize, binary=True)}, "
-            f"SSIMULACRA2: {scores['ssimulacra2']:.2f}, "
+            f"SSIMULACRA2: {ssimulacra2:.2f}, "
             f"IW-SSIM: {scores['iw_ssim']:.4f}, PSNR: {psnr_str}, "
             f"Butteraugli: {scores['butteraugli']:.3f}, bpp: {bpp:.3f} "
             f"(took {elapsed_time:.1f} s){be_str}"
@@ -1024,7 +1040,7 @@ def _measure_one(
             input_path=task.input_path,
             source_path=task.source_path,
             filesize=filesize,
-            ssimulacra2=scores["ssimulacra2"],
+            ssimulacra2=ssimulacra2,
             iw_ssim=scores["iw_ssim"],
             psnr=psnr,
             butteraugli=scores["butteraugli"],
@@ -1179,12 +1195,10 @@ def generate_metrics(
 
     # When pinning is on, hand each worker thread its own core (round-robin if
     # --jobs exceeds the pool) so every harness runs on a fixed, dedicated core.
-    pool_kwargs: Dict[str, object] = {}
+    assign: "queue.Queue[int]" = queue.Queue()
     if pin_cpus:
-        assign: "queue.Queue[int]" = queue.Queue()
         for i in range(max_workers):
             assign.put(pin_cpus[i % len(pin_cpus)])
-        pool_kwargs = {"initializer": _pin_worker, "initargs": (assign,)}
         print(f"Pinning workers to cores {pin_cpus[:max_workers]} (core 0 reserved)\n")
 
     # Pin every child process to a single thread: covers rayon-/OMP-based codecs
@@ -1209,7 +1223,8 @@ def generate_metrics(
     metrics: list[BenchmarkMetrics] = []
     total = len(ordered)
     try:
-        with ThreadPoolExecutor(max_workers=max_workers, **pool_kwargs) as executor:
+        # Without pinning the queue is empty, and the workers stay unpinned.
+        with ThreadPoolExecutor(max_workers, "", _pin_worker, (assign,)) as executor:
             futures = {
                 executor.submit(
                     _measure_one,
@@ -1358,17 +1373,26 @@ def _resolve_jobs(jobs: Optional[int], task_count: int, pixels: int = 0) -> int:
     return max(1, min(workers, task_count))
 
 
-def _affinity_plan(pin_cores: bool) -> Optional[Dict[str, object]]:
+@dataclass(frozen=True)
+class AffinityPlan:
+    pool: list[int]
+    timing_core: int
+    reserved: int
+
+
+_affinity_warned = False
+
+
+def _affinity_plan(pin_cores: bool) -> Optional[AffinityPlan]:
     """The CPU-affinity plan when pinning is enabled and the platform supports it.
 
-    Returns ``{"pool": [core...], "timing_core": int, "reserved": int}`` or None.
     ``pool`` is the physical cores minus core 0 (reserved for the OS/IO), one
     logical CPU id per physical core; the parallel pool pins one worker per pool
     core, and the rigorous single-threaded timing is fixed to ``timing_core`` (the
     last of the pool's fastest cores, away from CPU0's interrupt load). None when pinning is
     off, the platform lacks ``sched_setaffinity``/``taskset``, or there are too
     few cores to reserve one (a single warning is printed once per process)."""
-    global _AFFINITY_WARNED
+    global _affinity_warned
     if not pin_cores:
         return None
     supported = (
@@ -1377,18 +1401,18 @@ def _affinity_plan(pin_cores: bool) -> Optional[Dict[str, object]]:
         and shutil.which("taskset") is not None
     )
     if not supported:
-        if not _AFFINITY_WARNED:
+        if not _affinity_warned:
             print(
                 "Note: CPU pinning requested but unavailable here (needs Linux + "
                 "taskset); running unpinned — timing is less reproducible."
             )
-            _AFFINITY_WARNED = True
+            _affinity_warned = True
         return None
     ids = physical_core_cpu_ids()
     if len(ids) < 2:
         return None  # need one core to reserve plus at least one to work on
     pool = ids[1:]  # reserve core 0 for the OS/IO
-    return {"pool": pool, "timing_core": fastest_core(pool), "reserved": ids[0]}
+    return AffinityPlan(pool, fastest_core(pool), ids[0])
 
 
 # Each metric-pass worker thread pins itself (and thus every child harness it
@@ -1406,15 +1430,15 @@ def _pin_worker(assign: "queue.Queue[int]") -> None:
         pass
 
 
-def _affinity_manifest(plan: Optional[Dict[str, object]]) -> Dict[str, object]:
+def _affinity_manifest(plan: Optional[AffinityPlan]) -> Dict[str, object]:
     """Reproducibility fields recording the CPU-pinning policy for a suite's
     manifest (None when unpinned). ``physical``/``logical`` are always recorded so
     a reader can see the machine the N-1 pool was sized against."""
     return {
         "pin_cores": plan is not None,
-        "assigned_cores": plan["pool"] if plan else None,
-        "reserved_core": plan["reserved"] if plan else None,
-        "timing_core": plan["timing_core"] if plan else None,
+        "assigned_cores": plan.pool if plan else None,
+        "reserved_core": plan.reserved if plan else None,
+        "timing_core": plan.timing_core if plan else None,
         "physical_cores": get_physical_cores(),
         "logical_cores": os.cpu_count(),
     }
@@ -1444,10 +1468,9 @@ def _anchor_label(impl_name: str, tasks: BenchList) -> str:
         return labels[0]
     numeric: list[tuple[str, float]] = []
     for t in tasks:
-        raw = t.params.get(axis)
         try:
-            numeric.append((t.label, float(raw)))  # type: ignore[arg-type]
-        except TypeError, ValueError:
+            numeric.append((t.label, float(t.params[axis])))
+        except KeyError, ValueError:
             continue
     if not numeric:
         return labels[0]
@@ -1545,7 +1568,7 @@ def _run_metric_pass(
     largest = max(image_pixels(t.source_path) for t in metric_tasks)
     max_workers = _resolve_jobs(args.jobs, len(mine), largest)
     plan = _affinity_plan(args.pin_cores)
-    pin_cpus = plan["pool"] if plan else None
+    pin_cpus = plan.pool if plan else None
 
     manifest = {
         **_base_manifest(),
@@ -1859,7 +1882,7 @@ def _run_timing_overlay(
 
     # hyperfine runs one command at a time, so nothing else uses the pinned core.
     plan = _affinity_plan(args.pin_cores)
-    pin = str(plan["timing_core"]) if plan else None
+    pin = str(plan.timing_core) if plan else None
     timing: BenchList = [
         task.model_copy(
             update={
@@ -1939,9 +1962,7 @@ def _run_scaling_suite(args: RunArgs, bundle_dir: str) -> bool:
     # every rung to the one dedicated core, like the rigorous overlay's t1 mode.
     plan = _affinity_plan(args.pin_cores)
     if plan:
-        tasks = [
-            t.model_copy(update={"pin_cpu": str(plan["timing_core"])}) for t in tasks
-        ]
+        tasks = [t.model_copy(update={"pin_cpu": str(plan.timing_core)}) for t in tasks]
 
     scal_dir = os.path.join(bundle_dir, "scaling")
     os.makedirs(scal_dir, exist_ok=True)
@@ -2018,7 +2039,7 @@ def _run_effort_suite(args: RunArgs, bundle_dir: str) -> bool:
         eff_dir,
         max_workers,
         args.keep_temp,
-        pin_cpus=(plan["pool"] if plan else None),
+        pin_cpus=(plan.pool if plan else None),
     )
     with open(f"{eff_dir}/metrics.json", "w") as f:
         json.dump(metrics, f, indent=2)
@@ -2037,6 +2058,9 @@ def run_sweep(args: RunArgs) -> None:
     # Share the ceiling with every module that spawns a codec (runner, scaling,
     # effort, imageprep) before any task runs.
     set_codec_timeout(args.codec_timeout)
+
+    if cpu_target() != "native":
+        raise ValueError("BENCH_CPU is set: codecs must be built for this machine")
 
     shard = parse_shard(args.shard)
     # Before the long quality pass, not after it. A shard never times anything.
@@ -2136,8 +2160,7 @@ def run_compile(args: CompileArgs):
     print("🔨 Compiling project...")
     if not args.implementations:
         # Build all implementations
-        formats = list(ImageFormat)
-        build_projects(formats)
+        build_projects(list(ImageFormat), args.only)
     else:
         for name in args.implementations:
             # Find implementation by name

@@ -192,7 +192,7 @@ def _measure_fake_avif_decoder(tmp_path, monkeypatch, rgb, planes):
     metric, status = runner._measure_one(
         task, str(staging), dict(os.environ), runner._new_golden_cache(str(staging))
     )
-    assert metric["error"] is None, status
+    assert metric is not None and metric["error"] is None, status
     assert [p.name for p in staging.iterdir()] == ["golden"], "temp files must go"
     return metric, status
 

@@ -255,9 +255,12 @@ def by_quality(rows: Sequence[Row]) -> list[Row]:
         if len(pairs) < MIN_IMAGES:
             continue
         scores = [q for q in QUALITY_GRID if low <= q <= high]
-        ratios = [
-            rates_at(test, scores) - rates_at(usual, scores) for test, usual in pairs
-        ]
+        ratios = []
+        for pair in pairs:
+            test, usual = (rates_at(curve, scores) for curve in pair)
+            if test is None or usual is None:
+                raise ValueError(f"{encoder}: a curve does not reach the shared range")
+            ratios.append(test - usual)
         for score, value in zip(scores, sum(ratios) / len(ratios)):
             table.append(
                 {
@@ -437,7 +440,7 @@ def decoders(rows: Iterable[Row]) -> list[Row]:
                 else None,
                 "largest_rgb_difference": None
                 if None in differences
-                else max(differences, default=None),
+                else max((d for d in differences if d is not None), default=None),
                 "lowest_psnr": min(psnr, default=None),
             }
         )

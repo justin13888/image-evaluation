@@ -4,7 +4,7 @@
 # `mise run check-commits`, `mise run check` and `mise run test`, and adds
 # `repo.dependable`. Keep it in step with those tasks in mise.toml.
 version = 1
-# site/ is a JavaScript package, which CI does not check.
+# The `site` job in vibe-check.yml type-checks and builds site/ instead.
 ignore = ["js"]
 
 [rust]
@@ -33,8 +33,8 @@ unused-deps = false
 manager = "uv"
 # `ruff format --check .` and `ruff check .`.
 check = "ruff"
-# ty is a dev dependency but `mise run check` does not run it.
-typecheck = "none"
+# `ty check`.
+typecheck = "ty"
 # `uv run pytest`.
 test = "pytest"
 
@@ -59,3 +59,8 @@ command = ["cargo", "fmt", "--check"]
 [[repo.command]]
 name = "clang-format"
 command = ["mise", "run", "check-fmt-cpp"]
+
+# Generated files match the code they come from.
+[[repo.command]]
+name = "generated"
+command = ["mise", "run", "check-generated"]

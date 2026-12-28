@@ -8,6 +8,7 @@ import sys
 import threading
 from concurrent.futures import ThreadPoolExecutor
 from itertools import chain
+from typing import Literal, Optional
 
 from colorama import Fore
 
@@ -18,7 +19,7 @@ from bench_lib.models import (
     Implementation,
     safe_print,
 )
-from bench_lib.toolchain import build_jobs, compiler_env
+from bench_lib.toolchain import build_jobs, compiler_env, cpu_target
 
 # Project root (directory containing bench_lib/)
 PROJECT_ROOT = os.path.dirname(os.path.dirname(os.path.abspath(__file__)))
@@ -134,7 +135,7 @@ def rust_build_env() -> dict[str, str]:
     Some crates contain C or C++ (gamut-jxl compiles libjxl). It needs the same
     instructions as the C++ codecs, or the crate looks slower than it is."""
     native = {
-        name: f"{os.environ.get(name, '')} -march=native".strip()
+        name: f"{os.environ.get(name, '')} -march={cpu_target()}".strip()
         for name in ("CFLAGS", "CXXFLAGS")
     }
     return {
@@ -142,7 +143,7 @@ def rust_build_env() -> dict[str, str]:
         "CARGO_BUILD_JOBS": str(build_jobs(1)),
         **os.environ,
         **native,
-        "RUSTFLAGS": "-C target-cpu=native",
+        "RUSTFLAGS": f"-C target-cpu={cpu_target()}",
     }
 
 
@@ -325,8 +326,10 @@ def install_iqa_cli(env):
         sys.exit(1)
 
 
-def build_projects(formats: list[ImageFormat]):
-    """Build Rust and C++ projects."""
+def build_projects(
+    formats: list[ImageFormat], only: Optional[Literal["cpp", "rust"]] = None
+) -> None:
+    """Build the vendored libraries and the Rust and C++ projects."""
 
     print(f"{Fore.BLUE}{'=' * 70}\nBUILDING PROJECTS\n{'=' * 70}")
 
@@ -341,7 +344,14 @@ def build_projects(formats: list[ImageFormat]):
         _path = os.environ.get("PATH", "")
         os.environ["PATH"] = VENDOR_COMMON_BIN + os.pathsep + _path
 
-    # Build Rust projects
+    if only != "cpp":
+        _build_rust_projects()
+    if only != "rust":
+        _build_cpp_projects(formats)
+    print("\n✓ Build phase complete\n")
+
+
+def _build_rust_projects() -> None:
     print(f"{Fore.BLUE}\n[Step 2/3] Building Rust projects...")
     try:
         env = rust_build_env()
@@ -354,7 +364,8 @@ def build_projects(formats: list[ImageFormat]):
     # Install the published iqa-cli metrics binary (not built from in-repo source).
     install_iqa_cli(env)
 
-    # Build C++ projects
+
+def _build_cpp_projects(formats: list[ImageFormat]) -> None:
     print(f"{Fore.BLUE}\n[Step 3/3] Building C++ projects...")
 
     seen: set[str] = set()
@@ -380,5 +391,3 @@ def build_projects(formats: list[ImageFormat]):
     else:
         print(f"\n{Fore.RED}Some C++ builds failed.")
         sys.exit(1)
-
-    print("\n✓ Build phase complete\n")

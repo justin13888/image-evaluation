@@ -2352,6 +2352,10 @@ class CompileArgs(BaseModel):
         Optional[list[str]],
         Field(description="List of implementations to compile."),
     ] = None
+    only: Annotated[
+        Optional[Literal["cpp", "rust"]],
+        Field(description="Compile only the codecs built with this language."),
+    ] = None
 
 
 class DatasetListArgs(BaseModel):
