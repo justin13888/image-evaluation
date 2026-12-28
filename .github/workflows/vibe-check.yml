@@ -106,7 +106,10 @@ jobs:
           path: vendor/install
           key: vendor-${{ runner.os }}-${{ steps.libraries.outputs.commits }}-${{ hashFiles('vendor/build_vendor.py') }}
           restore-keys: vendor-${{ runner.os }}-
-      - run: uv run --frozen ./bench compile --only cpp
+      # Not in mise.toml (see scripts/setup.sh), so its version is named here.
+      - run: >-
+          mise x aqua:mozilla/sccache@0.23.0 --
+          uv run --frozen ./bench compile --only cpp
 
   # Lists code in the scopes of .countersign/config.toml that changed since a
   # person signed it. It only reports, so it never holds a merge.
