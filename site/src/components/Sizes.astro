@@ -1,0 +1,70 @@
+---
+import { sizesChart } from "../charts/sizes.ts";
+import { encoderName, isMain, METRIC_NAMES, photos, scoreName, type SizeRow } from "../data.ts";
+import { data, REPO } from "../run.ts";
+
+interface Props {
+  title: string;
+  against: string;
+  rows: SizeRow[];
+  csv: string;
+  level?: 2 | 3;
+}
+/** Every encoder against one, at one exact score that the reader picks. */
+const { title, against, rows, csv, level = 2 } = Astro.props;
+const { run } = data;
+const Heading = `h${level}` as "h2" | "h3";
+const metrics = [...new Set(data.scores.map((s) => s.metric))];
+const first = rows.filter(isMain);
+---
+
+<figure class="sizes">
+  <Heading>{title}</Heading>
+  <p>
+    File size against {encoderName(against)} when both have exactly the same score, read off each encoder’s own curve. Nothing is
+    averaged over a range. Lines show the 95% interval over photos.
+  </p>
+  <div class="controls">
+    <label>At exactly
+      <select>
+        {metrics.map((metric) => (
+          <optgroup label={METRIC_NAMES[metric]}>
+            {data.scores.filter((s) => s.metric === metric).map((s) => <option value={`${s.metric} ${s.score}`} selected={isMain(s)}>{scoreName(s)}</option>)}
+          </optgroup>
+        ))}
+      </select>
+    </label>
+  </div>
+  <div class="plot">
+    <div class="wide" set:html={sizesChart(first, 860)} />
+    <div class="narrow" set:html={sizesChart(first, 350)} />
+  </div>
+  <figcaption>
+    {photos(run.images)} from <a href="/data/">{run.dataset}</a>, 8-bit sRGB. Run on {run.date}, commit{" "}
+    <a href={`${REPO}/tree/${run.commit}`}><code>{run.commit.slice(0, 8)}</code></a>.{" "}
+    <a href={`/data/${csv}.csv`}>Download the numbers (CSV)</a>
+  </figcaption>
+  <script type="application/json" set:html={JSON.stringify(rows).replaceAll("<", "\\u003c")} />
+</figure>
+
+<script>
+  import { sizesChart } from "../charts/sizes.ts";
+  import type { SizeRow } from "../data.ts";
+
+  for (const figure of document.querySelectorAll<HTMLElement>("figure.sizes")) {
+    const source = figure.querySelector("script[type='application/json']")?.textContent;
+    const select = figure.querySelector("select");
+    if (!source || !select) continue;
+    const rows = JSON.parse(source) as SizeRow[];
+    const draw = () => {
+      const own = rows.filter((r) => `${r.metric} ${r.score}` === select.value);
+      for (const [name, width] of [[".wide", 860], [".narrow", 350]] as const) {
+        const box = figure.querySelector(name);
+        if (box) box.innerHTML = sizesChart(own, width) || "<p>No encoder can be compared at this score.</p>";
+      }
+    };
+    select.addEventListener("change", draw);
+    // A browser may keep the choice when it loads the page again.
+    draw();
+  }
+</script>

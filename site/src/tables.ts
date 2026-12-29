@@ -5,22 +5,14 @@ export interface SizeRow {
   role: "usual" | "variant" | "speed" | "recommended";
   tuned_on: string;
   against: string;
-  band: string;
+  metric: "ssimulacra2" | "iw_ssim" | "butteraugli";
+  score: number;
   verdict: "smaller" | "larger" | "no clear difference" | "too few images" | "over the time limit";
+  percent: number | null;
+  low: number | null;
+  high: number | null;
+  images: string;
   over_limit: string;
-  judged_by: string;
-  ssimulacra2_percent: number | null;
-  ssimulacra2_low: number | null;
-  ssimulacra2_high: number | null;
-  ssimulacra2_images: string | null;
-  iw_ssim_percent: number | null;
-  iw_ssim_low: number | null;
-  iw_ssim_high: number | null;
-  iw_ssim_images: string | null;
-  butteraugli_percent: number | null;
-  butteraugli_low: number | null;
-  butteraugli_high: number | null;
-  butteraugli_images: string | null;
 }
 export interface QualityPoint {
   encoder: string;
@@ -40,6 +32,8 @@ export interface RdPoint {
   iw_ssim: number;
   butteraugli: number;
   psnr: number | null;
+  ms_per_megapixel: number | null;
+  timed_images: string;
 }
 export interface SpeedRow {
   codec: string;
@@ -48,6 +42,7 @@ export interface SpeedRow {
   role: "usual" | "variant" | "speed" | "recommended";
   lossless: boolean | null;
   setting: string;
+  usual: boolean;
   verdict: "timed" | "failed" | "over the time limit";
   megapixels_per_second: number | null;
   spread_percent: number | null;
@@ -62,6 +57,8 @@ export interface LosslessRow {
   identical: string;
   bpp: number | null;
   images: string;
+  ms_per_megapixel: number | null;
+  timed_images: string;
 }
 export interface LosslessCheck {
   encoder: string;
@@ -114,11 +111,10 @@ export interface ResultRow {
   psnr: number | null;
   error: string | null;
 }
-export interface Band {
+export interface Score {
+  metric: "ssimulacra2" | "iw_ssim" | "butteraugli";
+  score: number;
   name: string;
-  low: number;
-  high: number;
-  metrics: string[];
 }
 export interface Photo {
   camera: string;
@@ -149,7 +145,7 @@ export interface Run {
 }
 export interface Site {
   run: Run;
-  bands: Band[];
+  scores: Score[];
   usual: Record<string, string>;
   codecs: CodecRow[];
   rate_distortion: RdPoint[];

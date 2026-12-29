@@ -16,11 +16,11 @@ Today every codec gets 8-bit sRGB pixels. Display P3 and HDR are planned.
 - **Decoders** are scored against the reference decoder of the same file, so the encoder's loss does not count against them.
 - **Lossless** files must decode to identical pixels. Each is checked. Settings that fail are shown as failed and get no size ranking.
 
-Claims rest on **SSIMULACRA2** and **IW-SSIM**, joined by **Butteraugli** at very high quality. PSNR is recorded but supports no claim.
+Sizes are compared by **SSIMULACRA2**, **IW-SSIM** and **Butteraugli**. PSNR is recorded but supports no claim.
 
 More than one is needed because an encoder can be tuned to score well on a metric. Several here are tuned on SSIMULACRA2 or Butteraugli. We searched the source of the main encoders and found none tuned on IW-SSIM. The [Method page](https://imageeval.justinchung.net/method/) lists what each one is tuned on, with sources. IW-SSIM has a blind spot of its own: it looks at brightness only and ignores colour.
 
-Butteraugli counts only from very high quality up. Its authors call it [reliable for barely noticeable differences](https://github.com/google/butteraugli) and not beyond, and that is where IW-SSIM scores bunch together and tell encoders apart least.
+Butteraugli is used only near and below a distance of 1. Its authors call it [reliable for barely noticeable differences](https://github.com/google/butteraugli) and not beyond.
 
 All three are used on ordinary sRGB pictures here, which is what they were made for. Display P3 and HDR tracks will need metrics that understand those.
 
@@ -28,22 +28,21 @@ Metrics are not people. A few percent either way may not be visible, and only a 
 
 ## Comparing sizes
 
-Each encoder is run over its whole quality range, because the same quality *number* means different things in different encoders. For each photo we compare two size-versus-quality curves over a range fixed beforehand:
+Each encoder is run over its whole quality range, because the same quality *number* means different things in different encoders. For each photo we read two size-versus-quality curves at the same exact score, fixed beforehand:
 
-| Range | SSIMULACRA2 | Must agree |
+| Metric | Better is | Scores |
 |---|---|---|
-| low to medium | 30 to 50 | SSIMULACRA2, IW-SSIM |
-| medium to high | 50 to 70 | SSIMULACRA2, IW-SSIM |
-| high to very high | 70 to 80 | SSIMULACRA2, IW-SSIM |
-| very high to excellent | 80 to 85 | SSIMULACRA2, IW-SSIM, Butteraugli |
+| SSIMULACRA2 | higher | 30 (low), 50 (medium), 70 (high), 80 (very high), 85 (excellent) |
+| IW-SSIM | higher | 0.95, 0.97, 0.98, 0.99 |
+| Butteraugli | lower | 1, 0.5 |
 
-The names are from the authors of SSIMULACRA2. The other metrics have no such scale, and their values depend heavily on the photo. Their range is therefore what the reference encoder scores at the same two points. Above 85, several encoders have no higher setting left on some photos, so the charts go on but we make no claim.
+The names are from the authors of SSIMULACRA2. Each metric has its own scores, and we never translate one into another: files with the same SSIMULACRA2 score can differ widely in IW-SSIM. We also never average over a range of scores, where a file at one end would be compared with a file at the other. SSIMULACRA2 has no lower end, and very bad quality is negative. The charts show those files too.
 
 - Curves are interpolated without overshoot (PCHIP) and never extrapolated.
-- A photo counts only if both encoders cover the whole range. The tables show how many did.
+- A photo counts only if both encoders reach the score. The tables show how many did.
 - The 95% interval comes from resampling the photos 10,000 times.
 
-We call an encoder **smaller** or **larger** only when all metrics for that range agree, their intervals all exclude zero, and at least 8 photos count. Otherwise the result is "no clear difference" or "too few images".
+We call an encoder **smaller** or **larger** at a score only if the interval excludes zero and at least 8 photos count. Otherwise the result is "no clear difference" or "too few images". Each verdict is of one metric. An encoder tuned on that metric has an advantage there, so look at the others before believing it.
 
 ## Settings and the time limit
 
@@ -51,13 +50,14 @@ We call an encoder **smaller** or **larger** only when all metrics for that rang
 - Settings that only change what a metric sees, or that the authors call experimental, are not in the published study. [All settings](docs/tunables.md) can be measured with your own.
 - One encode or decode may take 10 seconds, for every codec alike. For each photo we go from easy to hard settings. After one takes too long, harder ones of the same encoder are not tried and are marked as such.
 - We measure several codecs at once, which slows each of them down. So one that goes over the limit is run again with the machine to itself, and only that counts.
-- An encoder is compared only over the quality ranges it finished. Elsewhere it says "over the time limit".
+- An encoder is compared only at the scores its finished files reach. Elsewhere it says "over the time limit".
 
 ## Speed and memory
 
 - Codecs run one at a time, on one thread, pinned to a single fast core. Some could use more: [which ones](docs/codecs.md).
 - Output is discarded, so disks do not matter. Starting the process and reading the input are included, spread over many passes. A codec that does nothing is timed as well, to show how small that part is.
 - Fast codecs are repeated more than slow ones, because start-up noise only matters for the fast ones.
+- By default only the usual setting of each encoder is timed, and the ends of lossless ones. The charts show other points as not timed, never with an estimate: the times taken while scoring share the machine with other work and can be many times off. `--timing all` times every point. It takes many times longer, so narrow a study down to the encoders you care about first.
 - Every lossy encoder with a speed setting is measured at three of them. Compare those at equal quality, not by name: "speed 6" means something different in each encoder.
 - Everything is compiled for the exact CPU it runs on and uses the same memory allocator (mimalloc). Speeds from two machines cannot be compared.
 - Peak memory includes the process itself and the input image.

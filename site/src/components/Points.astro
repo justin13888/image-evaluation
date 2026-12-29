@@ -1,0 +1,217 @@
+---
+import { AXES, extentOf, inOrder, METRICS, type Options, type Point, pointsChart, styleOf } from "../charts/points.ts";
+import { baseEncoder, encoderName, FORMAT_ORDER, formatName, photos } from "../data.ts";
+import { data, REPO } from "../run.ts";
+
+interface Props {
+  title: string;
+  points: Point[];
+  colorBy: Options["colorBy"];
+  /** What the horizontal axis starts with. */
+  x?: Options["x"];
+  /** Size against time. There is no quality to choose. */
+  lossless?: boolean;
+  level?: 2 | 3;
+}
+/** Every measured point, with controls. Without scripts, the first view stays. */
+const { title, points, colorBy, x = "bpp", lossless = false, level = 2 } = Astro.props;
+const { run } = data;
+const usual = Object.values(data.usual);
+const Heading = `h${level}` as "h2" | "h3";
+const { all, formats: formatOf } = inOrder(points, usual);
+// Other settings of an encoder that is there itself start hidden.
+const shown = all.filter((e) => e === baseEncoder(e) || !all.includes(baseEncoder(e)));
+const options: Options = {
+  x: lossless ? "ms_per_megapixel" : x,
+  y: lossless ? "bpp" : "ssimulacra2",
+  colorBy,
+  strong: lossless || colorBy === "encoder" ? shown : usual,
+  all,
+  shown,
+  formats: formatOf,
+  extent: extentOf(lossless ? points : data.rate_distortion),
+};
+const formats = FORMAT_ORDER.map((format) => ({ format, encoders: all.filter((e) => formatOf[e] === format) })).filter((f) => f.encoders.length > 0);
+const [wide, narrow] = [pointsChart(points, options, 1100), pointsChart(points, options, 350)];
+const partly = points.some((p) => p.ms_per_megapixel === null) && points.some((p) => p.ms_per_megapixel !== null);
+---
+
+<figure class="full points">
+  <Heading>{title}</Heading>
+  <p>
+    {lossless
+      ? "Up and to the left is better: smaller files in less time. Each dot is one setting of an encoder."
+      : "Up and to the left is better. Each dot is one real setting: its quality, its file size and its encoding time belong together."}
+    {!lossless && colorBy === "format" && " Heavy lines are the encoder most software uses for each format."}
+    {" "}Drag over the chart to zoom in. Point at a dot for all its numbers, or at a name below to single it out.
+  </p>
+  <div class="controls">
+    {!lossless && (
+      <>
+        <label>Quality by
+          <select name="y">{METRICS.map((key) => <option value={key}>{AXES[key].name}{AXES[key].lowerIsBetter && " (lower is better)"}</option>)}</select>
+        </label>
+        <label>Against
+          <select name="x">
+            <option value="bpp" selected={x === "bpp"}>File size</option>
+            <option value="ms_per_megapixel" selected={x !== "bpp"}>Encoding time</option>
+          </select>
+        </label>
+        <label>Photo
+          <select name="photo">
+            <option value="all">{run.images === 1 ? "The only photo" : `Average of ${photos(run.images)}`}</option>
+            {run.images > 1 && run.image_names.map((name) => <option value={name}>{name}</option>)}
+          </select>
+        </label>
+        <button type="button" name="usable">Zoom to usable quality</button>
+      </>
+    )}
+    <button type="button" name="reset" disabled>Show everything</button>
+  </div>
+  <p class="note" role="status">{wide.note}</p>
+  <div class="plot">
+    <div class="wide" set:html={wide.svg} />
+    <div class="narrow" set:html={narrow.svg} />
+  </div>
+  <div class="picks">
+    {formats.map(({ format, encoders }) => (
+      <fieldset>
+        <button type="button" title="Show all or none">{formatName(format)}</button>
+        {encoders.map((e) => {
+          const { color, dash } = styleOf(e, options);
+          return (
+            <label>
+              <input type="checkbox" value={e} checked={shown.includes(e)} />
+              <svg viewBox="0 0 22 8" aria-hidden="true"><line x1="0" x2="22" y1="4" y2="4" stroke={color} stroke-width="3" stroke-dasharray={dash} /></svg>
+              {encoderName(e)}
+            </label>
+          );
+        })}
+      </fieldset>
+    ))}
+  </div>
+  <figcaption>
+    {photos(run.images)} from <a href="/data/">{run.dataset}</a>, 8-bit sRGB. Run on {run.date}, commit{" "}
+    <a href={`${REPO}/tree/${run.commit}`}><code>{run.commit.slice(0, 8)}</code></a>.
+    {run.images > 1 && " Averages are over photos at the same setting."}
+    {partly && !lossless && " Hollow dots have no encoding time: this run timed only some settings carefully."}
+    {" "}<a href={`/data/${lossless ? "lossless" : "rate-distortion"}.csv`}>Download the numbers (CSV)</a>
+  </figcaption>
+  <script type="application/json" set:html={JSON.stringify({ points, options }).replaceAll("<", "\\u003c")} />
+</figure>
+
+<script>
+  import { type AxisKey, frame, fullView, type Options, type Point, pointsChart, usableView, viewAt } from "../charts/points.ts";
+  import type { RdPoint } from "../data.ts";
+
+  let single: Promise<Record<string, RdPoint[]>> | undefined;
+  for (const figure of document.querySelectorAll<HTMLElement>("figure.points")) {
+    const plot = figure.querySelector<HTMLElement>(".plot");
+    const source = figure.querySelector("script[type='application/json']")?.textContent;
+    if (!plot || !source) continue;
+    const { points, options } = JSON.parse(source) as { points: Point[]; options: Options };
+    const boxes = [...figure.querySelectorAll<HTMLInputElement>(".picks input")];
+    const choice = (name: string) => figure.querySelector<HTMLSelectElement>(`select[name=${name}]`)?.value;
+    const button = (name: string) => figure.querySelector<HTMLButtonElement>(`button[name=${name}]`);
+    const note = figure.querySelector<HTMLElement>(".note");
+    let width = 0;
+    let used = points;
+    let view: Options["view"];
+
+    const now = (): Options => ({
+      ...options,
+      x: (choice("x") ?? options.x) as Options["x"],
+      y: (choice("y") ?? options.y) as AxisKey,
+      shown: boxes.filter((b) => b.checked).map((b) => b.value),
+      view,
+    });
+    async function draw() {
+      const photo = choice("photo") ?? "all";
+      if (photo !== "all") single ??= fetch("/data/photos.json").then((r) => r.json());
+      const found = photo === "all" ? points : ((await single)?.[photo] ?? []);
+      if (!plot || photo !== (choice("photo") ?? "all")) return;
+      used = found;
+      const drawn = pointsChart(used, now(), width);
+      plot.innerHTML = drawn.svg;
+      if (note) note.textContent = drawn.note;
+      const reset = button("reset");
+      if (reset) reset.disabled = !view;
+    }
+    figure.addEventListener("change", (event) => {
+      // Another axis has other values, so a zoom would point at nothing.
+      if (["x", "y"].includes((event.target as HTMLSelectElement).name)) view = undefined;
+      draw();
+    });
+    button("reset")?.addEventListener("click", () => { view = undefined; draw(); });
+    button("usable")?.addEventListener("click", () => { view = usableView(now(), used); draw(); });
+
+    for (const all of figure.querySelectorAll(".picks button")) {
+      all.addEventListener("click", () => {
+        const own = [...(all.parentElement?.querySelectorAll("input") ?? [])];
+        const on = own.some((b) => !b.checked);
+        for (const box of own) box.checked = on;
+        draw();
+      });
+    }
+    // Pointing at a name singles out its line.
+    for (const box of boxes) {
+      const mark = (on: boolean) => {
+        const line = plot.querySelector(`[data-encoder="${CSS.escape(box.value)}"]`);
+        line?.classList.toggle("on", on);
+        plot.classList.toggle("picked", on && line !== null);
+      };
+      box.parentElement?.addEventListener("pointerenter", () => mark(true));
+      box.parentElement?.addEventListener("pointerleave", () => mark(false));
+      box.addEventListener("focus", () => mark(true));
+      box.addEventListener("blur", () => mark(false));
+    }
+
+    // Zoom to a rectangle. By touch, dragging scrolls the page, so the button is for that.
+    plot.addEventListener("pointerdown", (start) => {
+      const chart = plot.querySelector("svg");
+      if (!chart || start.button !== 0 || start.pointerType === "touch") return;
+      const { left, right, top, bottom } = frame(width);
+      const place = (event: PointerEvent) => {
+        const box = chart.getBoundingClientRect();
+        return [
+          Math.min(right, Math.max(left, event.clientX - box.left)),
+          Math.min(bottom, Math.max(top, event.clientY - box.top)),
+        ] as const;
+      };
+      const [x0, y0] = place(start);
+      start.preventDefault();
+      const area = document.createElementNS("http://www.w3.org/2000/svg", "rect");
+      area.setAttribute("class", "area");
+      chart.append(area);
+      const move = (event: PointerEvent) => {
+        const [x, y] = place(event);
+        area.setAttribute("x", String(Math.min(x, x0)));
+        area.setAttribute("y", String(Math.min(y, y0)));
+        area.setAttribute("width", String(Math.abs(x - x0)));
+        area.setAttribute("height", String(Math.abs(y - y0)));
+      };
+      const stop = new AbortController();
+      const end = (event: PointerEvent) => {
+        stop.abort();
+        area.remove();
+        const [x, y] = place(event);
+        if (event.type === "pointerup" && Math.abs(x - x0) > 8 && Math.abs(y - y0) > 8) {
+          const current = now();
+          view = viewAt(view ?? fullView(current, used), current.y, width, [x0, x], [y0, y]);
+          draw();
+        }
+      };
+      window.addEventListener("pointermove", move, { signal: stop.signal });
+      window.addEventListener("pointerup", end, { signal: stop.signal });
+      window.addEventListener("pointercancel", end, { signal: stop.signal });
+    });
+
+    new ResizeObserver(([entry]) => {
+      const wide = Math.round(entry?.contentRect.width ?? 0);
+      if (wide > 0 && wide !== width) {
+        width = wide;
+        draw();
+      }
+    }).observe(plot);
+  }
+</script>

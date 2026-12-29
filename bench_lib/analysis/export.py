@@ -34,7 +34,9 @@ def _run(run: Path, study: Study, rows: list[Row]) -> columns.Run:
     if (study.encoders, study.decoders) != (usual.encoders, usual.decoders):
         limits.append("this is not the whole core study")
     if study.photos:
-        limits.append(f"only {len(names)} photos were used")
+        limits.append(
+            f"only {len(names)} photo{'s were' if len(names) > 1 else ' was'} used"
+        )
     if failed := sum(bool(r["error"]) and not r["slow"] for r in rows):
         limits.append(f"{failed} measurements failed")
     return {
@@ -76,17 +78,14 @@ def _nothing_missing(codecs: list[columns.CodecRow]) -> None:
 def write(run: str | Path, site: str | Path) -> None:
     run, site = Path(run), Path(site)
     study, rows = tables.study_of(run), tables.load(run)
-    curves = tables.rate_distortion(rows)
+    timed = tables.timings(run)
+    curves = tables.rate_distortion(rows, timed)
     data: columns.Site = {
         "run": _run(run, study, rows),
-        "bands": [
-            {
-                "name": name,
-                "low": low,
-                "high": high,
-                "metrics": list(tables.judges(name)),
-            }
-            for name, (low, high) in tables.BANDS.items()
+        "scores": [
+            {"metric": metric, "score": score, "name": name}
+            for metric, scores in tables.SCORES.items()
+            for score, name in scores.items()
         ],
         "usual": {str(format): name for format, name in USUAL_ENCODERS.items()},
         "codecs": tables.codecs(study, rows),
@@ -94,7 +93,7 @@ def write(run: str | Path, site: str | Path) -> None:
         "sizes": tables.sizes(rows),
         "sizes_in_format": tables.sizes(rows, reference=None),
         "by_quality": tables.by_quality(rows),
-        "lossless": tables.lossless(rows),
+        "lossless": tables.lossless(rows, timed),
         "lossless_checks": tables.lossless_checks(rows),
         "speed": tables.speed(run),
         "decoders": tables.decoders(rows),
@@ -109,7 +108,7 @@ def write(run: str | Path, site: str | Path) -> None:
     (downloads / "photos.json").write_text(
         json.dumps({name: [p for p in curves if p["photo"] == name] for name in photos})
     )
-    files = {k: v for k, v in data.items() if k not in ("run", "bands", "usual")}
+    files = {k: v for k, v in data.items() if k not in ("run", "scores", "usual")}
     for name, table in (files | {"results": tables.results(rows)}).items():
         path = downloads / f"{name.replace('_', '-')}.csv"
         path.write_text(tables.render(table, "csv") + "\n")  # ty: ignore[invalid-argument-type]

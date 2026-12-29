@@ -56,7 +56,10 @@ class Run(Command):
     ] = False
     timing: Annotated[
         Literal["study", "off", "usual", "all"],
-        Field(description="What to time carefully, after measuring quality and size"),
+        Field(
+            description="What to time carefully, after measuring quality and size. `all` "
+            "is every setting, and takes many times longer than `usual`"
+        ),
     ] = "study"
     scaling: Annotated[
         bool, Flag, Field(description="Also: how time grows with the size of a photo")
@@ -126,8 +129,8 @@ class Run(Command):
 class Table(Command):
     """Print results as a table, for a spreadsheet, a script or an LLM.
 
-    sizes: how much smaller each lossy encoder is at equal quality.
-    lossless: total size of each lossless setting.
+    sizes: how much smaller each lossy encoder is at exact scores of each metric.
+    lossless: total size and encoding time of each lossless setting.
     speed: speed and peak memory of each codec.
     decoders: whether each decoder gives the right pixels.
     results: one line per encode."""

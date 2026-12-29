@@ -3,8 +3,9 @@ page that uses a column that is gone does not compile."""
 
 from typing import Literal, TypedDict
 
-from bench_lib.analysis.bdrate import Verdict
+from bench_lib.analysis.compare import Verdict
 
+Metric = Literal["ssimulacra2", "iw_ssim", "butteraugli"]
 Role = Literal["usual", "variant", "speed", "recommended"]
 Unfinished = Literal["failed", "over the time limit"]
 
@@ -15,23 +16,17 @@ class SizeRow(TypedDict):
     role: Role
     tuned_on: str
     against: str
-    band: str
+    metric: Metric
+    # The one score at which both encoders are compared, on that metric's own scale.
+    score: float
+    # Of this metric alone.
     verdict: Verdict
+    percent: float | None
+    low: float | None
+    high: float | None
+    images: str
     # Encodes that took too long, of all.
     over_limit: str
-    judged_by: str
-    ssimulacra2_percent: float | None
-    ssimulacra2_low: float | None
-    ssimulacra2_high: float | None
-    ssimulacra2_images: str | None
-    iw_ssim_percent: float | None
-    iw_ssim_low: float | None
-    iw_ssim_high: float | None
-    iw_ssim_images: str | None
-    butteraugli_percent: float | None
-    butteraugli_low: float | None
-    butteraugli_high: float | None
-    butteraugli_images: str | None
 
 
 class QualityPoint(TypedDict):
@@ -54,6 +49,9 @@ class RdPoint(TypedDict):
     iw_ssim: float
     butteraugli: float
     psnr: float | None
+    # To encode, measured carefully. None: this setting was not timed.
+    ms_per_megapixel: float | None
+    timed_images: str
 
 
 class SpeedRow(TypedDict):
@@ -64,6 +62,8 @@ class SpeedRow(TypedDict):
     # Whether the file written or read keeps every pixel. Null codecs have none.
     lossless: bool | None
     setting: str
+    # Whether it is the setting most people get.
+    usual: bool
     verdict: Literal["timed"] | Unfinished
     megapixels_per_second: float | None
     spread_percent: float | None
@@ -79,6 +79,9 @@ class LosslessRow(TypedDict):
     identical: str
     bpp: float | None
     images: str
+    # To encode, measured carefully. None: this setting was not timed.
+    ms_per_megapixel: float | None
+    timed_images: str
 
 
 class LosslessCheck(TypedDict):
@@ -142,11 +145,13 @@ class ResultRow(TypedDict):
     error: str | None
 
 
-class Band(TypedDict):
+class Score(TypedDict):
+    """An exact score at which sizes are compared."""
+
+    metric: Metric
+    score: float
+    # As the metric's authors call it, or empty.
     name: str
-    low: float
-    high: float
-    metrics: list[str]
 
 
 class Photo(TypedDict):
@@ -184,7 +189,7 @@ class Site(TypedDict):
     """Everything the site is built from."""
 
     run: Run
-    bands: list[Band]
+    scores: list[Score]
     # The usual encoder of each format.
     usual: dict[str, str]
     codecs: list[CodecRow]

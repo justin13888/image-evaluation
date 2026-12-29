@@ -48,7 +48,7 @@ def test_the_types_of_the_site_are_the_columns_we_write(exported):
 def test_there_is_a_download_for_every_table(exported):
     data, downloads = exported
     names = {path.stem.replace("-", "_") for path in downloads.glob("*.csv")}
-    assert names == data.keys() - {"run", "bands", "usual"} | {"results"}
+    assert names == data.keys() - {"run", "scores", "usual"} | {"results"}
 
 
 def test_a_series_without_any_row_stops_the_export(tmp_path):

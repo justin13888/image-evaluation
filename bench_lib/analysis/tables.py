@@ -12,13 +12,11 @@ from collections.abc import Iterable, Mapping, Sequence
 from pathlib import Path
 from typing import Any, Literal
 
-from bench_lib.analysis.bdrate import (
+from bench_lib.analysis.compare import (
     MIN_IMAGES,
-    Comparison,
     compare,
     covered,
     rates_at,
-    translate,
     verdict,
 )
 from bench_lib.analysis.columns import (
@@ -26,6 +24,7 @@ from bench_lib.analysis.columns import (
     DecoderRow,
     LosslessCheck,
     LosslessRow,
+    Metric,
     QualityPoint,
     RdPoint,
     ResultRow,
@@ -48,30 +47,28 @@ from bench_lib.study.model import Study
 OVERALL_REFERENCE = USUAL_ENCODERS[ImageFormat.JPEG]
 TOO_SLOW = "over the time limit"
 
-METRICS = ("ssimulacra2", "iw_ssim", "butteraugli")
+METRICS: tuple[Metric, ...] = ("ssimulacra2", "iw_ssim", "butteraugli")
 
-# SSIMULACRA2 ranges, using the scale its authors publish: 30 is low quality, 50
-# medium, 70 high, 80 very high, 85 excellent (vendor/libjxl/tools/
-# ssimulacra2_main.cc). They leave no gap, so no part of the scale goes unshown.
-BANDS = {
-    "low to medium": (30.0, 50.0),
-    "medium to high": (50.0, 70.0),
-    "high to very high": (70.0, 80.0),
-    "very high to excellent": (80.0, 85.0),
+# The exact scores at which sizes are compared, with their name if the metric's authors
+# give one (SSIMULACRA2: vendor/libjxl/tools/ssimulacra2_main.cc). Each metric has its
+# own. They are never translated into each other: at one SSIMULACRA2 score, encoders
+# differ widely in IW-SSIM. Butteraugli is distance, so lower is better. Its authors
+# call it reliable near 1, where a difference is barely noticeable.
+SCORES: dict[Metric, dict[float, str]] = {
+    "ssimulacra2": {
+        30.0: "low",
+        50.0: "medium",
+        70.0: "high",
+        80.0: "very high",
+        85.0: "excellent",
+    },
+    "iw_ssim": {0.95: "", 0.97: "", 0.98: "", 0.99: ""},
+    "butteraugli": {1.0: "", 0.5: ""},
 }
 # Size against quality is drawn wherever both encoders reach, and at least here.
 QUALITY_CORE = (50.0, 80.0)
-QUALITY_GRID = tuple(float(q) for q in range(20, 93, 2))
+QUALITY_GRID = tuple(float(q) for q in range(-100, 100, 2))
 _LOWER_IS_BETTER = {"butteraugli"}
-
-
-def judges(band: str) -> tuple[str, ...]:
-    """The metrics that must agree before a claim is made in a quality range.
-
-    SSIMULACRA2 and IW-SSIM judge everywhere. From 80 up, IW-SSIM scores bunch
-    together, and Butteraugli joins: its authors call it reliable for barely
-    noticeable differences, which is what is left there, and not beyond."""
-    return METRICS if BANDS[band][0] >= 80 else METRICS[:2]
 
 
 def load(run: str | Path, unfinished: bool = False) -> list[Row]:
@@ -116,47 +113,28 @@ def results(rows: Iterable[Row]) -> list[ResultRow]:
     ]
 
 
-def _score(row: Mapping[str, Any], metric: str) -> float:
+def _score(value: float, metric: str) -> float:
     """A metric's value, turned around if needed so that higher is better."""
-    return -row[metric] if metric in _LOWER_IS_BETTER else row[metric]
+    return -value if metric in _LOWER_IS_BETTER else value
 
 
-def _curves(rows: Iterable[Row], metric: str) -> dict[str, dict[str, list]]:
+def _curves(
+    rows: Iterable[Mapping[str, Any]], metric: Metric
+) -> dict[str, dict[str, list]]:
     curves: dict[str, dict[str, list]] = defaultdict(lambda: defaultdict(list))
     for r in rows:
         if r["type"] == "encode" and not r["lossless"] and not r["error"]:
-            curves[r["series"]][r["source_path"]].append((r["bpp"], _score(r, metric)))
+            curves[r["series"]][r["source_path"]].append(
+                (r["bpp"], _score(r[metric], metric))
+            )
     return curves
-
-
-def _band_per_image(
-    rows: Iterable[Row], reference: str, limits: tuple[float, float]
-) -> dict[str, dict[str, tuple[float, float]]]:
-    """The quality range of every image, for each metric.
-
-    Only SSIMULACRA2 has a published scale, and the others depend heavily on the
-    image, so their range is what the reference encoder scores at the SSIMULACRA2
-    limits. All metrics then judge the same part of the curve, and every encoder
-    gets the same range."""
-    own: dict[str, list[Row]] = defaultdict(list)
-    for r in rows:
-        if r["series"] == reference and not r["error"]:
-            own[r["source_path"]].append(r)
-    bands: dict[str, dict] = {metric: {} for metric in METRICS}
-    for image, encodes in own.items():
-        bands["ssimulacra2"][image] = limits
-        for metric in METRICS[1:]:
-            points = [(_score(r, "ssimulacra2"), _score(r, metric)) for r in encodes]
-            low, high = (translate(points, limit) for limit in limits)
-            if low is not None and high is not None and low < high:
-                bands[metric][image] = (low, high)
-    return bands
 
 
 def sizes(
     rows: Sequence[Row], reference: str | None = OVERALL_REFERENCE
 ) -> list[SizeRow]:
-    """Size of each lossy encoder against a reference at equal quality.
+    """Size of each lossy encoder against a reference, at each exact score of
+    each metric.
 
     ``reference=None`` compares each encoder with the usual one of its format."""
     lossy = [r for r in rows if r["type"] == "encode" and not r["lossless"]]
@@ -165,7 +143,6 @@ def sizes(
     for r in lossy:
         tried[r["series"]].append(r)
     table: list[SizeRow] = []
-    ranges: dict[tuple, dict] = {}
     for encoder, encodes in sorted(tried.items()):
         first = encodes[0]
         against = reference or USUAL_ENCODERS[ImageFormat(first["format"])]
@@ -175,52 +152,77 @@ def sizes(
             continue
         slow = sum(r["slow"] for r in encodes)
         claim = tuned_on(first["codec"], first["settings"])
-        for band, limits in BANDS.items():
-            key = (against, band)
-            if key not in ranges:
-                ranges[key] = _band_per_image(rows, against, limits)
-            found = {
-                m: compare(curves[m][encoder], curves[m][against], ranges[key][m])
-                for m in judges(band)
-            }
-            says = verdict(found)
-            if says == "too few images" and slow:
-                says = TOO_SLOW
-            row: dict[str, Any] = {
-                "encoder": encoder,
-                "format": first["format"],
-                "role": first["role"],
-                "tuned_on": claim.metric if claim else "nothing stated",
-                "against": against,
-                "band": band,
-                "verdict": says,
-                "over_limit": f"{slow}/{len(encodes)}",
-                "judged_by": ", ".join(judges(band)),
-            }
-            for metric in METRICS:
-                # Empty where the metric is not used to judge.
-                c = found.get(metric) or Comparison(None, None, None, 0, 0)
-                row |= {
-                    f"{metric}_percent": c.percent,
-                    f"{metric}_low": c.low,
-                    f"{metric}_high": c.high,
-                    f"{metric}_images": f"{c.images_used}/{c.images_total}"
-                    if metric in found
-                    else None,
+        for metric, scores in SCORES.items():
+            own, other = curves[metric][encoder], curves[metric][against]
+            for score in scores:
+                found = compare(own, other, _score(score, metric))
+                says = verdict(found)
+                missed = found.images_used < found.images_total
+                if says == "too few images" and slow and missed:
+                    says = TOO_SLOW
+                row = {
+                    "encoder": encoder,
+                    "format": first["format"],
+                    "role": first["role"],
+                    "tuned_on": claim.metric if claim else "nothing stated",
+                    "against": against,
+                    "metric": metric,
+                    "score": score,
+                    "verdict": says,
+                    "percent": found.percent,
+                    "low": found.low,
+                    "high": found.high,
+                    "images": f"{found.images_used}/{found.images_total}",
+                    "over_limit": f"{slow}/{len(encodes)}",
                 }
-            table.append(typed(SizeRow, row))
+                table.append(typed(SizeRow, row))
     return table
+
+
+def timings(run: str | Path) -> list[dict[str, Any]]:
+    """The careful timings, one per codec, setting and photo."""
+    lines = read_lines(Path(run) / "timing" / "times.jsonl")
+    return list({line["name"]: line for line in lines}.values())
+
+
+class _EncodeTimes:
+    """How long each setting of an encoder takes. Only careful timings count: those
+    taken while scoring share the machine with other work, and can be many times off."""
+
+    def __init__(self, timed: Iterable[Mapping[str, Any]]):
+        self._found: dict[tuple, dict[str, Mapping[str, Any]]] = defaultdict(dict)
+        for t in timed:
+            if t["type"] == "encode":
+                self._found[t["series"], t["label"]][t["source_path"]] = t
+
+    def of(
+        self, series: str, label: str, photo: str | None = None
+    ) -> tuple[float | None, int]:
+        """Milliseconds per megapixel, and over how many photos. Nothing if one of
+        them did not finish: the others would not be comparable."""
+        found = self._found[series, label]
+        used = [t for path, t in found.items() if photo in (None, path)]
+        if not used or any("mean" not in t for t in used):
+            return None, 0
+        pixels = sum(t["megapixels"] for t in used)
+        return 1000 * sum(t["mean"] for t in used) / pixels, len(used)
 
 
 _RD_VALUES = ("bpp", "ssimulacra2", "iw_ssim", "butteraugli", "psnr")
 
 
-def rate_distortion(rows: Iterable[Row]) -> list[RdPoint]:
+def rate_distortion(
+    rows: Iterable[Row], timed: Iterable[Mapping[str, Any]] = ()
+) -> list[RdPoint]:
     """The points of every size against quality curve: per photo, and averaged.
 
     The average (photo "all") is the plain mean over the photos at one setting. A
     setting that failed on any photo has none, or its photos would differ from
-    those of the point next to it."""
+    those of the point next to it.
+
+    ``timed`` gives the points their encoding time. Often fewer photos are timed than
+    scored, so the average says how many."""
+    times = _EncodeTimes(timed)
     images = set()
     groups: dict[tuple, dict[str, Row]] = defaultdict(dict)
     for r in rows:
@@ -231,15 +233,18 @@ def rate_distortion(rows: Iterable[Row]) -> list[RdPoint]:
                 groups[key][r["source_path"]] = r
     points: list[RdPoint] = []
     for (fmt, encoder, setting), done in groups.items():
-        found = {Path(path).stem: [r] for path, r in done.items()}
+        found: dict[str | None, list[Row]] = {path: [r] for path, r in done.items()}
         if set(done) == images:
-            found["all"] = list(done.values())
-        for photo, encodes in found.items():
+            found[None] = list(done.values())
+        for path, encodes in found.items():
+            taken, count = times.of(encoder, setting, path)
             point: dict[str, Any] = {
-                "photo": photo,
+                "photo": Path(path).stem if path else "all",
                 "format": fmt,
                 "encoder": encoder,
                 "setting": setting,
+                "ms_per_megapixel": taken,
+                "timed_images": f"{count}/{len(encodes)}",
             }
             for name in _RD_VALUES:
                 values = [v for r in encodes if isinstance(v := r[name], float)]
@@ -309,13 +314,19 @@ def speed(run: str | Path) -> list[SpeedRow]:
     little that is. A codec that did not finish every photo has no speed: that of the
     others would not be comparable."""
     folder = Path(run) / "timing"
-    timed = {t["name"]: t for t in read_lines(folder / "times.jsonl")}
+    study = study_of(run)
+    usual = {(s.name, s.usual.label) for s in study.encoders}
+    usual |= {
+        (name, given.made_by.usual.label)
+        for given in study.inputs
+        for name in study.decoders
+    }
     peaks = {m["name"]: m["peak_rss_kb"] for m in read_lines(folder / "memory.jsonl")}
     measured = {
         (r["series"], r["label"], r["source_path"]): r for r in RunDir(run).rows()
     }
     groups: dict[tuple, list[dict]] = defaultdict(list)
-    for t in timed.values():
+    for t in timings(run):
         groups[t["type"], t["format"] or "null", t["series"], t["label"]].append(t)
     table: list[SpeedRow] = []
     for (operation, fmt, series, label), found in sorted(groups.items()):
@@ -336,6 +347,7 @@ def speed(run: str | Path) -> list[SpeedRow]:
                 "role": found[0]["role"],
                 "lossless": rows[0]["lossless"] if rows[0] else None,
                 "setting": label,
+                "usual": fmt == "null" or (series, label) in usual,
                 "verdict": "timed" if whole else TOO_SLOW if over else "failed",
                 "megapixels_per_second": sum(t["megapixels"] for t in done)
                 / sum(t["mean"] for t in done)
@@ -360,12 +372,15 @@ def _outcome(tried: Sequence[Row]) -> Literal["done", "failed", "over the time l
     return TOO_SLOW if any(r["slow"] for r in tried) else "done"
 
 
-def lossless(rows: Iterable[Row]) -> list[LosslessRow]:
+def lossless(
+    rows: Iterable[Row], timed: Iterable[Mapping[str, Any]] = ()
+) -> list[LosslessRow]:
     """Size of each lossless setting, and whether its files really were lossless.
 
     Every file is decoded with the format's reference decoder and compared with the
     photo, sample by sample. Only settings that finished every photo have a size, so
     all of them are compared on the same ones."""
+    times = _EncodeTimes(timed)
     groups: dict[tuple, list[Row]] = defaultdict(list)
     for r in rows:
         if r["type"] == "encode" and r["lossless"]:
@@ -375,6 +390,7 @@ def lossless(rows: Iterable[Row]) -> list[LosslessRow]:
         outcome = _outcome(tried)
         identical = sum(r["bit_exact"] is True for r in tried)
         done = [r for r in tried if not r["error"]]
+        taken, count = times.of(encoder, setting)
         same = "identical" if identical == len(tried) else "pixels changed"
         table.append(
             {
@@ -389,6 +405,8 @@ def lossless(rows: Iterable[Row]) -> list[LosslessRow]:
                 if outcome == "done"
                 else None,
                 "images": f"{len(done)}/{len(tried)}",
+                "ms_per_megapixel": taken if outcome == "done" else None,
+                "timed_images": f"{count}/{len(tried)}",
             }
         )
     return sorted(table, key=lambda r: (r["bpp"] is None, r["bpp"]))
@@ -529,7 +547,9 @@ def make(
         return sizes(rows, against)
     if name == "codecs":
         return codecs(study_of(run), rows)
-    return {"lossless": lossless, "decoders": decoders, "results": results}[name](rows)
+    if name == "lossless":
+        return lossless(rows, timings(run))
+    return {"decoders": decoders, "results": results}[name](rows)
 
 
 def render(table: Sequence[Mapping[str, Any]], style: str) -> str:

@@ -7,12 +7,11 @@
   --line: light-dark(#e1e4e7, #272c31);
   --accent: light-dark(#0b5f73, #6fc7da);
   --series-1: light-dark(#257de0, #338ced);
-  --series-2: light-dark(#f47230, #e76624);
-  --series-3: light-dark(#1a9a6c, #22a878);
   --jpeg: light-dark(#257de0, #338ced);
   --webp: light-dark(#f47230, #e76624);
   --avif: light-dark(#00b894, #22a878);
   --jxl: light-dark(#c2387f, #b04a9a);
+  --png: light-dark(#6a4ce2, #9887ef);
   --e1: light-dark(#257de0, #338ced);
   --e2: light-dark(#f47230, #e76624);
   --e3: light-dark(#00b894, #00a888);
@@ -57,9 +56,6 @@ figure { margin: 1.25rem 0 2.5rem; padding: 1.25rem; background: var(--surface);
 figure h2, figure h3 { margin: 0; }
 figure > p { margin: 0.25rem 0 1rem; color: var(--muted); }
 figcaption { margin-top: 1rem; padding-top: 0.75rem; border-top: 1px solid var(--line); color: var(--muted); font-size: 0.8125rem; }
-.legend { display: flex; gap: 1.25rem; flex-wrap: wrap; margin: 0 0 0.75rem; font-size: 0.875rem; }
-.legend span { display: inline-flex; align-items: center; gap: 0.4rem; }
-.legend i { width: 9px; height: 9px; border-radius: 50%; }
 .chart { display: block; width: 100%; height: auto; font: 13px var(--sans); overflow: visible; }
 .chart text { fill: var(--fg); }
 .chart .tick { fill: var(--muted); font-size: 12px; font-variant-numeric: tabular-nums; }
@@ -74,9 +70,16 @@ summary { cursor: pointer; padding-block: 0.35rem; }
 .chart .line .stroke { stroke: var(--series-1); }
 .chart:has(.line:is(:hover, :focus-visible)) .line:not(:hover, :focus-visible) { opacity: 0.25; }
 .full { width: min(100vw - 2.5rem, 84rem); margin-inline: 50%; translate: -50%; }
-.controls { display: flex; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-block: 0 0.75rem; font-size: 0.875rem; }
+.points .plot { cursor: crosshair; user-select: none; }
+.plot .area { fill: color-mix(in srgb, var(--accent) 18%, transparent); stroke: var(--accent); }
+.picked .line:not(.on) { opacity: 0.12; }
+.note:empty { display: none; }
+figure > .note { margin: 0 0 0.5rem; color: var(--fg); font-size: 0.875rem; }
+.controls { display: flex; align-items: center; flex-wrap: wrap; gap: 0.75rem 1.5rem; margin-block: 0 0.75rem; font-size: 0.875rem; }
 .controls label, .picks label { display: inline-flex; align-items: center; gap: 0.4rem; }
-.controls select { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; }
+.controls select, .controls button { font: inherit; color: inherit; background: var(--bg); border: 1px solid var(--line); border-radius: 6px; padding: 0.3rem 0.5rem; }
+.controls button { cursor: pointer; }
+.controls button:disabled { opacity: 0.5; cursor: default; }
 .picks { display: grid; gap: 0.25rem; margin-block: 0.75rem 0; font-size: 0.875rem; }
 .picks fieldset { display: flex; flex-wrap: wrap; gap: 0.25rem 1rem; border: 0; margin: 0; padding: 0; align-items: center; }
 .picks button { font: inherit; font-weight: 600; min-width: 5.5rem; text-align: left; color: inherit; background: none; border: 0; padding: 0.2rem 0; cursor: pointer; text-decoration: underline dotted; }

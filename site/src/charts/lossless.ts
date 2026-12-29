@@ -1,10 +1,10 @@
-import { encoderName, formatName, type LosslessCheck, type LosslessRow } from "../data.ts";
+import { encoderName, formatName, type LosslessCheck, type LosslessRow, speedOf, speedText } from "../data.ts";
 import { label, scale, svg, tag, ticks } from "./svg.ts";
 
 const ROW = 28;
 const LEFT = 220;
 
-/** The smallest result of every lossless encoder that kept every pixel, as bits per pixel. */
+/** The smallest result of every lossless encoder that kept every pixel, as bits per pixel, and its speed. */
 export function losslessChart(rows: LosslessRow[], checks: LosslessCheck[], width: number): string {
   const best = new Map<string, LosslessRow>();
   for (const row of rows) {
@@ -14,7 +14,7 @@ export function losslessChart(rows: LosslessRow[], checks: LosslessCheck[], widt
   const shown = [...best.values()].sort((a, b) => (a.bpp ?? 0) - (b.bpp ?? 0));
   if (shown.length === 0) return "";
   const left = width < 560 ? 150 : LEFT;
-  const right = width - 150;
+  const right = width - 130;
   const high = Math.max(...shown.map((r) => r.bpp ?? 0));
   const x = scale([0, high], [left, right]);
   const height = shown.length * ROW + 40;
@@ -33,8 +33,9 @@ export function losslessChart(rows: LosslessRow[], checks: LosslessCheck[], widt
     const check = checks.find((c) => c.encoder === row.encoder);
     const passed = check?.identical === check?.files;
     const slow = check?.over_limit ? [`${check.over_limit} files took too long and are left out`] : [];
-    const verdict = passed ? "✓ all identical" : `✗ ${(check?.files ?? 0) - (check?.identical ?? 0)} of ${check?.files} not`;
-    const tip = [encoderName(row.encoder), `${value} bits per pixel`, `Setting: ${row.setting}`, `${row.images} photos`, `Identical after decoding: ${check?.identical} of ${check?.files} files`, ...slow];
+    const time = row.ms_per_megapixel;
+    const says = !passed ? "✗ not lossless" : time === null ? "not timed" : speedText(1000 / time);
+    const tip = [encoderName(row.encoder), `${value} bits per pixel`, time === null ? "Encoding time: not measured" : `Encoding: ${speedOf(time)}`, `Setting: ${row.setting}`, `${row.images} photos`, `Identical after decoding: ${check?.identical} of ${check?.files} files`, ...slow];
     const [top, tall] = [y + 6, ROW - 12];
     body.push(
       tag(
@@ -48,7 +49,7 @@ export function losslessChart(rows: LosslessRow[], checks: LosslessCheck[], widt
           fill: "var(--series-1)",
         }),
         label(end + 6, y + ROW / 2, value, { class: "tick" }),
-        label(width, y + ROW / 2, verdict, { "text-anchor": "end", class: passed ? "tick" : "bad" }),
+        label(width, y + ROW / 2, says, { "text-anchor": "end", class: passed ? "tick" : "bad" }),
       ),
     );
   });

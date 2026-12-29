@@ -10,8 +10,9 @@ Python orchestrator (`./bench`, `bench_lib/`), one small binary per codec (`impl
 
 When you report a result:
 
-- Repeat the `verdict` column. Never call something better when it says "no clear difference", "too few images" or "over the time limit".
-- Say which dataset, how many photos, and which quality range. `judged_by` names the metrics that had to agree.
+- `sizes` has one row per encoder, metric and exact score. Repeat the `verdict` column: it holds for that metric at that score only. Say if other metrics disagree. Never call something better when it says "no clear difference", "too few images" or "over the time limit".
+- Say which dataset, how many photos, which metric and which score. Never average scores over a range, and never treat a score of one metric as a score of another.
+- Give size, quality and time together where there is a time. `ms_per_megapixel` is empty if that setting was not timed: say so, and do not take the time of another setting.
 - A lossless encoder is only lossless if its `verdict` is "identical".
 - Never rank encoders by size at the same quality number. The numbers mean different things.
 - Negative percentages mean smaller files.
@@ -24,6 +25,7 @@ When you report a result:
 - `./bench run --help`. A quick try: `./bench run --dataset mirrorless-raw-2048 --sample 1 --quick --timing off --output results/try`
 - A run continues when started again with the same options and `--output`. Changing code, codecs or options needs a new directory.
 - `mise run preview` compares quality and size only. `mise run preflight` checks timings and is needed before `mise run canonical`.
+- `--timing all` times every setting instead of only the usual ones, which takes many times longer. It is for a study narrowed down to a few encoders.
 - `./bench check results/<run>` before trusting speeds.
 - Do not run other heavy work during timings.
 

@@ -8,9 +8,8 @@ interface Props {
   draw: (width: number) => string;
   csv: string;
   level?: 2 | 3;
-  legend?: { name: string; color: string }[];
 }
-const { title, about, draw, csv, level = 2, legend = [] } = Astro.props;
+const { title, about, draw, csv, level = 2 } = Astro.props;
 const { run } = data;
 const Heading = `h${level}` as "h2" | "h3";
 const wide = draw(860);
@@ -19,11 +18,6 @@ const wide = draw(860);
 <figure>
   <Heading>{title}</Heading>
   <p>{about}</p>
-  {legend.length > 0 && (
-    <div class="legend">
-      {legend.map((item) => <span><i style={`background:${item.color}`} />{item.name}</span>)}
-    </div>
-  )}
   {wide ? (
     <>
       <div class="wide" set:html={wide} />

@@ -1,10 +1,10 @@
 ---
-import { capital, encoderName, photos, scores } from "../data.ts";
+import { encoderName, METRIC_NAMES, photos } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data, REPO } from "../run.ts";
 
 const { run } = data;
-const METRICS: Record<string, string> = { ssimulacra2: "SSIMULACRA2", iw_ssim: "IW-SSIM", butteraugli: "Butteraugli" };
+const metrics = [...new Set(data.scores.map((s) => s.metric))];
 /** One row for each claim, with every encoder it is for. */
 const targets = new Map<string, { names: string[]; metric: string; source: string }>();
 for (const { name, tuned_on: metric, tuned_on_source: source } of data.codecs) {
@@ -58,28 +58,35 @@ for (const { name, tuned_on: metric, tuned_on_source: source } of data.codecs) {
     IW-SSIM looks at brightness only, so it neither punishes lost colour detail nor rewards keeping it. SSIMULACRA2
     covers colour. PSNR is in the downloads but supports no claim here.
   </p>
-  <p>Not every metric suits every quality, so the range decides which ones must agree:</p>
+  <p>
+    Each metric has its own scale, and no score of one stands for a score of another: files with the same SSIMULACRA2 score
+    can differ widely in IW-SSIM. So we never translate between them, and compare sizes at these exact scores of each:
+  </p>
   <div class="scroll">
     <table>
-      <thead><tr><th>Range</th><th>SSIMULACRA2</th><th>Must agree</th></tr></thead>
-      <tbody>{data.bands.map((b) => <tr><td>{capital(b.name)}</td><td>{scores(b)}</td><td>{b.metrics.map((m) => METRICS[m]).join(", ")}</td></tr>)}</tbody>
+      <thead><tr><th>Metric</th><th>Better is</th><th>Scores</th></tr></thead>
+      <tbody>{metrics.map((m) => (
+        <tr><td>{METRIC_NAMES[m]}</td><td>{m === "butteraugli" ? "lower" : "higher"}</td><td>{data.scores.filter((s) => s.metric === m).map((s) => `${s.score}${s.name && ` (${s.name})`}`).join(", ")}</td></tr>
+      ))}</tbody>
     </table>
   </div>
   <p>
-    Butteraugli joins from 80 up, where IW-SSIM scores bunch together. Its authors call it reliable for <a href="https://github.com/google/butteraugli">barely
-    noticeable differences</a>, so we do not use it below. The three were made for ordinary sRGB pictures like these. Wide colour and HDR would need others.
+    The names are from the authors of SSIMULACRA2. Its scores go up to 100 and have no lower end: very bad quality is negative.
+    Butteraugli’s authors call it reliable for <a href="https://github.com/google/butteraugli">barely noticeable differences</a>, around 1, so we compare
+    only there and closer to the original. The three were made for ordinary sRGB pictures like these. Wide colour and HDR would need others.
   </p>
 
   <h2>Comparing sizes</h2>
   <ul>
-    <li>For each photo we draw size against quality, and compare the two curves over ranges chosen beforehand. Their names come from the SSIMULACRA2 authors: 30 is low, 50 medium, 70 high, 80 very high and 85 excellent.</li>
-    <li>IW-SSIM and Butteraugli have no such scale, so their range is whatever the reference encoder scores at the same points.</li>
-    <li>Nothing is extrapolated. A photo counts only if both encoders cover the whole range, and the downloads say how many did.</li>
+    <li>For each photo we draw size against quality, and read both encoders’ curves at the same exact score. We do not average over a range of scores: that would compare files of different quality.</li>
+    <li>Nothing is extrapolated. A photo counts only if both encoders reach the score, and the downloads say how many did.</li>
     <li>The interval comes from resampling the photos 10,000 times. It shows how far a result may carry to other photos like these.</li>
+    <li>The verdict is of one metric at one score. Metrics can disagree, and then you should trust none of them alone.</li>
   </ul>
 
   <h2>Speed and memory</h2>
   <ul>
+    <li>Encoding time belongs to the same file as the quality and size next to it. Settings that were not timed carefully are shown without a time, never with an estimate.</li>
     <li>Codecs run one at a time, on one fixed core, and are compiled for that exact processor. Speeds from another machine cannot be compared with these.</li>
     <li>One limit for all: {run.limit_s} s for each encode or decode. When a setting takes longer, harder ones of that encoder are not tried on that photo. Such results are marked, never replaced by a guess.</li>
     <li>Encoders with a speed setting are measured at three of them. The same number means different things in different encoders, so compare them by file size at equal quality.</li>

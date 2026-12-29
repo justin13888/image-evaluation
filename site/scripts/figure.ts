@@ -1,30 +1,41 @@
 /** Draw one figure as a standalone SVG, for a blog post or slides. */
 import { readFileSync, writeFileSync } from "node:fs";
+import { extentOf, inOrder, type Options, pointsChart } from "../src/charts/points.ts";
 import { losslessChart } from "../src/charts/lossless.ts";
 import { qualityChart } from "../src/charts/quality.ts";
-import { AGAINST_JPEG, IN_FORMAT } from "../src/charts/axis.ts";
-import { speedChart, speedPoints, speedRange } from "../src/charts/speed.ts";
-import { sizesChart, sizesLegend } from "../src/charts/sizes.ts";
+import { sizesChart } from "../src/charts/sizes.ts";
 import { label, tag } from "../src/charts/svg.ts";
-import { compared, FORMAT_ORDER, formatName, photos, type Site, WEB_BAND } from "../src/data.ts";
+import { baseEncoder, compared, encoderName, formatName, isMain, photos, scoreText, type Site } from "../src/data.ts";
 
 const [name = "", out = "", theme = "light", format = "jpeg"] = process.argv.slice(2);
 const data: Site = JSON.parse(readFileSync(new URL("../src/data/run.json", import.meta.url), "utf8"));
-const inBand = data.sizes.filter((r) => r.band === WEB_BAND && compared(r));
-const inFormat = data.sizes_in_format.filter((r) => r.band === WEB_BAND && r.format === format && compared(r));
+const main = data.sizes.filter((r) => isMain(r) && compared(r));
+const inFormat = data.sizes_in_format.filter((r) => isMain(r) && r.format === format && compared(r));
+
+/** Every point of the usual settings of one format. */
+function points(x: Options["x"]): string {
+  const own = data.rate_distortion.filter((p) => p.format === format);
+  const { all, formats } = inOrder(own, Object.values(data.usual));
+  const shown = all.filter((e) => e === baseEncoder(e));
+  const extent = extentOf(data.rate_distortion);
+  return pointsChart(own, { x, y: "ssimulacra2", colorBy: "encoder", strong: shown, all, shown, formats, extent }, 860).svg;
+}
 const figures: Record<string, () => string> = {
-  sizes: () => sizesChart(inBand, 860, { axis: AGAINST_JPEG }),
-  "sizes-in-format": () => sizesChart(inFormat, 860, { axis: IN_FORMAT }),
+  size: () => points("bpp"),
+  time: () => points("ms_per_megapixel"),
+  sizes: () => sizesChart(main, 860),
+  "sizes-in-format": () => sizesChart(inFormat, 860),
   "by-quality": () => qualityChart(data.by_quality.filter((p) => p.format === format), 860),
-  speed: () => speedChart(speedPoints(data, format), speedRange(FORMAT_ORDER.flatMap((f) => speedPoints(data, f))), 860),
   lossless: () => losslessChart(data.lossless, data.lossless_checks, 860),
 };
+const at = scoreText({ metric: "ssimulacra2", score: 70 });
 const titles: Record<string, string> = {
-  sizes: "File size against libjpeg-turbo at equal quality",
-  "sizes-in-format": `${formatName(format)}: file size at equal quality`,
+  size: `${formatName(format)}: quality against file size`,
+  time: `${formatName(format)}: quality against encoding time`,
+  sizes: `File size against ${encoderName(main[0]?.against ?? "")} at ${at}`,
+  "sizes-in-format": `${formatName(format)}: file size at ${at}`,
   "by-quality": `${formatName(format)}: file size difference as quality rises`,
-  speed: `${formatName(format)}: encoding speed and file size`,
-  lossless: "Smallest lossless size each encoder reached",
+  lossless: "Smallest lossless size each encoder reached, and its speed",
 };
 const drawn = figures[name]?.();
 if (!drawn || !out || !["light", "dark"].includes(theme)) {
@@ -46,19 +57,12 @@ const box = /viewBox="0 0 (\S+) (\S+)"/.exec(drawn);
 const [width, height] = [Number(box?.[1]), Number(box?.[2])];
 
 // On its own, a figure must still say what it shows and where it came from.
-const HEAD = name.startsWith("sizes") ? 64 : 40;
+const HEAD = 40;
 const FOOT = 34;
 const { run } = data;
-const keys = name.startsWith("sizes")
-  ? sizesLegend(inBand).flatMap((key, i) => [
-      tag("circle", { cx: 5 + i * 130, cy: 34 - HEAD, r: 4.5, fill: key.color }),
-      label(16 + i * 130, 34 - HEAD, key.name),
-    ])
-  : [];
 const preview = run.limits.length > 0 ? "Preview. " : "";
 const extras = [
   tag("text", { x: 0, y: 8 - HEAD, "font-weight": 600, "font-size": 17 }, titles[name] ?? ""),
-  ...keys,
   label(0, height + FOOT - 10, `${preview}${photos(run.images)}, 8-bit sRGB, ${run.date}. imageeval.justinchung.net`, { class: "tick" }),
 ].join("");
 const [x, y, w, h] = [-24, -HEAD - 20, width + 48, height + HEAD + FOOT + 32];

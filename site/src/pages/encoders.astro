@@ -1,9 +1,8 @@
 ---
 import { qualityChart } from "../charts/quality.ts";
-import { IN_FORMAT } from "../charts/axis.ts";
 import Figure from "../components/Figure.astro";
-import RateDistortion from "../components/RateDistortion.astro";
-import SizeRanges from "../components/SizeRanges.astro";
+import Points from "../components/Points.astro";
+import Sizes from "../components/Sizes.astro";
 import { compared, encoderName, FORMAT_ORDER, formatName } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
@@ -24,13 +23,13 @@ const formats = FORMAT_ORDER.map((format) => ({
     return (
       <>
         <h2>{formatName(format)}</h2>
-        <RateDistortion level={3} title={`${formatName(format)}: quality against size`} points={curves} colorBy="encoder" />
-        <SizeRanges level={3} title={`Against ${usual}`} against={usual} rows={rows} axis={IN_FORMAT} csv="sizes-in-format" />
+        <Points level={3} title={`${formatName(format)}: quality, file size and encoding time`} points={curves} colorBy="encoder" />
+        <Sizes level={3} title={`${formatName(format)}: every encoder against ${usual}`} against={rows[0]?.against ?? ""} rows={rows} csv="sizes-in-format" />
         {points.length > 0 && (
           <Figure
             level={3}
             title={`${formatName(format)}: does the answer change with quality?`}
-            about={`Below the dashed line, files are smaller than ${usual} at the same SSIMULACRA2 score. A line ends where one of the two encoders cannot go lower or higher on some photo. This is one metric only: the figures above say whether the others agree.`}
+            about={`Below the dashed line, files are smaller than ${usual} at the same SSIMULACRA2 score. A line ends where one of the two encoders cannot go lower or higher on some photo. This is one metric only: pick another score above to see whether the others agree.`}
             csv="by-quality"
             draw={(width) => qualityChart(points, width)}
           />

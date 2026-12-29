@@ -1,7 +1,5 @@
 export type * from "./tables.ts";
-import type { Band, CodecRow, SizeRow } from "./tables.ts";
-
-export type Metric = "ssimulacra2" | "iw_ssim" | "butteraugli" | "psnr";
+import type { CodecRow, Score, SizeRow } from "./tables.ts";
 
 const FORMATS: Record<string, string> = {
   jpeg: "JPEG",
@@ -23,7 +21,7 @@ export function encoderName(id: string): string {
   return variant ? `${name} (${variant})` : name;
 }
 
-/** Shown in the encoder comparisons. Faster and slower settings are on the speed page. */
+/** Shown in the encoder comparisons. Faster and slower settings are in the charts of every point. */
 export const compared = (row: SizeRow) => row.role !== "speed";
 
 /** How measuring something went, in words. */
@@ -35,14 +33,20 @@ export function outcome({ measured, over_limit, failed }: CodecRow, limit: numbe
   return `${measured} measured, ${parts.join(", ")}`;
 }
 
-/** The range of the results a reader should look at first: photos on the web. */
-export const WEB_BAND = "high to very high";
-/** `(70 to 80)` */
-export const scores = (band: Band) => `${band.low} to ${band.high}`;
+export const METRIC_NAMES: Record<SizeRow["metric"], string> = { ssimulacra2: "SSIMULACRA2", iw_ssim: "IW-SSIM", butteraugli: "Butteraugli" };
+type At = Pick<Score, "metric" | "score">;
+/** The score that size comparisons start with: "high" quality, by the metric's authors. */
+export const isMain = ({ metric, score }: At) => metric === "ssimulacra2" && score === 70;
+export const scoreText = ({ metric, score }: At) => `${METRIC_NAMES[metric]} ${score}`;
+/** With what its authors call it. */
+export const scoreName = (s: Score) => scoreText(s) + (s.name && ` (${s.name})`);
 export const capital = (text: string) => text.charAt(0).toUpperCase() + text.slice(1);
 
 export const speedText = (mp: number) =>
   `${mp >= 10 ? Math.round(mp).toLocaleString("en") : mp.toPrecision(2)} MP/s`;
+
+/** An encoding time, both ways round. */
+export const speedOf = (ms: number) => `${Number(ms.toPrecision(3)).toLocaleString("en")} ms per megapixel (${speedText(1000 / ms)})`;
 
 export const photos = (n: number) => `${n} photo${n === 1 ? "" : "s"}`;
 

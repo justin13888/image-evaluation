@@ -1,12 +1,15 @@
 ---
 import { losslessChart } from "../charts/lossless.ts";
 import Figure from "../components/Figure.astro";
+import Points from "../components/Points.astro";
 import { encoderName, formatName } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
 
 const checks = data.lossless_checks;
 const files = checks.reduce((sum, c) => sum + c.files, 0);
+/** Only settings that kept every pixel have a size worth showing. */
+const points = data.lossless.flatMap((r) => (r.verdict === "identical" && r.bpp !== null ? [{ ...r, bpp: r.bpp }] : []));
 const broken = checks.filter((c) => c.identical < c.files);
 ---
 
@@ -17,9 +20,10 @@ const broken = checks.filter((c) => c.identical < c.files);
       ? `All ${checks.length} encoders passed: each of ${files.toLocaleString("en")} files decoded to exactly the original pixels.`
       : <span class="bad">{broken.length} of {checks.length} encoders did not pass: {broken.map((c) => encoderName(c.encoder)).join(", ")}.</span>}
   </p>
+  <Points title="File size against encoding time" points={points} colorBy="format" lossless />
   <Figure
     title="Smallest size each encoder reached"
-    about="The best of the settings we tried, however long it took. Settings that failed the check below, or took over the time limit for any photo, are left out."
+    about="The best of the settings we tried, with the speed of that same setting on the right. Settings that failed the check below, or took over the time limit for any photo, are left out."
     csv="lossless"
     draw={(width) => losslessChart(data.lossless, checks, width)}
   />

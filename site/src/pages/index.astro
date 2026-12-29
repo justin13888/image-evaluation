@@ -1,27 +1,29 @@
 ---
-import { AGAINST_JPEG } from "../charts/axis.ts";
-import { sizesChart, sizesLegend } from "../charts/sizes.ts";
+import { sizesChart } from "../charts/sizes.ts";
 import Figure from "../components/Figure.astro";
-import RateDistortion from "../components/RateDistortion.astro";
-import SizeRanges from "../components/SizeRanges.astro";
-import { encoderName, formatName, compared, FORMAT_ORDER, WEB_BAND } from "../data.ts";
+import Points from "../components/Points.astro";
+import Sizes from "../components/Sizes.astro";
+import { encoderName, formatName, compared, FORMAT_ORDER, photos, scoreText, signed } from "../data.ts";
 import Page from "../layouts/Page.astro";
 import { data } from "../run.ts";
 
 const rows = data.sizes.filter(compared);
 const usual = new Set(Object.values(data.usual));
 const usualRows = rows.filter((r) => usual.has(r.encoder));
-// Only claims that both metrics support.
+// One score per metric, near "high" quality. They are not the same quality, so each is named.
+const QUOTED = [["ssimulacra2", 70], ["iw_ssim", 0.98]] as const;
 const findings = rows
-  .filter((r) => r.band === WEB_BAND && usual.has(r.encoder) && (r.verdict === "smaller" || r.verdict === "larger"))
+  .filter((r) => usual.has(r.encoder) && r.percent !== null && (r.verdict === "smaller" || r.verdict === "larger"))
+  .filter((r) => QUOTED.some(([metric, score]) => r.metric === metric && r.score === score))
   .sort((a, b) => FORMAT_ORDER.indexOf(a.format) - FORMAT_ORDER.indexOf(b.format));
+const formats = [...new Set(findings.map((r) => r.format))];
 const { run } = data;
 ---
 
 <Page title="Image Evaluation" description="How much smaller can photos get at the same quality? Open measurements of JPEG, WebP, AVIF, JPEG XL and PNG encoders.">
   <h1>How much smaller can photos get at the same quality?</h1>
   <p class="lead">
-    {run.measurements.toLocaleString("en")} encodes of {run.images} photos: {run.dataset_description}. <a href="/method/#photos">Cameras, formats and processing</a>. <a href="/tested/">Every encoder and setting we tried</a>
+    {run.measurements.toLocaleString("en")} encodes of {photos(run.images)}. The set they come from: {run.dataset_description}. <a href="/method/#photos">Cameras, formats and processing</a>. <a href="/tested/">Every encoder and setting we tried</a>
   </p>
   {run.limits.length > 0 && (
     <div class="notice"><p>
@@ -29,21 +31,18 @@ const { run } = data;
     </p></div>
   )}
 
-  <RateDistortion title="Quality against file size" points={data.rate_distortion} colorBy="format" />
+  <Points title="Quality, file size and encoding time" points={data.rate_distortion} colorBy="format" />
 
   {findings.length > 0 && (
     <>
-      <h2>Compared with libjpeg-turbo at high quality</h2>
-      <p>At SSIMULACRA2 scores from 70 (high) to 80 (very high), a common range for photos on the web. Other ranges give other numbers, shown below.</p>
+      <h2>Compared with libjpeg-turbo</h2>
+      <p>File size when both have exactly the same score. The metrics have different scales, so these are different qualities. Others are below.</p>
       <ul>
-        {findings.map((r) => {
-          const [low = 0, high = 0] = [r.ssimulacra2_percent ?? 0, r.iw_ssim_percent ?? 0]
-            .map((p) => Math.round(Math.abs(p)))
-            .sort((a, b) => a - b);
-          const range = low === high ? `${low}%` : `${low}% to ${high}%`;
+        {formats.map((format) => {
+          const own = findings.filter((r) => r.format === format);
           return (
             <li>
-              <strong>{formatName(r.format)}</strong> with {encoderName(r.encoder)}: {range} {r.verdict}{low === high ? "" : ", depending on the quality metric"}
+              <strong>{formatName(format)}</strong> with {encoderName(own[0]?.encoder ?? "")}: {own.map((r) => `${signed(r.percent ?? 0)} at ${scoreText(r)}`).join(", ")}
             </li>
           );
         })}
@@ -52,21 +51,20 @@ const { run } = data;
   )}
 
   <Figure
-    title="The usual encoder of each newer format, from low to excellent quality"
-    about={`File size against libjpeg-turbo at equal quality. The ranges are SSIMULACRA2 scores: ${data.bands.map((b) => `${b.name}, ${b.low} to ${b.high}`).join("; ")}. Lines show the 95% interval over photos.`}
+    title="The usual encoder of each newer format, at each score"
+    about="File size against libjpeg-turbo when both have exactly this score. Each metric has its own scale, so rows of different metrics are not the same quality. Lines show the 95% interval over photos."
     csv="sizes"
-    legend={sizesLegend(usualRows)}
-    draw={(width) => sizesChart(usualRows, width, { axis: AGAINST_JPEG, bands: data.bands })}
+    draw={(width) => sizesChart(usualRows, width, { scores: data.scores })}
   />
 
-  <h2>Every encoder</h2>
-  <SizeRanges level={3} title="Against libjpeg-turbo" against="libjpeg-turbo" rows={rows} axis={AGAINST_JPEG} csv="sizes" />
+  <Sizes title="Every encoder against libjpeg-turbo" against={rows[0]?.against ?? ""} rows={rows} csv="sizes" />
 
   <h2>How to read this</h2>
   <ul>
-    <li>We say “smaller” or “larger” only when every metric used in that range agrees, over at least 8 photos. Otherwise it is “unclear”.</li>
-    <li>Some encoders are tuned to score well on SSIMULACRA2. We found none tuned on IW-SSIM, so a wide gap between its dot and the others is a reason for caution. <a href="/method/">What each encoder is tuned on</a></li>
-    <li>Every size chart of one kind has the same axis, so distances can be compared. An arrow marks a value beyond its end.</li>
+    <li>Look at size, quality and time together. A fast encoder is no use if its files are large or look bad.</li>
+    <li>We say “smaller” or “larger” only over at least 8 photos, and if the 95% interval leaves no doubt. Otherwise it is “unclear”.</li>
+    <li>That verdict is of one metric at one score. Trust it more if the other metrics say the same: some encoders are tuned to score well on SSIMULACRA2. We found none tuned on IW-SSIM. <a href="/method/">What each encoder is tuned on</a></li>
+    <li>The same number means something else in each metric. SSIMULACRA2 can even be negative, for very bad quality.</li>
     <li>IW-SSIM ignores colour. Encoders that treat colour differently, like the “xyb” modes, can look much worse or better on it.</li>
     <li>Metrics are not people. A difference of a few percent may not be visible in either direction.</li>
   </ul>

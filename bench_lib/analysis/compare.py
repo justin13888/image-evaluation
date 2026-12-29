@@ -1,9 +1,10 @@
 """How much smaller one encoder's files are at the same quality.
 
-For each image, both encoders' size-versus-quality curves are interpolated and
-compared over a quality band fixed beforehand, the same for every encoder. An image counts
-only if both curves cover the whole band: nothing is extrapolated, and the number
-of images left out is always reported. The interval comes from resampling
+For each image, both encoders' size-versus-quality curves are read at one exact
+score, fixed beforehand and the same for every encoder. An image counts only if both
+curves reach that score: nothing is extrapolated, and the number of images left out is
+always reported. Scores are never averaged over a range, where two encoders could be
+compared at different qualities. The interval comes from resampling
 images, because the open question is how far a result carries to other photos."""
 
 import math
@@ -43,25 +44,12 @@ def _log_rate(curve: Curve) -> Optional[tuple[np.ndarray, np.ndarray]]:
     return quality, rate
 
 
-def image_log_ratio(
-    test: Curve, reference: Curve, band: tuple[float, float]
-) -> Optional[float]:
-    """Mean log(size ratio) over ``band``, or None if a curve does not cover it."""
-    low, high = band
-    if low >= high:
-        raise ValueError(f"empty quality band {band}")
-    integrals = []
-    for curve in (test, reference):
-        fitted = _log_rate(curve)
-        if fitted is None:
-            return None
-        quality, rate = fitted
-        if quality[0] > low or quality[-1] < high:
-            return None
-        # Monotone cubic pieces: no overshoot between points, unlike one cubic
-        # through the whole curve.
-        integrals.append(float(PchipInterpolator(quality, rate).integrate(low, high)))
-    return (integrals[0] - integrals[1]) / (high - low)
+def image_log_ratio(test: Curve, reference: Curve, score: float) -> Optional[float]:
+    """log(size ratio) at ``score``, or None if a curve does not reach it."""
+    sizes = [rates_at(curve, [score]) for curve in (test, reference)]
+    if sizes[0] is None or sizes[1] is None:
+        return None
+    return float(sizes[0][0] - sizes[1][0])
 
 
 def covered(curve: Curve) -> Optional[tuple[float, float]]:
@@ -78,15 +66,9 @@ def rates_at(curve: Curve, scores: Sequence[float]) -> Optional[np.ndarray]:
     quality, rate = fitted
     if quality[0] > min(scores) or quality[-1] < max(scores):
         return None
+    # Monotone cubic pieces: no overshoot between points, unlike one cubic through
+    # the whole curve.
     return PchipInterpolator(quality, rate)(np.array(scores))
-
-
-def translate(curve: Curve, at: float) -> Optional[float]:
-    """Read ``y`` at ``x = at`` from (x, y) points; None outside them."""
-    points = dict(sorted(curve))
-    if len(points) < 3 or not min(points) <= at <= max(points):
-        return None
-    return float(PchipInterpolator(list(points), list(points.values()))(at))
 
 
 @dataclass(frozen=True)
@@ -115,21 +97,16 @@ def _percent(log_ratio: float) -> float:
 def compare(
     test: Mapping[str, Curve],
     reference: Mapping[str, Curve],
-    bands: Mapping[str, tuple[float, float]],
+    score: float,
     seed: int = 0,
 ) -> Comparison:
-    """Compare two encoders over the images they share.
-
-    ``bands`` gives each image's quality range. An image without one is left out,
-    and counted as left out."""
+    """Compare two encoders at ``score``, over the images where both reach it."""
     images = sorted(test.keys() & reference.keys())
     total = len(test.keys() | reference.keys())
     ratios = [
         value
         for image in images
-        if image in bands
-        and (value := image_log_ratio(test[image], reference[image], bands[image]))
-        is not None
+        if (value := image_log_ratio(test[image], reference[image], score)) is not None
     ]
     if not ratios:
         return Comparison(None, None, None, 0, total)
@@ -152,14 +129,9 @@ Verdict = Literal[
 ]
 
 
-def verdict(by_metric: Mapping[str, Comparison]) -> Verdict:
-    """A claim needs every headline metric to agree, each with an interval that
-    excludes zero. One metric alone may favour an encoder tuned for it."""
-    if any(c.images_used < MIN_IMAGES for c in by_metric.values()):
+def verdict(found: Comparison) -> Verdict:
+    """What one metric says at one score. A claim needs enough images, and an interval
+    that excludes zero. It holds for that metric only: an encoder may be tuned for it."""
+    if found.images_used < MIN_IMAGES:
         return "too few images"
-    directions = {c.direction for c in by_metric.values()}
-    if len(by_metric) >= 2 and len(directions) == 1:
-        (direction,) = directions
-        if direction != "unclear":
-            return direction
-    return "no clear difference"
+    return "no clear difference" if found.direction == "unclear" else found.direction

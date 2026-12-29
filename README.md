@@ -25,7 +25,7 @@ All can be interrupted. Run the same command again to continue.
 ## Use the results
 
 ```bash
-./bench table results/<run>             # file size at equal quality
+./bench table results/<run>             # file size at the same exact score
 ./bench table results/<run> speed       # speed and memory
 ./bench table results/<run> lossless    # lossless file sizes, and whether every pixel survived
 ./bench table results/<run> decoders    # whether each decoder gives the right pixels
@@ -34,7 +34,7 @@ All can be interrupted. Run the same command again to continue.
 mise run site-dev results/<run>         # the site, live
 mise run site-build results/<run>       # the site, as static files in site/dist
 mise run site-deploy results/<run>      # publish it, after `wrangler login`
-pnpm --dir site figure sizes sizes.svg light    # one figure for a blog post
+pnpm --dir site figure size webp.svg light webp    # one figure for a blog post
 ```
 
 Tables come as Markdown, CSV or JSON.
@@ -47,6 +47,8 @@ The site shows one study, the same for everyone. To ask your own question, choos
 uv run marimo run notebooks/studio.py    # choose, run and watch in the browser
 ./bench run --study my-study.json                         # the same, without a browser
 ```
+
+Only the usual setting of each encoder is timed carefully. To see the time of every point in the charts, narrow the study down to a few encoders in the notebook and choose "Every setting", or add `--timing all`. For all encoders that takes many hours.
 
 The notebook writes a `study.json`, shows results while they come in, opens earlier runs, and exports a report as one HTML file. Only the codecs your study names are built.
 

@@ -38,27 +38,45 @@ def _run(scale, **changes):
     ]
 
 
-def _web(rows):
-    (row,) = [r for r in tables.sizes(rows) if r["band"] == "high to very high"]
+def _at(rows, metric, score):
+    (row,) = [
+        r for r in tables.sizes(rows) if (r["metric"], r["score"]) == (metric, score)
+    ]
     return row
 
 
 def test_a_known_saving_is_recovered():
-    row = _web(_run(0.8))
-    assert row["ssimulacra2_percent"] == pytest.approx(-20)
-    assert row["iw_ssim_percent"] == pytest.approx(-20)
-    assert row["ssimulacra2_images"] == "10/10"
-    assert row["verdict"] == "smaller"
+    for metric, score in (("ssimulacra2", 70), ("iw_ssim", 0.97)):
+        row = _at(_run(0.8), metric, score)
+        assert row["percent"] == pytest.approx(-20)
+        assert row["images"] == "10/10"
+        assert row["verdict"] == "smaller"
+    # Nothing is extrapolated to a score that these encodes do not reach.
+    assert _at(_run(0.8), "butteraugli", 1.0)["percent"] is None
 
 
-def test_metrics_that_disagree_make_no_claim():
+def test_each_metric_is_read_at_its_own_score_and_speaks_for_itself():
     rows = _run(0.8)
     for r in rows:
         if r["series"] == "mozjpeg-encode":
             r["iw_ssim"] -= 0.005  # needs 1.4 times the bits by this metric
-    row = _web(rows)
-    assert row["ssimulacra2_percent"] < 0 < row["iw_ssim_percent"]
-    assert row["verdict"] == "no clear difference"
+    assert _at(rows, "ssimulacra2", 70)["percent"] == pytest.approx(-20)
+    assert _at(rows, "ssimulacra2", 70)["verdict"] == "smaller"
+    # At exactly the same IW-SSIM, whatever SSIMULACRA2 says there.
+    assert _at(rows, "iw_ssim", 0.97)["percent"] == pytest.approx(
+        0.8 * 2**0.5 * 100 - 100, abs=0.5
+    )
+    assert _at(rows, "iw_ssim", 0.97)["verdict"] == "larger"
+
+
+def test_lower_butteraugli_is_better():
+    rows = _run(0.8)
+    for r in rows:
+        r["butteraugli"] -= 1.5
+        if r["series"] == "mozjpeg-encode":
+            r["butteraugli"] += 0.25  # further from the original at the same size
+    row = _at(rows, "butteraugli", 1.0)
+    assert row["percent"] == pytest.approx(0.8 * 2**0.5 * 100 - 100, abs=0.5)
 
 
 def test_failed_encodes_are_shown_but_never_compared():
@@ -66,7 +84,7 @@ def test_failed_encodes_are_shown_but_never_compared():
     broken = _row("mozjpeg-encode", "i0", 3, error="crashed")
 
     def shares(found):
-        return [(r["band"], r["verdict"], r["ssimulacra2_percent"]) for r in found]
+        return [(r["metric"], r["score"], r["verdict"], r["percent"]) for r in found]
 
     assert shares(tables.sizes(rows + [broken])) == shares(tables.sizes(rows))
     assert tables.results(rows + [broken])[-1]["error"] == "crashed"
@@ -92,11 +110,10 @@ def test_an_encoder_that_was_too_slow_is_not_called_unclear():
     for r in rows:
         if r["series"] == "mozjpeg-encode" and r["ssimulacra2"] > 60:
             r |= {"error": "took over 10 s", "slow": True}
-    verdicts = {r["band"]: r["verdict"] for r in tables.sizes(rows)}
     # Where it finished, it is compared as usual.
-    assert verdicts["low to medium"] == "smaller"
-    assert verdicts["high to very high"] == "over the time limit"
-    assert _web(rows)["over_limit"] == "30/70"
+    assert _at(rows, "ssimulacra2", 50)["verdict"] == "smaller"
+    assert _at(rows, "ssimulacra2", 80)["verdict"] == "over the time limit"
+    assert _at(rows, "ssimulacra2", 80)["over_limit"] == "30/70"
 
 
 def test_an_unfinished_run_is_only_read_on_purpose(tmp_path):
@@ -111,19 +128,8 @@ def test_every_style_carries_the_same_values():
     table = tables.sizes(_run(0.8))
     assert json.loads(tables.render(table, "json")) == table
     read, *_ = csv.DictReader(io.StringIO(tables.render(table, "csv")))
-    assert float(read["ssimulacra2_percent"]) == table[0]["ssimulacra2_percent"]
-    assert tables.render(table, "md").count("\n") == 1 + len(tables.BANDS)
-
-
-def test_butteraugli_must_agree_near_the_top_and_is_silent_below():
-    rows = _run(0.8)
-    for r in rows:
-        if r["series"] == "mozjpeg-encode":
-            r["butteraugli"] += 0.2  # needs 1.3 times the bits by this metric
-    verdicts = {r["band"]: r["verdict"] for r in tables.sizes(rows)}
-    assert verdicts.pop("very high to excellent") == "no clear difference"
-    assert set(verdicts.values()) == {"smaller"}
-    assert _web(rows)["butteraugli_images"] is None
+    assert float(read["percent"]) == table[0]["percent"]
+    assert tables.render(table, "md").count("\n") == 1 + len(table)
 
 
 def test_rate_distortion_averages_only_settings_that_every_photo_finished():
@@ -141,9 +147,29 @@ def test_rate_distortion_averages_only_settings_that_every_photo_finished():
     )
 
 
-def test_the_quality_ranges_leave_no_gap():
-    limits = list(tables.BANDS.values())
-    assert all(low[1] == high[0] for low, high in zip(limits, limits[1:]))
+def _timed(series, label, photo, **values):
+    known = {"type": "encode", "series": series, "label": label, "megapixels": 2.0}
+    return known | {"source_path": f"/x/{photo}.ppm"} | values
+
+
+def test_points_carry_only_careful_times():
+    rows = _run(0.8)
+    timed = [
+        _timed("mozjpeg-encode", "quality-3", "i0", mean=0.1),
+        _timed("mozjpeg-encode", "quality-3", "i1", mean=0.3),
+        _timed("mozjpeg-encode", "quality-4", "i0", mean=0.1),
+        _timed("mozjpeg-encode", "quality-4", "i1"),  # did not finish
+    ]
+    found = {
+        (p["photo"], p["setting"]): (p["ms_per_megapixel"], p["timed_images"])
+        for p in tables.rate_distortion(rows, timed)
+        if p["encoder"] == "mozjpeg-encode"
+    }
+    assert found["i0", "quality-3"] == (pytest.approx(50), "1/1")
+    assert found["all", "quality-3"] == (pytest.approx(100), "2/10")
+    assert found["all", "quality-4"] == (None, "0/10")
+    # Never the rough time taken while scoring.
+    assert found["i2", "quality-3"] == found["i0", "quality-2"] == (None, "0/1")
 
 
 def _decoded(name, format, image="i0", **changes):
