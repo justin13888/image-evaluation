@@ -11,6 +11,7 @@ import threading
 import time
 from collections.abc import Callable, Iterator
 from concurrent.futures import ThreadPoolExecutor
+from contextlib import contextmanager
 from itertools import groupby
 from pathlib import Path
 from typing import Any
@@ -147,20 +148,77 @@ def _once(files: dict[tuple, str], key: tuple, make: Callable[[], str]) -> str:
     return files[key]
 
 
-def _measure(
-    task: Task, folder: str, golden: dict[tuple, str], shared: str, limit_s: float
+class Machine:
+    """Shared by the workers, or given to one of them alone.
+
+    A codec can take several times longer while others run next to it, so nobody is
+    called too slow for a time measured in company."""
+
+    def __init__(self, workers: int) -> None:
+        self.workers = workers
+        self._change = threading.Condition()
+        self._busy = 0
+        self._wanting_alone = 0
+
+    @contextmanager
+    def shared(self) -> Iterator[None]:
+        with self._change:
+            self._change.wait_for(lambda: not self._wanting_alone)
+            self._busy += 1
+        try:
+            yield
+        finally:
+            with self._change:
+                self._busy -= 1
+                self._change.notify_all()
+
+    @contextmanager
+    def alone(self) -> Iterator[None]:
+        with self._change:
+            self._wanting_alone += 1
+            self._change.wait_for(lambda: not self._busy)
+            self._busy += 1
+        try:
+            yield
+        finally:
+            with self._change:
+                self._busy -= 1
+                self._wanting_alone -= 1
+                self._change.notify_all()
+
+
+def _time_codec(
+    task: Task, output: str, limit_s: float, machine: Machine, crowded: set[str]
+) -> float:
+    """Seconds taken. ``crowded`` holds the names that needed the machine alone, and
+    grows: anything harder goes straight to that."""
+    if not crowded & set(task.easier):
+        try:
+            with machine.shared():
+                return _run(task.command(output), limit_s)
+        except subprocess.TimeoutExpired:
+            if machine.workers == 1:
+                raise TooSlow(f"took over {limit_s:g} s") from None
+    crowded.add(task.name)
+    try:
+        with machine.alone():
+            return _run(task.command(output), limit_s)
+    except subprocess.TimeoutExpired:
+        raise TooSlow(f"took over {limit_s:g} s") from None
+
+
+def _judge(
+    task: Task,
+    output: str,
+    folder: str,
+    golden: dict[tuple, str],
+    shared: str,
+    seconds: float,
 ) -> dict[str, Any]:
     """The result fields of a row. ``golden`` holds what the reference decoder made of
     the inputs of this unit; those files are in ``shared``."""
     assert task.codec.format
     encoding = task.codec.operation == Operation.ENCODE
-    extension = EXTENSIONS[task.codec.format] if encoding else "ppm"
-    output = os.path.join(folder, f"output.{extension}")
-    try:
-        seconds = _run(task.command(output), limit_s)
-    except subprocess.TimeoutExpired:
-        raise TooSlow(f"took over {limit_s:g} s") from None
-
     # A decoder gets the size of its input, so both are drawn on the same axis.
     size = os.path.getsize(output if encoding else task.input_path)
     if size == 0:
@@ -231,10 +289,16 @@ def _why(error: Exception) -> str:
 
 
 def measure_unit(
-    unit: list[Task], root: str, limit_s: float, slow: set[str], keep: bool = False
+    unit: list[Task],
+    root: str,
+    limit_s: float,
+    slow: set[str],
+    machine: Machine,
+    keep: bool = False,
 ) -> Iterator[tuple[Task, Row]]:
     """Measure tasks in order. ``slow`` holds the names that took too long, and grows."""
     golden: dict[tuple, str] = {}
+    crowded: set[str] = set()
     shared = tempfile.mkdtemp(dir=root)
     for task in unit:
         if slow & set(task.easier):
@@ -244,7 +308,14 @@ def measure_unit(
             continue
         folder = tempfile.mkdtemp(dir=shared)
         try:
-            yield task, _row(task, **_measure(task, folder, golden, shared, limit_s))
+            assert task.codec.format
+            encoding = task.codec.operation == Operation.ENCODE
+            extension = EXTENSIONS[task.codec.format] if encoding else "ppm"
+            output = os.path.join(folder, f"output.{extension}")
+            seconds = _time_codec(task, output, limit_s, machine, crowded)
+            with machine.shared():
+                found = _judge(task, output, folder, golden, shared, seconds)
+            yield task, _row(task, **found)
         except TooSlow as error:
             slow.add(task.name)
             yield task, _row(task, error=str(error), slow=True)
@@ -283,6 +354,7 @@ def measure(
     ordered = sorted(tasks, key=lambda task: task.unit)  # keeps the order within one
     units = [list(unit) for _, unit in groupby(ordered, key=lambda task: task.unit)]
     root = tempfile.mkdtemp(prefix="bench-")
+    machine = Machine(jobs)
     if keep:
         print(f"Files are kept in {root}")
     lock, stop, done = threading.Lock(), threading.Event(), 0
@@ -293,7 +365,7 @@ def measure(
     def work(unit: list[Task]) -> None:
         nonlocal done
         # Each unit only asks about its own names.
-        for task, row in measure_unit(unit, root, limit_s, slow, keep):
+        for task, row in measure_unit(unit, root, limit_s, slow, machine, keep):
             with lock:
                 done += 1
                 save(task, row)

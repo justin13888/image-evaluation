@@ -1,5 +1,8 @@
 """What is measured, and what happens when a codec is slow or broken."""
 
+import threading
+import time
+
 import fakes
 import numpy as np
 import pytest
@@ -100,6 +103,47 @@ def test_after_a_slow_setting_harder_ones_are_not_tried(tmp_path):
     assert [r["slow"] for r in rows] == [False, True, True] * 2
     # No number stands in for what was not measured.
     assert rows[1]["filesize"] is rows[1]["ssimulacra2"] is rows[1]["time_s"] is None
+
+
+def test_a_codec_slowed_down_by_others_gets_the_machine_to_itself(tmp_path):
+    source, seen = fakes.photo(tmp_path), tmp_path / "seen"
+    # Slow the first time only, like a codec that shared the machine then.
+    body = f"""
+import pathlib
+seen = pathlib.Path({str(seen)!r})
+if not seen.exists():
+    seen.touch()
+    time.sleep(30)
+{fakes.writes(fakes.GREY)}"""
+    tasks = [fakes.task(fakes.codec(tmp_path, body), source)]
+    (row,) = measured(tasks, tmp_path, jobs=2)
+    assert not row["slow"] and row["filesize"]
+    seen.unlink()
+    (row,) = measured(tasks, tmp_path, jobs=1)
+    assert row["slow"]
+
+
+def test_nobody_else_works_while_one_has_the_machine_alone():
+    machine, log = score.Machine(3), []
+
+    def work(how, name):
+        with how():
+            log.append(f"{name} in")
+            time.sleep(0.05)
+            log.append(f"{name} out")
+
+    ways = [machine.shared, machine.alone, machine.shared, machine.alone] * 3
+    threads = [
+        threading.Thread(target=work, args=(way, f"{way.__name__} {n}"))
+        for n, way in enumerate(ways)
+    ]
+    for thread in threads:
+        thread.start()
+    for thread in threads:
+        thread.join()
+    for n, line in enumerate(log):
+        if line.startswith("alone") and line.endswith("in"):
+            assert log[n + 1] == line.replace("in", "out")
 
 
 def test_what_was_slow_before_a_restart_still_counts(tmp_path):

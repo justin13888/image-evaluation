@@ -50,6 +50,7 @@ We call an encoder **smaller** or **larger** only when all metrics for that rang
 - Every encoder runs with its own defaults, and at a faster and a slower speed if it has any. What its authors recommend for photos is a second series, `@recommended`, if they say it publicly. The [Tested page](https://imageeval.justinchung.net/tested/) lists every series and its source.
 - Settings that only change what a metric sees, or that the authors call experimental, are not in the published study. [All settings](docs/tunables.md) can be measured with your own.
 - One encode or decode may take 10 seconds, for every codec alike. For each photo we go from easy to hard settings. After one takes too long, harder ones of the same encoder are not tried and are marked as such.
+- We measure several codecs at once, which slows each of them down. So one that goes over the limit is run again with the machine to itself, and only that counts.
 - An encoder is compared only over the quality ranges it finished. Elsewhere it says "over the time limit".
 
 ## Speed and memory
