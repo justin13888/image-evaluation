@@ -451,7 +451,8 @@ def _(ImageFormat, drawn, html, rows, tables):
     def chart(points, title):
         """Size against quality, averaged over the photos. Up and left is better."""
         widest = max(p["bpp"] for p in points) * 1.05
-        lowest = min(0, *(p["ssimulacra2"] for p in points))
+        # Very bad quality is negative.
+        lowest = min(0, *(p["ssimulacra2"] // 20 * 20 for p in points))
 
         def place(p):
             x = LEFT + (WIDTH - LEFT - 12) * p["bpp"] / widest
@@ -459,7 +460,7 @@ def _(ImageFormat, drawn, html, rows, tables):
             return x, 12 + (HEIGHT - BOTTOM - 12) * span
 
         parts = []
-        for score in range(0, 101, 20):
+        for score in range(int(lowest), 101, 20):
             y = place({"bpp": 0, "ssimulacra2": score})[1]
             parts.append(
                 f'<line x1="{LEFT}" x2="{WIDTH - 12}" y1="{y}" y2="{y}" stroke="#e1e4e7"/>'
