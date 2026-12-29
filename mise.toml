@@ -254,12 +254,15 @@ out="results/canonical-$usage_dataset-$(git rev-parse --short=8 HEAD)"
 """
 
 [tasks.site-dev]
-description = "Live preview of the site for a run: mise run site-dev results/<run>"
-usage = 'arg "<run>" help="Run directory"'
+description = "Live preview of the site for a run: mise run site-dev results/<run> [--host 0.0.0.0]"
+usage = '''
+arg "<run>" help="Run directory"
+flag "--host <host>" default="localhost" help="Address to listen on; 0.0.0.0 for every network interface"
+'''
 run = '''
 ./bench export "$usage_run"
 pnpm --dir site install --frozen-lockfile
-pnpm --dir site dev
+pnpm --dir site dev --host "$usage_host"
 '''
 
 [tasks.site-build]
