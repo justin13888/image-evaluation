@@ -2,7 +2,7 @@ import { encoderName, formatName, type LosslessCheck, type LosslessRow } from ".
 import { label, scale, svg, tag, ticks } from "./svg.ts";
 
 const ROW = 28;
-const LEFT = 190;
+const LEFT = 220;
 
 /** The smallest result of every lossless encoder that kept every pixel, as bits per pixel. */
 export function losslessChart(rows: LosslessRow[], checks: LosslessCheck[], width: number): string {

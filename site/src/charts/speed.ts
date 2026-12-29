@@ -2,6 +2,8 @@ import { encoderName, type Site, signed, speedText, WEB_BAND } from "../data.ts"
 import { AGAINST_JPEG, sizeMark, sizeScale, sizeTicks } from "./axis.ts";
 import { label, scale, svg, tag } from "./svg.ts";
 
+const USUAL = "usual setting";
+
 export interface SpeedPoint {
   /** The encoder without its speed setting, so its points can be joined. */
   family: string;
@@ -25,7 +27,7 @@ export function speedPoints(data: Site, format: string): SpeedPoint[] {
     const [base = r.codec, setting = ""] = r.codec.split("@");
     return [{
       family: effort ? base : r.codec,
-      setting: effort ? setting.replace("-", " ") : "usual setting",
+      setting: effort ? setting.replace("-", " ") : USUAL,
       speed: r.megapixels_per_second,
       percent,
     }];
@@ -84,9 +86,11 @@ export function speedChart(points: SpeedPoint[], range: [number, number], width:
   const taken = points.map((p) => ({ x: x(p.percent) - 6, y: y(p.speed), w: 12 }));
   for (const family of families) {
     const own = points.filter((p) => p.family === family).sort((a, b) => b.speed - a.speed);
-    const anchor = own.find((p) => p.setting === "usual setting") ?? own[0];
+    const anchor = own.find((p) => p.setting === USUAL) ?? own[0];
     if (!anchor) continue;
-    const name = encoderName(family);
+    // The usual setting is missing if it took too long.
+    const usual = anchor.setting === USUAL;
+    const name = usual ? encoderName(family) : `${encoderName(family)} (${anchor.setting})`;
     const w = name.length * 7;
     // The first free spot around the usual setting.
     const [ax, ay] = [x(anchor.percent), y(anchor.speed)];
@@ -99,7 +103,7 @@ export function speedChart(points: SpeedPoint[], range: [number, number], width:
         sx > LEFT && sx + w < right + 16 && sy > 6 && sy < height - BOTTOM - 4 &&
         taken.every((t) => sx + w < t.x || sx > t.x + t.w || Math.abs(sy - t.y) > 13),
     );
-    const dots = own.map((p) => ({ px: x(p.percent), py: y(p.speed), percent: p.percent, usual: p === anchor }));
+    const dots = own.map((p) => ({ px: x(p.percent), py: y(p.speed), percent: p.percent, usual: usual && p === anchor }));
     if (free) taken.push({ x: free[0], y: free[1], w });
     const path = dots.map((d, i) => `${i ? "L" : "M"}${d.px.toFixed(1)} ${d.py.toFixed(1)}`).join("");
     const tip = [name, ...own.map((p) => `${p.setting}: ${speedText(p.speed)}, ${signed(p.percent)} size`)];

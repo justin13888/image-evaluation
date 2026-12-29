@@ -9,7 +9,7 @@ import subprocess
 import tempfile
 import threading
 import time
-from collections.abc import Callable, Iterator
+from collections.abc import Callable, Generator, Iterator
 from concurrent.futures import ThreadPoolExecutor
 from contextlib import contextmanager
 from itertools import groupby
@@ -161,7 +161,7 @@ class Machine:
         self._wanting_alone = 0
 
     @contextmanager
-    def shared(self) -> Iterator[None]:
+    def shared(self) -> Generator[None]:
         with self._change:
             self._change.wait_for(lambda: not self._wanting_alone)
             self._busy += 1
@@ -173,7 +173,7 @@ class Machine:
                 self._change.notify_all()
 
     @contextmanager
-    def alone(self) -> Iterator[None]:
+    def alone(self) -> Generator[None]:
         with self._change:
             self._wanting_alone += 1
             self._change.wait_for(lambda: not self._busy)
