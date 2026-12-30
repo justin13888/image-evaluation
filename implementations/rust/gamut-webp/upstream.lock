@@ -1,7 +1,7 @@
 # What the adapter was written for. Written by `./bench review`; do not edit.
 
 [versions]
-gamut-webp = "45dad9c91ba5fcda6a810b4c4985add556f1a238"
+gamut-webp = "eb3899188b5e431703e53c00408235617e3ae411"
 
 [about.gamut-webp]
 release = "1.0.0"
@@ -181,7 +181,7 @@ doc = "Turns the loop-filter level search on or off (libwebp's `autofilter`, cwe
 
 [items."WebpEncoder::with_backend"]
 code = "pub fn with_backend(mut self, backend: impl WebpCodestreamEncoder + Send + 'static) -> Self"
-doc = "Adds a codestream encoder backend, returning the updated encoder so calls chain. Backends are tried in the order they are added, ahead of the built-in `vp8`/`vp8l` encoders, which remain the implicit tails and cannot be removed. A backend declines a job by returning `false` from [`supports`](WebpCodestreamEncoder::supports); once it accepts, its error propagates unchanged and no other encoder is tried. Cloning a `WebpEncoder` copies its backend list: the clone shares the backend instances already added (the same objects, and the same interior state), but a backend added to one afterwards is not seen by the other."
+doc = "Adds a codestream encoder backend, returning the updated encoder so calls chain. Backends are tried in the order they are added, ahead of the built-in `vp8`/`vp8l` encoders, which remain the implicit tails and cannot be removed. A backend declines a job by returning `false` from [`supports`](WebpCodestreamEncoder::supports); once it accepts, its error propagates unchanged and no other encoder is tried. A backend is told the quality and the effort. A lossy encode with a noise-shaping, segment or loop-filter setting changed from its default, a [`LossyPreset`](crate::LossyPreset) included, skips the backends and uses the built-in encoder, because a [`WebpEncodeRequest`] cannot carry those settings. Cloning a `WebpEncoder` copies its backend list: the clone shares the backend instances already added (the same objects, and the same interior state), but a backend added to one afterwards is not seen by the other."
 
 [items."WebpEncoder::with_c2pa"]
 code = "pub fn with_c2pa(mut self, store: &[u8]) -> Self"
@@ -213,7 +213,7 @@ doc = "Sets the loop-filter sharpness, `0..=7` (libwebp's `filter_sharpness`, cw
 
 [items."WebpEncoder::with_filter_strength"]
 code = "pub fn with_filter_strength(mut self, strength: u8) -> Self"
-doc = "Sets the loop-filter strength, `0..=100` (libwebp's `filter_strength`, cwebp's `-f`, default `60`); `0` turns the loop filter off. See [`WebpConfig::filter_strength`](crate::WebpConfig::filter_strength). Values above `100` behave as `100`. A lossless encode ignores it. Calling this twice keeps the last value."
+doc = "Sets the loop-filter strength, `0..=100` (libwebp's `filter_strength`, cwebp's `-f`, default `60`); `0` turns the loop filter off, unless [`with_autofilter`](Self::with_autofilter) turns it back on. See [`WebpConfig::filter_strength`](crate::WebpConfig::filter_strength). Values above `100` behave as `100`. A lossless encode ignores it. Calling this twice keeps the last value."
 
 [items."WebpEncoder::with_icc_profile"]
 code = "pub fn with_icc_profile(mut self, profile: &[u8]) -> Self"

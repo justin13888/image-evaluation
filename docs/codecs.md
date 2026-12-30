@@ -8,7 +8,7 @@ Every codec runs on one thread and is built from source with the same compiler o
 
 | About | Programs | Built from | Language | Threads |
 | --- | --- | --- | --- | --- |
-| JPEG in pure Rust, with quantization like jpegli's or mozjpeg's. | `gamut-jpeg-encode`<br>`gamut-jpeg-lossless-encode`<br>`gamut-jpeg-decode` | gamut-jpeg 1.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | No |
+| JPEG in pure Rust, with quantization like jpegli's or mozjpeg's. | `gamut-jpeg-encode`<br>`gamut-jpeg-lossless-encode`<br>`gamut-jpeg-decode` | gamut-jpeg 1.0.0 at eb3899188b (MIT OR Apache-2.0) | rust | No |
 | The JPEG encoder of the image crate. | `image-jpeg-encode` | image 0.25.10 (MIT OR Apache-2.0) | rust | No |
 | JPEG decoder in pure Rust. | `jpeg-decoder-decode` | jpeg-decoder 0.3.2 (MIT OR Apache-2.0) | rust | Yes, with little or no gain in a quick test |
 | JPEG encoder in pure Rust. | `jpeg-encoder-encode` | jpeg-encoder 0.7.1 ((MIT OR Apache-2.0) AND IJG) | rust | No |
@@ -22,7 +22,7 @@ Every codec runs on one thread and is built from source with the same compiler o
 
 | About | Programs | Built from | Language | Threads |
 | --- | --- | --- | --- | --- |
-| PNG in pure Rust. | `gamut-png-encode`<br>`gamut-png-decode` | gamut-png 1.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | Yes, with little or no gain in a quick test |
+| PNG in pure Rust. | `gamut-png-encode`<br>`gamut-png-decode` | gamut-png 1.0.0 at eb3899188b (MIT OR Apache-2.0) | rust | Yes, with little or no gain in a quick test |
 | The png crate, as the image crate uses it. | `image-png-decode`<br>`image-png-encode` | image 0.25.10 (MIT OR Apache-2.0)<br>png 0.18.1 (MIT OR Apache-2.0) | rust | No |
 | The reference for PNG. | `libpng-decode` (reference)<br>`libpng-encode` (reference) | libpng 1.6.59 at cd952f49f9 (libpng-2.0) | c | No |
 | PNG optimizer. Here it writes the file straight from the pixels. | `oxipng-encode` | oxipng 10.2.1 (MIT) | rust | Left out of our build |
@@ -34,7 +34,7 @@ Every codec runs on one thread and is built from source with the same compiler o
 
 | About | Programs | Built from | Language | Threads |
 | --- | --- | --- | --- | --- |
-| WebP in pure Rust. | `gamut-webp-encode`<br>`gamut-webp-lossless-encode`<br>`gamut-webp-decode` | gamut-webp 1.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | The lossless encoder: yes. In a quick test it kept 4 to 12 cores busy. |
+| WebP in pure Rust. | `gamut-webp-encode`<br>`gamut-webp-lossless-encode`<br>`gamut-webp-decode` | gamut-webp 1.0.0 at eb3899188b (MIT OR Apache-2.0) | rust | The lossless encoder: yes. In a quick test it kept 4 to 12 cores busy. |
 | The WebP codec of the image crate. | `image-webp-decode`<br>`image-webp-encode` | image 0.25.10 (MIT OR Apache-2.0)<br>image-webp 0.2.5 (MIT OR Apache-2.0) | rust | No |
 | The reference for WebP. | `libwebp-decode` (reference)<br>`libwebp-encode` (reference) | libwebp 1.6.0 at 4fa2191233 (BSD-3-Clause) | c | Yes, not measured |
 | WebP in pure Rust. | `zenwebp-encode`<br>`zenwebp-lossless-encode`<br>`zenwebp-decode` | zenwebp 0.5.2 ((AGPL-3.0-only OR LicenseRef-Imazen-Commercial) AND (MIT OR Apache-2.0)) | rust | No |
@@ -44,7 +44,7 @@ Every codec runs on one thread and is built from source with the same compiler o
 | About | Programs | Built from | Language | Threads |
 | --- | --- | --- | --- | --- |
 | VideoLAN's AV1 decoder, called through libavif. | `dav1d-decode` | dav1d 1.5.5-137-gfea53428 at fea5342874 (BSD-2-Clause)<br>libavif 1.4.2 at c5240fc79f (BSD-2-Clause) | c | Yes, not measured |
-| AVIF in pure Rust. Its API is not frozen yet. Its conversion to RGB is its own and can differ by one level. | `gamut-avif-encode`<br>`gamut-avif-decode` | gamut-avif 3.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | Only for images split into tiles, which is off unless asked |
+| AVIF in pure Rust. Its API is not frozen yet. Its conversion to RGB is its own and can differ by one level. | `gamut-avif-encode`<br>`gamut-avif-decode` | gamut-avif 3.0.0 at eb3899188b (MIT OR Apache-2.0) | rust | Only for images split into tiles, which is off unless asked |
 | The reference for AVIF. Encodes with libaom and decodes with dav1d. | `libavif-decode` (reference)<br>`libavif-encode` (reference) | aom 3.15.3 at b141d9c45d (BSD-2-Clause)<br>libavif 1.4.2 at c5240fc79f (BSD-2-Clause) | c | Yes, not measured |
 | Google's AV1 decoder, called through libavif. | `libgav1-decode` | libavif 1.4.2 at c5240fc79f (BSD-2-Clause)<br>libgav1 0.20.0 at c05bf9be66 (Apache-2.0) | c++ | Yes, not measured |
 | A Rust port of dav1d, called through libavif. | `rav1d-decode` | libavif 1.4.2 at c5240fc79f (BSD-2-Clause)<br>rav1d 1.1.0 at 782dab2135 (BSD-2-Clause) | rust | Yes, not measured |
@@ -56,7 +56,7 @@ Every codec runs on one thread and is built from source with the same compiler o
 
 | About | Programs | Built from | Language | Threads |
 | --- | --- | --- | --- | --- |
-| Encodes with its own copy of libjxl, so the two should tie. Also has a small lossless encoder in pure Rust. Decodes with jxl-rs. | `gamut-jxl-encode`<br>`gamut-jxl-pure-encode`<br>`gamut-jxl-decode` | gamut-jxl 1.0.0 at 45dad9c91b (MIT OR Apache-2.0) | rust | The libjxl encoder: yes. In a quick test it kept 4 to 12 cores busy. |
+| Encodes with its own copy of libjxl, so the two should tie. Also has a small lossless encoder in pure Rust. Decodes with jxl-rs. | `gamut-jxl-encode`<br>`gamut-jxl-pure-encode`<br>`gamut-jxl-decode` | gamut-jxl 1.0.0 at eb3899188b (MIT OR Apache-2.0) | rust | The libjxl encoder: yes. In a quick test it kept 4 to 12 cores busy. |
 | JPEG XL encoder in pure Rust that began as a port of libjxl-tiny. Its effort counts its named speeds from 1 (UltraFast) to 7 (ExtraSlow), which are not libjxl's. | `jixel-encode` | jixel 0.6.0 (BSD-3-Clause OR Apache-2.0) | rust | Yes, not measured |
 | JPEG XL decoder in pure Rust. | `jxl-oxide-decode` | jxl-oxide 0.12.6 (MIT OR Apache-2.0) | rust | Yes. In a quick test it kept 4 to 12 cores busy. |
 | The libjxl authors' decoder in Rust. | `jxl-rs-decode` | jxl 0.8.0 (BSD-3-Clause) | rust | No |

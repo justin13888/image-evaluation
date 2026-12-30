@@ -1,7 +1,7 @@
 # What the adapter was written for. Written by `./bench review`; do not edit.
 
 [versions]
-gamut-jxl = "45dad9c91ba5fcda6a810b4c4985add556f1a238"
+gamut-jxl = "eb3899188b5e431703e53c00408235617e3ae411"
 
 [about.gamut-jxl]
 release = "1.0.0"
@@ -115,11 +115,11 @@ doc = "Adds a [`JxlCodestreamDecoder`] to the end of this decoder's backend list
 
 [items."JxlDecoder::with_codestream_bit_depth"]
 code = "pub fn with_codestream_bit_depth(mut self, enabled: bool) -> Self"
-doc = "Selects whether integer output carries the **codestream's declared bit depth** instead of the output type's full range. Off by default. A JPEG XL stream declares its samples' bit depth N (e.g. 10-bit). By default a 16-bit decode scales samples to full-range `0 ..= 65535`; with this set, samples keep their coded range `0 ..= 2^N - 1` — the reading a raw-code-value consumer (e.g. an N-bit DNG tile) needs. Streams with a float sample type are unaffected. Returns the updated decoder for chaining."
+doc = "Selects whether integer output carries the **codestream's declared bit depth** instead of the output type's full range. Off by default. A JPEG XL stream declares its samples' bit depth N (e.g. 10-bit). By default a 16-bit decode scales samples to full-range `0 ..= 65535`; with this set, samples keep their coded range `0 ..= 2^N - 1` — the reading a raw-code-value consumer (e.g. an N-bit DNG tile) needs. Streams with a float sample type are unaffected. An 8-bit layout holds at most 8 bits, so a deeper stream fills its range, as it does by default. An alpha channel the stream does not have is opaque at `2^N - 1` too. Returns the updated decoder for chaining."
 
 [items."JxlDecoder::with_convert_policy"]
 code = "pub fn with_convert_policy(mut self, policy: ConvertPolicy) -> Self"
-doc = "Selects which lossy conversions a typed decode may perform when the stream's layout differs from the requested one. Defaults to [`ConvertPolicy::lossless`]: a stream carrying alpha cannot be decoded as an alpha-less layout, and a colour stream cannot be decoded as grayscale. Grayscale still widens into RGB and opaque alpha is still added, since neither loses anything. Returns the updated decoder for chaining."
+doc = "Selects which lossy conversions a typed decode may perform when the stream's layout differs from the requested one. Defaults to [`ConvertPolicy::lossless`]: a stream carrying alpha cannot be decoded as an alpha-less layout, and a colour stream cannot be decoded as grayscale. Grayscale still widens into RGB and opaque alpha is still added, since neither loses anything. Returns the updated decoder for chaining. The policy's [`depth`](ConvertPolicy::depth) is **not consulted**: samples are always scaled to the width of the requested type, so a 16-bit stream decodes as [`Rgb8`](gamut_core::Rgb8) without being asked twice. Compare [`JxlDecoder::info`] first if that matters. A stream that needs one of these conversions is decoded by the built-in decoder, not by a [backend](Self::with_backend), which could not be told the policy. Without the `decode` feature there is neither, and the backend decides."
 
 [items."JxlDecoder::with_limits"]
 code = "pub fn with_limits(mut self, limits: DecodeLimits) -> Self"
@@ -178,7 +178,7 @@ doc = "Sets libjxl's per-frame [`FrameSettings`] (progression, decoding speed, g
 
 [items."JxlEncoder::with_icc_profile"]
 code = "pub fn with_icc_profile(mut self, icc: &[u8]) -> Self"
-doc = "Embeds an ICC profile, carried verbatim in the codestream as the stream's colour encoding in place of the [`ColorSpec`]. Returns the updated encoder for chaining. In JPEG XL the profile *is* the codestream's colour encoding, not a container box, so it needs no container (unless it is [above 4 MiB](Container#which-images-need-the-container)). Its data colour space must match the image (`RGB ` for a 3-channel, `GRAY` for a 1-channel layout), which encoding validates with a typed error. Like [`with_color`](Self::with_color) the choice is explicit, and a later [`with_color`](Self::with_color) replaces it. If this crate has another major version, this method will be renamed `with_icc`."
+doc = "Embeds an ICC profile, carried verbatim in the codestream as the stream's colour encoding in place of the [`ColorSpec`]. Returns the updated encoder for chaining. In JPEG XL the profile *is* the codestream's colour encoding, not a container box, so it needs no container (unless it is [above 4 MiB](Container#which-images-need-the-container)). Its data colour space must match the image (`RGB ` for a 3-channel, `GRAY` for a 1-channel layout), which encoding validates with a typed error. A **lossy** stream may state the same colour space as a structured encoding instead of holding the profile; see [`Container`]. Like [`with_color`](Self::with_color) the choice is explicit, and a later [`with_color`](Self::with_color) replaces it. If this crate has another major version, this method will be renamed `with_icc`."
 
 [items."JxlEncoder::with_modular"]
 code = "pub fn with_modular(mut self, modular: ModularMode) -> Self"

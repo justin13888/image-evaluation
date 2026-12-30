@@ -472,7 +472,7 @@ Left out of dav1d:
 | `effort` | 0 to 3 | Selects how much mode-decision search the AV1 encode runs: a Effort preset trading search for encode time, applied to **every** AV1 still of the file — the colour item and the alpha auxiliary alike. |
 | `chroma` | 420, 422, 444 | Selects how chroma is sampled relative to luma — the geometry half of the space/quality tradeoff, and the half that decides which decoders can read the result. AvifMode::Lossy defaults to ChromaSubsampling::Cs420 (AV1 Main profile). |
 | `matrix` | identity, bt709, bt601, ycgco | Selects the CICP matrix the samples are coded through — the colour half of the space/quality tradeoff. |
-| `range` | limited, full | Selects the signal range the coded samples occupy, signalled in colr and the AV1 sequence header. Defaults to ColorRange::Full, the AVIF ecosystem's default. |
+| `range` | limited, full | Selects the signal range the coded samples occupy, signalled in colr and the AV1 sequence header. Defaults to ColorRange::Full, the AVIF ecosystem's default. Ignored by AvifMode::Lossless, by an identity-matrix encode and by a Gray8 one. |
 | `depth` | 8, 10, 12 | Selects the depth the samples are coded at: BitDepth::Ten or BitDepth::Twelve for any input, or BitDepth::Eight for an 8-bit one. |
 | `auto_tiling` | true, false | Lets the encoder pick each still's tile layout from its size, as libavif's autoTiling does, in place of with_tiling's. Off by default. |
 | `tile_cols_log2` | 0 to 6 | Selects the tile layout every AV1 still of the file is coded in — colour and alpha alike — as a gamut-av1 Tiling request, which the encoder clamps per frame to what AV1 §5.9.15 and the frame's level allow. |

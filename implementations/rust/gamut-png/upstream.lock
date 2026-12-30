@@ -1,7 +1,7 @@
 # What the adapter was written for. Written by `./bench review`; do not edit.
 
 [versions]
-gamut-png = "45dad9c91ba5fcda6a810b4c4985add556f1a238"
+gamut-png = "eb3899188b5e431703e53c00408235617e3ae411"
 
 [about.gamut-png]
 release = "1.0.0"
@@ -82,7 +82,7 @@ doc = "Records the white point and RGB primary chromaticities (cHRM chunk, §11.
 
 [items."PngEncoder::with_cicp"]
 code = "pub fn with_cicp(mut self, cicp: Cicp) -> Self"
-doc = 'Records the video-signal colour space by its ITU-T H.273 code points (cICP chunk, §11.3.2.6): the colour primaries, the transfer function, and whether the samples use the full value range — the value [`PngMetadata::cicp`] reads back. §11.3.2.6 fixes the matrix coefficients: "RGB is currently the only supported color model in PNG, and as such Matrix Coefficients shall be set to 0." [`Cicp::new`] builds code points with that 0. Code points with any other matrix — as a non-conforming file may carry them — are **not written**: the chunk is omitted and [`MetadataNotice::NonRgbCicp`] is reported through [`metadata_notices`](Self::metadata_notices). Calling this again replaces both the code points and their notice. cICP is the **highest-precedence** colour chunk (§4.3 Table 1, priority 1), so a reader that understands it ignores any `iCCP`, `sRGB`, `gAMA` and `cHRM` in the same file. Those are worth keeping alongside it as a fallback for readers that do not. [`Cicp::new`]: crate::Cicp::new'
+doc = 'Records the video-signal colour space by its ITU-T H.273 code points (cICP chunk, §11.3.2.6): the colour primaries, the transfer function, and whether the samples use the full value range — the value [`PngMetadata::cicp`] reads back. §11.3.2.6 fixes the matrix coefficients: "RGB is currently the only supported color model in PNG, and as such Matrix Coefficients shall be set to 0." [`Cicp::new`] builds code points with that 0, and a [`gamut_core::Cicp`] converts with `try_into`. Code points with any other matrix — as a non-conforming file may carry them — are **not written**: the chunk is omitted and [`MetadataNotice::NonRgbCicp`] is reported through [`metadata_notices`](Self::metadata_notices). Calling this again replaces both the code points and their notice. cICP is the **highest-precedence** colour chunk (§4.3 Table 1, priority 1), so a reader that understands it ignores any `iCCP`, `sRGB`, `gAMA` and `cHRM` in the same file. Those are worth keeping alongside it as a fallback for readers that do not. [`Cicp::new`]: crate::Cicp::new'
 
 [items."PngEncoder::with_compressed_text"]
 code = "pub fn with_compressed_text(mut self, keyword: &str, text: &str) -> Self"
@@ -94,7 +94,7 @@ doc = """Records the content light level information (cLLI chunk, §11.3.2.8): `
 
 [items."PngEncoder::with_deflate_passes"]
 code = "pub fn with_deflate_passes(mut self, passes: u8) -> Self"
-doc = "Sets the [`Level::Best`] refinement budget: the maximum number of optimal-parse refinement passes (see [`DeflateEncoder::with_deflate_passes`]) applied to every zlib stream this encoder emits — the IDAT image data and compressed ancillary payloads (`iCCP`, `zTXt`). Defaults to [`DeflateEncoder::DEFAULT_DEFLATE_PASSES`]; `0` keeps the lazy seed parse only, and `zopfli`'s default budget is 15. Ignored at every other [`Level`] and by any pushed [`ZlibDeflater`] backend that accepts a stream."
+doc = "Sets the [`Level::Best`] refinement budget: the maximum number of optimal-parse refinement passes (see [`DeflateEncoder::with_deflate_passes`]) applied to every zlib stream this encoder emits — the IDAT image data and compressed ancillary payloads (`iCCP`, `zTXt`). Defaults to [`DeflateEncoder::DEFAULT_DEFLATE_PASSES`]; `0` keeps the lazy seed parse only, and `zopfli`'s default budget is 15. At any other [`Level`] it applies to those ancillary payloads alone, which are always compressed at [`Level::Best`]. A pushed [`ZlibDeflater`] backend that accepts a stream ignores it."
 
 [items."PngEncoder::with_effort"]
 code = "pub fn with_effort(mut self, effort: Effort) -> Self"
@@ -170,7 +170,7 @@ doc = "Records the last-modification time (tIME chunk), in UTC — the value [`P
 
 [items."PngEncoder::with_transparent_cleanup"]
 code = "pub fn with_transparent_cleanup(mut self, enabled: bool) -> Self"
-doc = "Rewrites the colour channels of fully transparent pixels before encoding, so runs of them compress instead of carrying whatever the source left there. Nothing a decoder renders changes -- at `alpha == 0` the colour channels are invisible by definition -- but the stored samples do, so this is **not** lossless in the strict byte sense [`with_auto_reduce`](Self::with_auto_reduce) keeps. That is why it is off by default and separate from it: this crate's other reductions are exactly reversible, and this one is only reversible in what you can see. Worth enabling for sprites, icons and UI assets, where invisible colour noise is common and can cost real bytes. It applies to every layout that carries an alpha channel, at both 8 and 16 bits per sample; a 16-bit pixel counts as invisible when its whole alpha sample is zero, and all sixteen bits of each colour sample are cleared. No effect on an image with no fully transparent pixel, or on a layout with no alpha channel."
+doc = "Rewrites the colour channels of fully transparent pixels before encoding, so runs of them compress instead of carrying whatever the source left there. Nothing a decoder renders changes -- at `alpha == 0` the colour channels are invisible by definition -- but the stored samples do, so this is **not** lossless in the strict byte sense [`with_auto_reduce`](Self::with_auto_reduce) keeps. That is why it is off by default and separate from it: this crate's other reductions are exactly reversible, and this one is only reversible in what you can see. Worth enabling for sprites, icons and UI assets, where invisible colour noise is common and can cost real bytes. It applies to every layout that carries an alpha channel, at both 8 and 16 bits per sample; a 16-bit pixel counts as invisible when its whole alpha sample is zero, and all sixteen bits of each colour sample are cleared. No effect on an image with no fully transparent pixel, or on a layout with no alpha channel. This is a size optimisation, not a way to remove hidden content: when rewriting would not make the file smaller, the samples are kept as given. Clear them yourself before encoding if they must not be published. An indexed input is written as given too."
 
 [items."PngEncoder::with_xmp"]
 code = "pub fn with_xmp(mut self, packet: &[u8]) -> Result<Self>"

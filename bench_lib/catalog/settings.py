@@ -877,7 +877,7 @@ class GamutAvifEncode(_Settings):
     )
     range: Literal["limited", "full"] | None = Field(
         default=None,
-        description="Selects the signal range the coded samples occupy, signalled in colr and the AV1 sequence header. Defaults to ColorRange::Full, the AVIF ecosystem's default.",
+        description="Selects the signal range the coded samples occupy, signalled in colr and the AV1 sequence header. Defaults to ColorRange::Full, the AVIF ecosystem's default. Ignored by AvifMode::Lossless, by an identity-matrix encode and by a Gray8 one.",
     )
     depth: Literal["8", "10", "12"] | None = Field(
         default=None,

@@ -1,7 +1,7 @@
 # What the adapter was written for. Written by `./bench review`; do not edit.
 
 [versions]
-gamut-jpeg = "45dad9c91ba5fcda6a810b4c4985add556f1a238"
+gamut-jpeg = "eb3899188b5e431703e53c00408235617e3ae411"
 
 [about.gamut-jpeg]
 release = "1.0.0"
@@ -64,7 +64,7 @@ doc = "Selects the colour space colour ([`Rgb8`]) input is coded in ([`JpegColor
 
 [items."JpegEncoder::with_density"]
 code = "pub fn with_density(mut self, unit: DensityUnit, x_density: u16, y_density: u16) -> Self"
-doc = "Sets the JFIF pixel density written to the APP0 segment: the [`DensityUnit`] and the horizontal/vertical densities. Each density is clamped to be non-zero, as T.871 §10.1 requires."
+doc = "Sets the JFIF pixel density written to the APP0 segment: the [`DensityUnit`] and the horizontal/vertical densities. Each density is clamped to be non-zero, as T.871 §10.1 requires. A density other than the default, square pixels, replaces the one a [backend](Self::with_backend) wrote."
 
 [items."JpegEncoder::with_exif"]
 code = "pub fn with_exif(mut self, exif: &[u8]) -> Self"
