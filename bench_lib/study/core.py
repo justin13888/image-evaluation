@@ -12,6 +12,7 @@ from bench_lib.catalog.settings import (
     GamutJpegLosslessEncode,
     GamutJxlEncode,
     GamutJxlPureEncode,
+    GamutMeridianEncode,
     GamutPngEncode,
     GamutWebpEncode,
     GamutWebpLosslessEncode,
@@ -394,6 +395,12 @@ def _jxl() -> list[Series]:
             "effort",
             4,
             9,
+        ),
+        Series(
+            name="gamut-meridian-encode",
+            settings=GamutMeridianEncode(distance=1.0),
+            axis="distance",
+            values=tuple(d for d in JXL if 0.5 <= d <= 2.0),  # all it codes
         ),
         *_speeds(
             series("jixel-encode", JixelEncode(distance=1.0, effort="3")),

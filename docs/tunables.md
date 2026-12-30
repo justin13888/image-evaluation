@@ -760,6 +760,12 @@ Left out of gamut-jxl:
 | `FrameSettings::with_{brotli_effort,jpeg_compress_boxes}` | Only for metadata and for repacking JPEG files. |
 | `FrameSettings::with_group_order_center_*` | The centre is the middle of the picture unless set. |
 
+### gamut-meridian-encode
+
+| Setting | Values | What it does |
+| --- | --- | --- |
+| `distance` | 0.5 to 2 | The Butteraugli distances this encoder codes. |
+
 ### jixel-encode
 
 | Setting | Values | What it does |

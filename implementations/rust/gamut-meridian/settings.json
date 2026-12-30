@@ -1,0 +1,14 @@
+{
+ "gamut-meridian-encode": [
+  {
+   "choices": [],
+   "kind": "float",
+   "max": 2.0,
+   "min": 0.5,
+   "name": "distance",
+   "upstream": [
+    "DISTANCES"
+   ]
+  }
+ ]
+}

@@ -1,0 +1,27 @@
+# What the adapter was written for. Written by `./bench review`; do not edit.
+
+[versions]
+gamut-meridian = "eb3899188b5e431703e53c00408235617e3ae411"
+
+[about.gamut-meridian]
+release = "0.1.0"
+license = "MIT OR Apache-2.0"
+
+[items.DISTANCES]
+code = "const DISTANCES: core::ops::RangeInclusive<f32> = 0.5..=2.0;"
+doc = "The Butteraugli distances this encoder codes."
+setting = false
+
+[items."MeridianEncoder::new"]
+code = "pub fn new() -> Self { Self::default() }"
+doc = "Creates the encoder."
+setting = false
+
+[items."MeridianEncoder::with_tuning"]
+code = "pub const fn with_tuning(tuning: Tuning) -> Self { Self { tuning } }"
+doc = "The encoder with other choices, for the experiments of `DESIGN.md`."
+setting = false
+
+[cited]
+"gamut-meridian/DESIGN.md" = "ca45dd71673faba1"
+"gamut-meridian/src/lib.rs" = "b2af85cfcec472f8"

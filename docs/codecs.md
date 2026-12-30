@@ -57,6 +57,7 @@ Every codec runs on one thread and is built from source with the same compiler o
 | About | Programs | Built from | Language | Threads |
 | --- | --- | --- | --- | --- |
 | Encodes with its own copy of libjxl, so the two should tie. Also has a small lossless encoder in pure Rust. Decodes with jxl-rs. | `gamut-jxl-encode`<br>`gamut-jxl-pure-encode`<br>`gamut-jxl-decode` | gamut-jxl 1.0.0 at eb3899188b (MIT OR Apache-2.0) | rust | The libjxl encoder: yes. In a quick test it kept 4 to 12 cores busy. |
+| Experimental JPEG XL encoder in pure Rust, for photos from cameras. Not released. Only for distances from 0.5 to 2, and with one speed. | `gamut-meridian-encode` | gamut-meridian 0.1.0 at eb3899188b (MIT OR Apache-2.0) | rust | No |
 | JPEG XL encoder in pure Rust that began as a port of libjxl-tiny. Its effort counts its named speeds from 1 (UltraFast) to 7 (ExtraSlow), which are not libjxl's. | `jixel-encode` | jixel 0.6.0 (BSD-3-Clause OR Apache-2.0) | rust | Yes, not measured |
 | JPEG XL decoder in pure Rust. | `jxl-oxide-decode` | jxl-oxide 0.12.6 (MIT OR Apache-2.0) | rust | Yes. In a quick test it kept 4 to 12 cores busy. |
 | The libjxl authors' decoder in Rust. | `jxl-rs-decode` | jxl 0.8.0 (BSD-3-Clause) | rust | No |
@@ -84,6 +85,7 @@ An encoder does well on the metric it was tuned with. This is what the authors s
 | svt-av1 | tune=iq | Still images, metric not stated | `SVT-AV1/Docs/Parameters.md` |
 | svt-av1 | tune=psnr | PSNR | `SVT-AV1/Docs/Parameters.md` |
 | gamut-jxl | always | Butteraugli, as it runs libjxl | <https://github.com/libjxl/libjxl/blob/main/doc/encode_effort.md> |
+| gamut-meridian | always | SSIMULACRA2, Butteraugli and ColorVideoVDP | `gamut-meridian/DESIGN.md` |
 | jixel | always | SSIMULACRA2 | `jixel/src/encode_image.rs` |
 | libjxl | always | Butteraugli | `libjxl/doc/encode_effort.md` |
 

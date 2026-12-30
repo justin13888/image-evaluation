@@ -1518,6 +1518,16 @@ class GamutJxlDecode(_Settings):
     codec: Literal["gamut-jxl-decode"] = "gamut-jxl-decode"
 
 
+class GamutMeridianEncode(_Settings):
+    codec: Literal["gamut-meridian-encode"] = "gamut-meridian-encode"
+    distance: float | None = Field(
+        default=None,
+        ge=0.5,
+        le=2,
+        description="The Butteraugli distances this encoder codes.",
+    )
+
+
 class JixelEncode(_Settings):
     codec: Literal["jixel-encode"] = "jixel-encode"
     distance: float | None = Field(
@@ -1976,6 +1986,7 @@ AnySettings = Annotated[
     | GamutJxlEncode
     | GamutJxlPureEncode
     | GamutJxlDecode
+    | GamutMeridianEncode
     | JixelEncode
     | JxlOxideDecode
     | JxlRsDecode

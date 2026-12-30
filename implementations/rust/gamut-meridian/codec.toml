@@ -1,0 +1,16 @@
+format = "jxl"
+language = "rust"
+about = "Experimental JPEG XL encoder in pure Rust, for photos from cameras. Not released. Only for distances from 0.5 to 2, and with one speed."
+# Whether it can use more than one, at this version and as built here.
+threads = "No"
+
+[[upstream]]
+crate = "gamut-meridian"
+types = ["MeridianEncoder"]
+bodies = ["DISTANCES"]
+# What it declines, and what it was fitted to.
+cited = ["src/lib.rs", "DESIGN.md"]
+
+[[tuned_on]]
+metric = "SSIMULACRA2, Butteraugli and ColorVideoVDP"
+source = "gamut-meridian/DESIGN.md"

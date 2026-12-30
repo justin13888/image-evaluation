@@ -14,6 +14,7 @@ gamut-avif = { git = "https://github.com/visualcommons/gamut", rev = "eb3899188b
 gamut-core = { git = "https://github.com/visualcommons/gamut", rev = "eb3899188b5e431703e53c00408235617e3ae411" }
 gamut-jpeg = { git = "https://github.com/visualcommons/gamut", rev = "eb3899188b5e431703e53c00408235617e3ae411" }
 gamut-jxl = { git = "https://github.com/visualcommons/gamut", rev = "eb3899188b5e431703e53c00408235617e3ae411", default-features = false }
+gamut-meridian = { git = "https://github.com/visualcommons/gamut", rev = "eb3899188b5e431703e53c00408235617e3ae411" }
 gamut-png = { git = "https://github.com/visualcommons/gamut", rev = "eb3899188b5e431703e53c00408235617e3ae411" }
 gamut-webp = { git = "https://github.com/visualcommons/gamut", rev = "eb3899188b5e431703e53c00408235617e3ae411" }
 

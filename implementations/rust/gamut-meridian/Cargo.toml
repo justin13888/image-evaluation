@@ -1,0 +1,20 @@
+[package]
+name = "bench-gamut-meridian"
+version = "0.1.0"
+edition = "2024"
+build = "../../../harness/upstream-lock/build_script.rs"
+
+[[bin]]
+name = "bench-gamut-meridian-encode"
+path = "src/encode.rs"
+
+[dependencies]
+benchmark-harness = { path = "../../../harness/rust" }
+# Meridian writes the pixels' codestream, and gamut-jxl the file around it.
+gamut-meridian.workspace = true
+gamut-jxl.workspace = true
+gamut-core.workspace = true
+anyhow = "1.0"
+
+[build-dependencies]
+upstream-lock = { path = "../../../harness/upstream-lock" }

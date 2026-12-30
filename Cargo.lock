@@ -320,6 +320,18 @@ dependencies = [
 ]
 
 [[package]]
+name = "bench-gamut-meridian"
+version = "0.1.0"
+dependencies = [
+ "anyhow",
+ "benchmark-harness",
+ "gamut-core",
+ "gamut-jxl",
+ "gamut-meridian",
+ "upstream-lock",
+]
+
+[[package]]
 name = "bench-gamut-png"
 version = "0.1.0"
 dependencies = [
@@ -1158,6 +1170,17 @@ source = "git+https://github.com/visualcommons/gamut?rev=eb3899188b5e431703e53c0
 dependencies = [
  "cmake",
  "jpegxl-src",
+]
+
+[[package]]
+name = "gamut-meridian"
+version = "0.1.0"
+source = "git+https://github.com/visualcommons/gamut?rev=eb3899188b5e431703e53c00408235617e3ae411#eb3899188b5e431703e53c00408235617e3ae411"
+dependencies = [
+ "gamut-bitstream",
+ "gamut-color",
+ "gamut-core",
+ "gamut-jxl",
 ]
 
 [[package]]
